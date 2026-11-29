@@ -150,7 +150,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Emerald.apply(dark);
         home.setBackgroundColor(Emerald.BG);
         overlayBox.setBackgroundColor(Emerald.BG);
-        overlayTitle.setTextColor(Emerald.NAVY);
+        overlayTitle.setTextColor(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
         loginInfo.setTextColor(Emerald.ERR);
         doneBtn.setBackground(Emerald.button(Emerald.WIN));
         doneBtn.setTextColor(Emerald.TTL);
@@ -971,7 +971,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        overlayTitle = Views.text(this, "", 22, Emerald.NAVY, true);
+        overlayTitle = Views.text(this, "", 22, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
         head.addView(overlayTitle, Views.weight(1));
         TextView done = winButton("Done", v -> closeOverlay());
         doneBtn = done;
@@ -1061,7 +1061,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         if (overlay != OV_PICK) {
             sectionHeader("Home screen");
-            overlayList.addView(winButton("Formats:  " + sel.size() + " on the home screen  ›", v -> openFormatPicker()), Views.full(48, 0));
+            overlayList.addView(optionRow("Formats", sel.size() + " on home  ›", null, v -> openFormatPicker()), Views.full(52, 0));
             renderOptions();
             versionFooter();
             return;
@@ -1160,8 +1160,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         sectionHeader("Replays");
         toggleRow("Save replays", "replaySave", false, "On (after each battle)", "Off", null);
-        TextView folder = winButton("Replay folder:  " + ReplayFiles.folderLabel(this, prefs), v -> pickReplayFolder());
-        overlayList.addView(folder, Views.full(48, 6));
+        overlayList.addView(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + "  ›", null, v -> pickReplayFolder()), Views.full(52, 6));
         if (ReplayFiles.tree(prefs) != null)
             overlayList.addView(winButton("Use the app folder instead", v -> {
                 prefs.edit().remove("replayTree").apply();
@@ -1195,23 +1194,43 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void toggleRow(String label, String key, boolean def, String on, String off, Runnable after) {
         boolean v = opt(key, def);
-        TextView b = winButton(label + ":  " + (v ? on : off), x -> {
+        // On/Off settings get a switch; two-way choices (Dark/Light, Show/Hide…) show the current value.
+        boolean isSwitch = on.startsWith("On") && off.startsWith("Off");
+        overlayList.addView(optionRow(label, isSwitch ? null : (v ? on : off), isSwitch ? v : null, x -> {
             prefs.edit().putBoolean(key, !opt(key, def)).apply();
             if (after != null) after.run();
             renderFormatList();
             refresh();
-        });
-        overlayList.addView(b, Views.full(48, 6));
+        }), Views.full(52, 6));
     }
 
     private void volumeRow(String label, String key) {
         int v = prefs.getInt(key, 0);
-        TextView b = winButton(label + ":  " + (v == 0 ? "Off" : v + "%"), x -> {
+        overlayList.addView(optionRow(label, v == 0 ? "Off" : v + "%", null, x -> {
             prefs.edit().putInt(key, (prefs.getInt(key, 0) + 25) % 125).apply();
             sendSceneOpts();
             renderFormatList();
-        });
-        overlayList.addView(b, Views.full(48, 6));
+        }), Views.full(52, 6));
+    }
+
+    /** A settings row: label on the left; a value (or a switch, when on != null) on the right. */
+    private View optionRow(String label, String value, Boolean on, View.OnClickListener l) {
+        LinearLayout r = Emerald.hrow(this);
+        r.setBackground(Emerald.button(Emerald.BTN));
+        r.setPadding(dp(16), 0, dp(14), 0);
+        TextView t = Views.text(this, label, 15, Emerald.TTL, true);
+        r.addView(t, textWeight());
+        if (on != null) {
+            r.addView(Emerald.toggle(this, on), new LinearLayout.LayoutParams(dp(38), dp(22)));
+        } else if (value != null) {
+            TextView v = Views.text(this, value, 14, Emerald.dark ? Emerald.DIM : Emerald.VAL, true);
+            v.setGravity(Gravity.END);
+            r.addView(v);
+        }
+        r.setClickable(true);
+        r.setFocusable(true);
+        r.setOnClickListener(l);
+        return r;
     }
 
     private void sectionHeader(String s) {
@@ -1231,7 +1250,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private TextView winButton(String label, View.OnClickListener l) {
         TextView b = Views.text(this, label, 15, Emerald.TTL, true);
         b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        b.setBackground(Emerald.button(Emerald.WIN));
+        b.setBackground(Emerald.button(Emerald.BTN));
         b.setPadding(dp(16), dp(6), dp(16), dp(6));
         b.setMinHeight(dp(48));
         b.setClickable(true);
@@ -1355,7 +1374,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** A window that opens something: title on the left, a blue value on the right. */
     private View menuWindow(String title, String value, View.OnClickListener l) {
         LinearLayout w = Emerald.hrow(this);
-        w.setBackground(Emerald.button(Emerald.WIN));
+        w.setBackground(Emerald.button(Emerald.BTN));
         w.setPadding(dp(16), 0, dp(16), 0);
         w.setMinimumHeight(dp(54));
         w.addView(Emerald.title(this, title, 17), textWeight());
@@ -1443,7 +1462,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         bw.addView(Emerald.label(this, "Find a match"), Views.full(-1, 10));
 
         if (fmts.isEmpty()) bw.addView(winButton("Choose formats in Options", v -> openFormats()), Views.full(56, 8));
-        for (String id : fmts) bw.addView(formatButton(id, team, me), Views.full(-1, 8));
+        for (int fi = 0; fi < fmts.size(); fi++) bw.addView(formatButton(fmts.get(fi), team, me, fi == 0), Views.full(-1, 8));
 
         LinearLayout ch = Emerald.hrow(this);
         ch.setBackground(Emerald.rowRipple());
@@ -1467,7 +1486,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
-    private View formatButton(String id, Teams.T team, String me) {
+    private View formatButton(String id, Teams.T team, String me, boolean first) {
         Formats.F ff = Formats.get(id);
         boolean challengeOnly = ff != null && !ff.searchable();
         boolean needsTeam = Formats.needsTeam(id);
@@ -1475,18 +1494,23 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Ratings.R r = named ? Ratings.get(me, id) : null;
 
         LinearLayout b = Emerald.hrow(this);
-        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : Emerald.WIN));
+        boolean dk = Emerald.dark;
+        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
         b.setMinimumHeight(dp(68));
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
-        left.addView(Emerald.title(this, on ? "Cancel search" : Formats.name(id), 17), Views.full(-1, 0));
+        TextView ttl = Emerald.title(this, on ? "Cancel search" : Formats.name(id), 17);
+        if (dk) ttl.setTextColor(Emerald.ON_FILL);
+        left.addView(ttl, Views.full(-1, 0));
         String sub = on ? Formats.name(id) + " · searching"
                 : challengeOnly ? "Challenge a player"
                 : !needsTeam ? "Brings its own team"
                 : team == null ? "No team yet: tap to add one"
                 : "With " + team.name;
-        left.addView(Emerald.dim(this, sub, 13), Views.full(-1, 3));
+        TextView subv = Emerald.dim(this, sub, 13);
+        if (dk) subv.setTextColor(0xC8FFFFFF);
+        left.addView(subv, Views.full(-1, 3));
         b.addView(left, Views.weight(1));
 
         LinearLayout right = new LinearLayout(this);
@@ -1495,10 +1519,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView big = Emerald.value(this, on ? elapsed() : r != null ? String.valueOf(r.elo) : "—", 21);
         big.setGravity(Gravity.END);
         big.setFontFeatureSettings("tnum");
+        if (dk) { big.setTextColor(Emerald.ON_FILL); big.setTypeface(Typeface.DEFAULT_BOLD); }
         right.addView(big);
         TextView small = Emerald.label(this, on ? "Waiting" : r != null ? "Elo" : "Unrated");
         small.setTextSize(10);
         small.setGravity(Gravity.END);
+        if (dk) small.setTextColor(0xC8FFFFFF);
         right.addView(small);
         b.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         if (on) searchTimer = big;
@@ -1545,7 +1571,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int idx = i;
             LinearLayout w = new LinearLayout(this);
             w.setOrientation(LinearLayout.VERTICAL);
-            w.setBackground(Emerald.button(Emerald.WIN));
+            w.setBackground(i == inUse ? Emerald.selected(Emerald.WIN) : Emerald.button(Emerald.WIN));
             w.setPadding(dp(14), dp(10), dp(10), dp(10));
             LinearLayout top = Emerald.hrow(this);
             TextView name = i == inUse ? Emerald.value(this, t.name, 17) : Emerald.title(this, t.name, 17);

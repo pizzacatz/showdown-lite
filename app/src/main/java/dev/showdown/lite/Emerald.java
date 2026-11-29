@@ -23,6 +23,8 @@ final class Emerald {
     // Colours are set by apply(): Advance's light palette, or a dark one (the default).
     static int BG, FRAME, INNER, WIN, LBL, TTL, VAL, DIM, NAVY, SEARCHING, ERR, DIVIDER, HINT;
     static int FIELD;
+    // Filled buttons (dark theme = the battle menu's look): plain button, main action, cancel.
+    static int BTN, ACCENT, RED, ON_FILL;
     static boolean dark;
     static final int WHITE = 0xFFFFFFFF;
     static final int DOT_GREEN = 0xFF41D541, RIM_GREEN = 0xFF106A10, DOT_GRAY = 0xFFB4B4B4, RIM_GRAY = 0xFF5A5A5A,
@@ -33,22 +35,29 @@ final class Emerald {
     static void apply(boolean darkMode) {
         dark = darkMode;
         if (darkMode) {
-            BG = 0xFF161B26; FRAME = 0xFF5A6478; INNER = 0xFF2E3748; WIN = 0xFF232B3A;
-            LBL = 0xFFA3ADBD; TTL = 0xFFE8ECF2; VAL = 0xFF8DB0FF; DIM = 0xFFA0A8B4; NAVY = 0xFFC6CEDB;
-            SEARCHING = 0xFF2A3A5C; ERR = 0xFFFF8A80; DIVIDER = 0xFF3A4458; HINT = 0xFF7D8696;
-            FIELD = 0xFF1B2230;
+            // The battle screen's palette (MainActivity C_BG / C_PANEL / C_BTN / C_ACCENT / C_RED / C_TEXT / C_DIM).
+            BG = 0xFF0F1115; WIN = 0xFF161A21; FRAME = 0; INNER = 0;
+            LBL = 0xFF9AA3AE; TTL = 0xFFE6E9EE; VAL = 0xFF7FA8FF; DIM = 0xFF9AA3AE; NAVY = 0xFF9AA3AE;
+            SEARCHING = 0xFFD9443F; ERR = 0xFFFF7A70; DIVIDER = 0xFF262C36; HINT = 0xFF5E6672;
+            FIELD = 0xFF0F1115; BTN = 0xFF262C36; ACCENT = 0xFF3D7BF0; RED = 0xFFD9443F; ON_FILL = 0xFFFFFFFF;
         } else {
             BG = 0xFF8B94FF; FRAME = 0xFF52526A; INNER = 0xFFE2E2EC; WIN = 0xFFFFFFFF;
             LBL = 0xFF5A5A5A; TTL = 0xFF3A3A3A; VAL = 0xFF3152CD; DIM = 0xFF666666; NAVY = 0xFF1F2552;
             SEARCHING = 0xFFEEF2FF; ERR = 0xFF9A1C1C; DIVIDER = 0xFFD0D0DC; HINT = 0xFF8A8A8A;
-            FIELD = 0xFFF6F6F2;
+            FIELD = 0xFFF6F6F2; BTN = WIN; ACCENT = WIN; RED = SEARCHING; ON_FILL = TTL;
         }
     }
 
     private Emerald() { }
 
-    /** A window: 3dp dark frame, 3dp light inner rim, filled. */
+    /** A window: 3dp dark frame, 3dp light inner rim, filled. Dark theme: a flat rounded panel, no frame. */
     static Drawable window(int fill) {
+        if (dark) {
+            GradientDrawable g = new GradientDrawable();
+            g.setColor(fill);
+            g.setCornerRadius(dp(12));
+            return g;
+        }
         GradientDrawable outer = new GradientDrawable();
         outer.setColor(fill);
         outer.setCornerRadius(dp(8));
@@ -64,7 +73,35 @@ final class Emerald {
 
     /** A window that reacts to touch. */
     static Drawable button(int fill) {
-        return new RippleDrawable(ColorStateList.valueOf(0x3331527B), window(fill), null);
+        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x40FFFFFF : 0x3331527B), window(fill), null);
+    }
+
+    /** The chosen one of a list (team in use): outlined in the accent. */
+    static Drawable selected(int fill) {
+        GradientDrawable g = new GradientDrawable();
+        g.setColor(fill);
+        g.setCornerRadius(dp(dark ? 12 : 8));
+        g.setStroke(dp(dark ? 2 : 3), dark ? ACCENT : VAL);
+        return new RippleDrawable(ColorStateList.valueOf(dark ? 0x40FFFFFF : 0x3331527B), g, null);
+    }
+
+    /** An on/off switch (38×22dp): blue track and thumb on the right when on. */
+    static View toggle(Context c, boolean on) {
+        android.widget.FrameLayout f = new android.widget.FrameLayout(c);
+        GradientDrawable track = new GradientDrawable();
+        track.setCornerRadius(dp(11));
+        track.setColor(on ? (dark ? ACCENT : VAL) : (dark ? 0xFF3A414D : 0xFFB8BCC8));
+        f.setBackground(track);
+        View thumb = new View(c);
+        GradientDrawable t = new GradientDrawable();
+        t.setShape(GradientDrawable.OVAL);
+        t.setColor(on ? 0xFFFFFFFF : (dark ? 0xFFC9CED6 : 0xFFFFFFFF));
+        thumb.setBackground(t);
+        android.widget.FrameLayout.LayoutParams lp = new android.widget.FrameLayout.LayoutParams(dp(16), dp(16),
+                Gravity.CENTER_VERTICAL | (on ? Gravity.END : Gravity.START));
+        lp.setMargins(dp(3), 0, dp(3), 0);
+        f.addView(thumb, lp);
+        return f;
     }
 
     /** A plain touch highlight for rows inside a window. */
@@ -78,8 +115,8 @@ final class Emerald {
     static GradientDrawable field() {
         GradientDrawable g = new GradientDrawable();
         g.setColor(FIELD);
-        g.setCornerRadius(dp(6));
-        g.setStroke(dp(2), FRAME);
+        g.setCornerRadius(dp(dark ? 10 : 6));
+        if (!dark) g.setStroke(dp(2), FRAME);
         return g;
     }
 

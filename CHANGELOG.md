@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.11.0 — 2026-11-29
+- The dark theme now uses the battle screen's look: its colours, flat dark panels instead of framed
+  windows, and filled rounded buttons. On the home screen the first format is blue (like Fight), a
+  running search is red (like Forfeit) and the rest are grey (like Switch). The team in use has a blue
+  outline. Options rows show their value on the right, with on/off switches for on/off settings.
+  The light theme is unchanged.
+
 ## 0.10.1 — 2026-11-29
 - Fix: **Nicknames: Hide** and **Foe names and chat: Hide** now hide nicknames everywhere. Before, only
   the log changed: the animated scene (Showdown's engine ignores its own setting), the battle cards,
