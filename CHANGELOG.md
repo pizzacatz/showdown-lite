@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.16.0
+
+- **Starts up looking loaded.** Home shows your name from the last session straight away, while the
+  automatic sign-in runs, instead of "-----" followed by the name. Your Elo on the format buttons
+  and the Trainer card comes from the last ratings fetched (kept on the phone) and refreshes once
+  you're signed in. The team was already stored on the phone. The connection dot still shows the
+  real state (red → green). If the automatic sign-in fails, or you change name, the remembered name
+  is dropped.
+- **New app icon** (also used on the launch screen). The logo is cut out of its gradient and set inside
+  Android's safe area on the same gradient, so round and rounded-square icon shapes don't clip it.
+  Themed (monochrome) icons use the logo's outline.
+
 ## 0.15.1
 
 - Replay viewer: old replays (saved before 0.14.1) that ended by knockouts now show the winner. Those

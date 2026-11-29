@@ -1,5 +1,6 @@
 package dev.showdown.lite;
 
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -21,7 +22,35 @@ final class Ratings {
     private static volatile Map<String, R> map = new HashMap<>();
     private static volatile String user = "";
 
+    private static SharedPreferences prefs;
+
     private Ratings() { }
+
+    /** Loads the last ratings seen (prefs "ratingsCache"), so Elo shows at once on startup. */
+    static void init(SharedPreferences p) {
+        prefs = p;
+        try {
+            String u = p.getString("ratingsUser", null), j = p.getString("ratingsCache", null);
+            if (u == null || j == null) return;
+            map = parse(new JSONObject(j));
+            user = u;
+        } catch (Exception ignored) { }
+    }
+
+    private static Map<String, R> parse(JSONObject ratings) throws Exception {
+        Map<String, R> m = new HashMap<>();
+        for (Iterator<String> it = ratings.keys(); it.hasNext(); ) {
+            String f = it.next();
+            JSONObject o = ratings.getJSONObject(f);
+            R r = new R();
+            r.elo = (int) Math.round(o.optDouble("elo", 1000));
+            r.gxe = o.optDouble("gxe", 0);
+            r.w = o.optInt("w");
+            r.l = o.optInt("l");
+            m.put(f, r);
+        }
+        return m;
+    }
 
     static R get(String userid, String format) {
         if (!userid.equals(user)) return null;
@@ -32,6 +61,7 @@ final class Ratings {
         if (userid == null || userid.isEmpty() || userid.startsWith("guest")) return;
         new Thread(() -> {
             Map<String, R> m = new HashMap<>();
+            String raw = "{}";
             HttpURLConnection c = null;
             try {
                 c = (HttpURLConnection) new URL("https://pokemonshowdown.com/users/" + userid + ".json").openConnection();
@@ -44,17 +74,8 @@ final class Ratings {
                         for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
                     }
                     JSONObject ratings = new JSONObject(bo.toString("UTF-8")).optJSONObject("ratings");
-                    if (ratings != null) for (Iterator<String> it = ratings.keys(); it.hasNext(); ) {
-                        String f = it.next();
-                        JSONObject o = ratings.getJSONObject(f);
-                        R r = new R();
-                        r.elo = (int) Math.round(o.optDouble("elo", 1000));
-                        r.gxe = o.optDouble("gxe", 0);
-                        r.w = o.optInt("w");
-                        r.l = o.optInt("l");
-                        m.put(f, r);
-                    }
-                }
+                    if (ratings != null) { m = parse(ratings); raw = ratings.toString(); }
+                } else return;
             } catch (Exception ignored) {
                 return;
             } finally {
@@ -62,6 +83,7 @@ final class Ratings {
             }
             map = m;
             user = userid;
+            if (prefs != null) prefs.edit().putString("ratingsUser", userid).putString("ratingsCache", raw).apply();
             if (done != null) MAIN.post(done);
         }, "ratings").start();
     }

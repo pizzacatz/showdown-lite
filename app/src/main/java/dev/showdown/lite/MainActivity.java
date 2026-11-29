@@ -117,6 +117,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Views.density = getResources().getDisplayMetrics().density;
         Sprites.init(this);
         Icons.init(this);
+        Ratings.init(prefs);
         Emerald.apply(prefs.getBoolean("dark", true));
         Battle.hideOwnNicks = prefs.getBoolean("ignoreNicks", false);
         Battle.hideFoeNicks = Battle.hideOwnNicks || prefs.getBoolean("ignoreOpp", false);
@@ -564,6 +565,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ================= login =================
+    /** False once a login fails or the user signs out: stop showing the remembered name. */
+    private boolean rememberedOk = true;
+
+    /**
+     * The name to show: the signed-in name, or (while the automatic sign-in on startup is still under way)
+     * the name from the last session, so home looks loaded at once instead of "-----" then the name.
+     */
+    private String homeName() {
+        if (named) return username;
+        String n = prefs.getString("name", null);
+        return rememberedOk && n != null && !n.isEmpty() ? n : null;
+    }
+
     private void autoLogin() {
         String cs = challstr, sid = prefs.getString("sid", null), name = prefs.getString("name", null);
         if (sid != null) login(() -> Login.resume(sid, cs), true);
@@ -593,6 +607,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pendingSearch = null;
         } else {
             if (auto && prefs.contains("sid")) prefs.edit().remove("sid").apply();
+            rememberedOk = false;
             loginInfo.setText("Login failed: " + r.error);
             pendingSearch = null;
         }
@@ -1458,7 +1473,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildMenu() {
         List<String> fmts = Formats.home(prefs);
         Teams.T team = Teams.current(prefs);
-        String me = Login.toId(username);
+        String shown = homeName();
+        String me = shown == null ? "" : Login.toId(shown);
 
         // ---- BATTLE: biggest, first, and the status panel ----
         LinearLayout bw = Emerald.win(this);
@@ -1474,7 +1490,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout r2 = Emerald.hrow(this);
         TextView pl = Emerald.label(this, "Player");
         r2.addView(pl, new LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT));
-        TextView nm = Emerald.value(this, named ? shownName(username) : "-----", 16);
+        TextView nm = Emerald.value(this, shown != null ? shownName(shown) : "-----", 16);
         nm.setGravity(Gravity.END);
         r2.addView(nm, textWeight());
         bw.addView(r2, Views.full(28, 2));
@@ -1543,7 +1559,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean challengeOnly = ff != null && !ff.searchable();
         boolean needsTeam = Formats.needsTeam(id);
         boolean on = searching && id.equals(searchingFmt);
-        Ratings.R r = named ? Ratings.get(me, id) : null;
+        Ratings.R r = me.isEmpty() ? null : Ratings.get(me, id);
 
         LinearLayout b = Emerald.hrow(this);
         boolean dk = Emerald.dark;
@@ -1756,6 +1772,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             TextView change = winButton("Change name", v -> {
                 prefs.edit().remove("sid").apply();
                 named = false;
+                rememberedOk = false;
                 refresh();
             });
             w.addView(change, Views.full(50, 14));
@@ -1832,11 +1849,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         pageHeader("Trainer card", "");
         LinearLayout w = Emerald.win(this);
         w.addView(Emerald.label(this, "Name"));
-        w.addView(Emerald.value(this, named ? shownName(username) : "-----", 22), Views.full(-1, 4));
+        String shown = homeName();
+        w.addView(Emerald.value(this, shown != null ? shownName(shown) : "-----", 22), Views.full(-1, 4));
         w.addView(Emerald.label(this, "Ratings"), Views.full(-1, 16));
-        String me = Login.toId(username);
+        String me = shown == null ? "" : Login.toId(shown);
         for (String id : Formats.home(prefs)) {
-            Ratings.R r = named ? Ratings.get(me, id) : null;
+            Ratings.R r = me.isEmpty() ? null : Ratings.get(me, id);
             LinearLayout row = Emerald.hrow(this);
             row.addView(Emerald.title(this, Formats.name(id), 15), textWeight());
             row.addView(Emerald.value(this, r == null ? "Unrated"
