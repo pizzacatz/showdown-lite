@@ -228,19 +228,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         moveTaskToBack(true); // keep the socket alive
     }
 
-    /** Full screen: no status bar or navigation bar (a swipe from an edge shows them briefly). */
+    /** No status bar (swipe down to peek); the navigation bar stays. */
     @SuppressWarnings("deprecation")
     private void hideSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController c = getWindow().getInsetsController();
             if (c == null) return;
-            c.hide(WindowInsets.Type.systemBars());
+            // Status bar hidden; the navigation bar stays visible and the layout is padded above it
+            // (root's insets listener pads by the visible system bars).
+            c.hide(WindowInsets.Type.statusBars());
+            c.show(WindowInsets.Type.navigationBars());
             c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
-                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
-                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
-                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN);
         }
     }
 

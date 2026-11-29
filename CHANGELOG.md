@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.9.1 — 2026-11-29
+- The phone's navigation bar (bottom) stays visible again, and everything in the app sits above it.
+  Only the status bar (top) is hidden. Same in the replay viewer.
+
 ## 0.9.0 — 2026-11-29
 - Options is short again: choosing home-screen formats moved to its own **Formats** page (first row of
   Options). There, every format category starts collapsed; tap a category to open it, or search.
@@ -65,7 +69,7 @@ Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
 ## 0.4.0 — 2026-11-29 (`536481a`)
 - Battle log uses Showdown's own text parser and log styling.
-- Screen stays on; status and navigation bars hidden.
+- Screen stays on; status and navigation bars hidden (navigation bar visible again since 0.9.1).
 - Options from Showdown Advance: battle speed, battle timer, find again after battle, ladder bots, music
   and sound volume, hide nicknames / foe names / spectators / chat, streaming, notifications, alert sound,
   stay signed in.
