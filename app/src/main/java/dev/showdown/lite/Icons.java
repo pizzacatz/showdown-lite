@@ -1,0 +1,124 @@
+package dev.showdown.lite;
+
+import android.content.Context;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.graphics.BitmapRegionDecoder;
+import android.graphics.Rect;
+import android.graphics.drawable.BitmapDrawable;
+import android.os.Handler;
+import android.os.Looper;
+import android.util.LruCache;
+import android.widget.ImageView;
+
+import java.io.BufferedReader;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.InputStreamReader;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.nio.charset.StandardCharsets;
+import java.util.HashMap;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Showdown's Pokémon party icons (40×30 cells of pokemonicons-sheet.png). The sheet is downloaded once
+ * into app storage; each icon is cut out with a region decoder, so the whole sheet never sits in memory.
+ * icons.tsv maps species id → sheet index (Dex.getPokemonIconNum, from tools/gen_assets.py).
+ */
+final class Icons {
+    private static final String SHEET_URL = "https://play.pokemonshowdown.com/sprites/pokemonicons-sheet.png";
+    private static final ExecutorService POOL = Executors.newSingleThreadExecutor();
+    private static final Handler MAIN = new Handler(Looper.getMainLooper());
+    private static final LruCache<Integer, Bitmap> MEM = new LruCache<>(96);
+    private static volatile HashMap<String, Integer> index;
+    private static File sheet;
+    private static BitmapRegionDecoder decoder;
+    private static Context app;
+
+    private Icons() { }
+
+    static void init(Context c) {
+        app = c.getApplicationContext();
+        sheet = new File(app.getFilesDir(), "pokemonicons-sheet.png");
+    }
+
+    static int num(String species) {
+        HashMap<String, Integer> idx = loadIndex();
+        String id = Login.toId(species);
+        Integer n = idx.get(id);
+        if (n == null) {
+            int dash = species.indexOf('-');
+            if (dash > 0) n = idx.get(Login.toId(species.substring(0, dash)));
+        }
+        return n == null ? 0 : n;
+    }
+
+    private static HashMap<String, Integer> loadIndex() {
+        HashMap<String, Integer> idx = index;
+        if (idx != null) return idx;
+        idx = new HashMap<>(1600);
+        try (BufferedReader r = new BufferedReader(new InputStreamReader(app.getAssets().open("icons.tsv"), StandardCharsets.UTF_8))) {
+            for (String l; (l = r.readLine()) != null; ) {
+                int t = l.indexOf('\t');
+                if (t > 0) idx.put(l.substring(0, t), Integer.parseInt(l.substring(t + 1).trim()));
+            }
+        } catch (Exception ignored) { }
+        index = idx;
+        return idx;
+    }
+
+    /** Shows the icon for a species (scaled with nearest-neighbour), or clears the view. */
+    static void load(ImageView v, String species) {
+        if (species == null || species.isEmpty()) { v.setTag(null); v.setImageDrawable(null); return; }
+        v.setTag(species);
+        POOL.execute(() -> {
+            int n = num(species);
+            Bitmap b = MEM.get(n);
+            if (b == null) {
+                b = cut(n);
+                if (b != null) MEM.put(n, b);
+            }
+            Bitmap fb = b;
+            MAIN.post(() -> {
+                if (!species.equals(v.getTag()) || fb == null) return;
+                BitmapDrawable d = new BitmapDrawable(v.getResources(), fb);
+                d.setFilterBitmap(false);
+                v.setImageDrawable(d);
+            });
+        });
+    }
+
+    private static Bitmap cut(int n) {
+        try {
+            if (decoder == null) {
+                if (!sheet.exists() || sheet.length() < 1000) download();
+                decoder = BitmapRegionDecoder.newInstance(sheet.getPath());
+            }
+            int x = (n % 12) * 40, y = (n / 12) * 30;
+            if (y + 30 > decoder.getHeight()) return null;
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inPreferredConfig = Bitmap.Config.ARGB_8888;
+            return decoder.decodeRegion(new Rect(x, y, x + 40, y + 30), o);
+        } catch (Exception e) {
+            decoder = null;
+            return null;
+        }
+    }
+
+    private static void download() throws Exception {
+        HttpURLConnection c = (HttpURLConnection) new URL(SHEET_URL).openConnection();
+        c.setConnectTimeout(8000);
+        c.setReadTimeout(15000);
+        File tmp = new File(sheet.getPath() + ".part");
+        try (InputStream in = c.getInputStream(); FileOutputStream out = new FileOutputStream(tmp)) {
+            byte[] buf = new byte[16384];
+            for (int r; (r = in.read(buf)) > 0; ) out.write(buf, 0, r);
+        } finally {
+            c.disconnect();
+        }
+        if (!tmp.renameTo(sheet)) throw new java.io.IOException("rename");
+    }
+}

@@ -8,11 +8,11 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - **Big buttons.** Every move and switch is a full-width button, colored by type, with power/accuracy/PP and a type-effectiveness tag (2×, ½×, No effect) against the opponent's current Pokémon.
 
 ## Doubles-first
-- **Main screen = your formats.** Tap **Formats** (top right) to pick which formats appear on the main screen (Doubles-only filter by default, search, reorder). Defaults: Random Doubles + Champions VGC 2026 Reg M-C.
-- **Teams:** formats that need a team get a **Team** button. Paste a Showdown export (teambuilder → Import/Export); the app converts it and sends it on search/accept. One saved team per format.
+- **Home = a stack of windows** (after Showdown Advance's main menu): **Battle** (connection dot, your name, the team in use with its icons, one big button per format you picked in **Options** with your Elo from pokemonshowdown.com, and Challenge), then **Teams**, **Options**, **Account** and **Trainer card**. A message window at the bottom shows help, queued notices and status; tap it for chat and the log. While searching, the format's button shows a timer and cancels on tap.
+- **Teams:** saved on the phone, with Showdown's party icons. One team is *in use* for every format that needs one (not a team per format). Add one by pasting a Showdown export (teambuilder → Import/Export).
 - **Doubles battles:** two-slot field, per-slot choices (Left → Right, with Back), target picker (auto-targets when only one foe is left), spread-move tags, effectiveness shown against each foe (`½× | 2×`), forced switches per slot, one Tera per turn.
 - **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).
-- **Animated battle scene:** the field is Showdown's own battle animation engine (`battle.js`, MIT-licensed) running in a WebView: animated sprites, backgrounds, move effects, HP bars. It's created after the home screen is up, so it never slows app start; the client scripts come from `play.pokemonshowdown.com` and stay in the HTTP cache. If it falls 2+ turns behind (fast opponents), it plays fast until caught up; after backgrounding or a mid-battle rejoin it jumps to the current turn. Music is muted. Turn it off under **Formats → Battle animations** to get the compact native cards instead (also the automatic fallback if the scene can't load).
+- **Animated battle scene:** the field is Showdown's own battle animation engine (`battle.js`, MIT-licensed) running in a WebView: animated sprites, backgrounds, move effects, HP bars. It's created after the home screen is up, so it never slows app start; the client scripts come from `play.pokemonshowdown.com` and stay in the HTTP cache. If it falls 2+ turns behind (fast opponents), it plays fast until caught up; after backgrounding or a mid-battle rejoin it jumps to the current turn. Music and sound effects have volume options. Turn it off under **Options → Battle scene** to get the compact native cards instead (also the automatic fallback if the scene can't load).
 - **Challenge-only formats** (e.g. VGC Reg I): tapping prompts for a username to challenge; finished games offer **Rematch**.
 
 ## What works in v0
@@ -26,7 +26,7 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - Release APK is about 96 KB. Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
 
 ## Not yet
-An in-app team builder (paste only), triples, more than one battle at a time, lobby and chat rooms, challenges, animations, timer controls.
+An in-app team builder (paste only), triples, more than one battle at a time, lobby and chat rooms.
 
 ## Testing against a local server
 The main server won't pair two clients from the same IP, and fresh guest names can't send challenges. To test locally:

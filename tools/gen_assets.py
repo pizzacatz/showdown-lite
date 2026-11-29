@@ -24,3 +24,7 @@ if len(sys.argv) > 4:
     with open(f'{out}/items.tsv', 'w') as f:
         for k, v in sorted(it.items()):
             f.write(f"{k}\t{v['name']}\n")
+
+# icons.tsv (species id -> index in sprites/pokemonicons-sheet.png) is made like Showdown's
+# Dex.getPokemonIconNum: pokedex.json "num" (0 if <0 or >1025), overridden by BattlePokemonIconIndexes
+# (the "var BattlePokemonIconIndexes={...};" block in js/battledata.js). Only non-zero entries are written.

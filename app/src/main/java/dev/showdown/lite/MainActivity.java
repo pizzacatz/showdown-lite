@@ -72,18 +72,30 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean showSwitch, gimmick;
 
     // overlays
-    private static final int OV_NONE = 0, OV_FORMATS = 1, OV_TEAM = 2;
+    private static final int OV_NONE = 0, OV_FORMATS = 1;
     private int overlay = OV_NONE;
-    private String teamFormat; // format whose team is being edited
     private boolean doublesOnly = true;
 
+    // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5;
+    private int homeMode = M_HOME, builtMode = -1;
+    private boolean builtNamed;
+    private LinearLayout homeCol, topBar, editIcons;
+    private ScrollView homeScroll;
+    private TextView msgText, msgStatus, searchTimer;
+    private EditText teamNameIn;
+    private final ArrayList<String> notices = new ArrayList<>();
+    private String searchingFmt;
+    private long searchStart;
+    private int editIndex = -1;
+
     // views
-    private LinearLayout root, home, loginBox, accountRow, formatsBox, battleView, controls, chatRow;
+    private LinearLayout root, home, battleView, controls, chatRow;
     private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
     private Scene scene; // Showdown's animated battle scene (null until warmed / if disabled)
     private final List<String> battleRaw = new ArrayList<>(); // current battle's protocol, for replaying into the scene
     private ScrollView overlayScroll;
-    private TextView status, topBtn, loginInfo, accountText, fieldInfo, overlayTitle;
+    private TextView status, topBtn, loginInfo, fieldInfo, overlayTitle;
     private EditText nameIn, passIn, chatIn, overlaySearch, teamIn;
     private Views.MonCard oppCard, myCard;
     private ImageView oppSprite, mySprite;
@@ -101,7 +113,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         connect(); // network first: the socket handshake overlaps with UI construction
         Views.density = getResources().getDisplayMetrics().density;
         Sprites.init(this);
+        Icons.init(this);
         Formats.ensure(prefs);
+        if (Build.VERSION.SDK_INT >= 28) {
+            android.view.WindowManager.LayoutParams wl = getWindow().getAttributes();
+            wl.layoutInDisplayCutoutMode = Build.VERSION.SDK_INT >= 30
+                    ? android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+                    : android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+            getWindow().setAttributes(wl);
+        }
         buildUi();
         setContentView(root);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -112,6 +132,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBack);
         }
         refresh();
+        main.postDelayed(tick, 1000);
         Looper.myQueue().addIdleHandler(() -> { main.postDelayed(this::warmScene, 250); return false; });
     }
 
@@ -171,6 +192,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
+        if (battle == null && homeMode != M_HOME) { go(homeMode == M_EDIT ? M_TEAMS : M_HOME); return; }
         moveTaskToBack(true); // keep the socket alive
     }
 
@@ -228,8 +250,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void reconnectIfNeeded() {
         if (destroyed || (ws != null && !ws.isClosed())) return;
-        addLog("Reconnecting…", Battle.K_MINOR);
-        connect();
+        connect(); // the connection dot shows this; no chat line
     }
 
     @Override public void onOpen() { main.post(() -> { connected = true; reconnectDelay = 1000; refreshStatus(); }); }
@@ -243,7 +264,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             challstr = null;
             named = false;
             searching = false;
-            addLog("Disconnected: " + reason, Battle.K_ERR);
+            searchingFmt = null;
             refresh();
             main.postDelayed(this::reconnectIfNeeded, reconnectDelay);
             reconnectDelay = Math.min(reconnectDelay * 2, 15000);
@@ -253,7 +274,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void send(String msg) {
         WebSocket w = ws;
         sendQ.execute(() -> {
-            try { w.send(msg); } catch (IOException e) { main.post(() -> addLog("Not connected.", Battle.K_ERR)); }
+            try { w.send(msg); } catch (IOException e) { main.post(() -> notice("Not connected yet. The dot turns green when it is.")); }
         });
     }
 
@@ -281,12 +302,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             sendSceneOpts();
             if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
+            fetchRatings();
             refresh();
         } else if (line.startsWith("|updatesearch|")) {
             try {
                 JSONObject o = new JSONObject(line.substring(14));
                 JSONArray s = o.optJSONArray("searching");
                 searching = s != null && s.length() > 0;
+                String f = searching ? s.optString(0, lastFormat) : null;
+                if (f != null && !f.equals(searchingFmt)) searchStart = System.currentTimeMillis();
+                searchingFmt = f;
                 JSONObject games = o.optJSONObject("games");
                 if (games != null) for (Iterator<String> it = games.keys(); it.hasNext(); ) {
                     String room = it.next();
@@ -300,12 +325,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         } else if (line.startsWith("|popup|")) {
             String msg = Battle.stripHtml(line.substring(7).replace("||", "\n"));
             addLog(msg, Battle.K_ERR);
-            Toast.makeText(this, msg, Toast.LENGTH_LONG).show();
+            notice(msg);
         } else if (line.startsWith("|nametaken|")) {
             String[] a = line.substring(11).split("\\|", 2);
             String msg = a.length > 1 ? a[1] : "Name unavailable";
             loginInfo.setText(msg);
             addLog(msg, Battle.K_ERR);
+            notice(msg);
             pendingSearch = null;
         } else if (line.startsWith("|pm|")) {
             String[] a = line.substring(4).split("\\|", 3);
@@ -314,6 +340,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addLog(Battle.stripHtml(line.substring(line.indexOf('|', 1) + 1)), Battle.K_MINOR);
         } else if (line.startsWith("|error|")) {
             addLog(line.substring(7), Battle.K_ERR);
+            notice(line.substring(7));
         }
     }
 
@@ -339,12 +366,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addLog(Battle.stripHtml(msg.substring(msg.indexOf(' ') + 1)), Battle.K_MINOR);
         } else if (!msg.startsWith("/")) {
             addLog("[PM] " + from + " → " + to + ": " + msg, Battle.K_CHAT);
+            if (!Login.toId(from).equals(Login.toId(username))) notice("Message from " + from + ": " + msg);
         }
     }
 
     private void onBattleMessage(String room, String[] lines, int start) {
         boolean init = false;
         for (int i = start; i < lines.length && i < start + 3; i++) if (lines[i].startsWith("|init|")) init = true;
+        boolean deinit = lines.length > start && lines[start].startsWith("|deinit");
+        if ((battle == null || !battle.room.equals(room)) && (deinit || (!init && battle == null))) return; // a room we already left
         if (battle == null || !battle.room.equals(room)) {
             if (battle != null && !battle.ended && !init) return; // one battle at a time
             if (!init && battle != null) return;
@@ -405,6 +435,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Notify.show(this, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
         }
         if (!wasEnded && b.ended && player) {
+            main.postDelayed(this::fetchRatings, 4000);
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
             if (opt("findAgain", false)) {
                 String f = b.formatId();
@@ -460,23 +491,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ================= actions =================
-    /** Sends /utm for a format. Returns false (and opens the team editor) if a team is needed but missing. */
+    /** Sends /utm for a format: the team in use, or none if the format brings its own. */
     private boolean useTeamFor(String fmt) {
         if (!Formats.needsTeam(fmt)) { send("|/utm null"); return true; }
-        List<Team.Set> t = Team.parse(Formats.team(prefs, fmt));
-        if (t.isEmpty()) {
-            toast("Paste a team for " + Formats.name(fmt) + " first");
-            openTeam(fmt);
+        Teams.T t = Teams.current(prefs);
+        List<Team.Set> sets = t == null ? new ArrayList<>() : t.sets();
+        if (sets.isEmpty()) {
+            notice(Formats.name(fmt) + " needs a team. Add one here, then tap the format again.");
+            go(M_TEAMS);
             return false;
         }
-        send("|/utm " + Team.toJson(t));
+        send("|/utm " + Team.toJson(sets));
         return true;
     }
 
     private void search(String fmt) {
         lastFormat = fmt;
         if (!named) {
-            if (challstr == null) { toast("Still connecting…"); return; }
+            if (challstr == null) { notice("Still connecting. The dot turns green when it's ready."); return; }
             pendingSearch = fmt;
             hideKeyboard();
             String name = nameIn.getText().toString().trim();
@@ -488,24 +520,42 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!useTeamFor(fmt)) return;
         send("|/search " + fmt);
         searching = true;
+        searchingFmt = fmt;
+        searchStart = System.currentTimeMillis();
         refresh();
     }
 
+    /** Challenge a player by name; the format defaults to the one given, else your first home format. */
     private void challengeDialog(String fmt) {
-        if (!named) { toast("Log in or pick a name first"); return; }
+        if (!named) { notice("Pick a name first (Sign in), then challenge."); return; }
+        List<String> fmts = Formats.home(prefs);
+        if (fmt != null && !fmts.contains(fmt)) fmts.add(0, fmt);
+        if (fmts.isEmpty()) { notice("Choose formats in Options first."); return; }
         EditText who = field("Username to challenge", false);
+        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
+        for (int i = 0; i < fmts.size(); i++) {
+            android.widget.RadioButton rb = new android.widget.RadioButton(this);
+            rb.setText(Formats.name(fmts.get(i)));
+            rb.setId(1000 + i);
+            rb.setTextSize(15);
+            rg.addView(rb);
+        }
+        rg.check(1000 + Math.max(0, fmt == null ? 0 : fmts.indexOf(fmt)));
         LinearLayout wrap = new LinearLayout(this);
+        wrap.setOrientation(LinearLayout.VERTICAL);
         wrap.setPadding(dp(20), dp(8), dp(20), 0);
         wrap.addView(who, Views.full(48, 0));
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                .setTitle("Challenge · " + Formats.name(fmt))
+        wrap.addView(rg, Views.full(-1, 8));
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Challenge")
                 .setView(wrap)
                 .setPositiveButton("Challenge", (d, w) -> {
                     String u = who.getText().toString().trim();
-                    if (u.isEmpty() || !useTeamFor(fmt)) return;
-                    lastFormat = fmt;
-                    send("|/challenge " + u + ", " + fmt);
-                    addLog("Challenged " + u + " to " + Formats.name(fmt) + ". Type /cancelchallenge " + u + " to cancel.", Battle.K_MINOR);
+                    String f = fmts.get(Math.max(0, rg.getCheckedRadioButtonId() - 1000));
+                    if (u.isEmpty() || !useTeamFor(f)) return;
+                    lastFormat = f;
+                    send("|/challenge " + u + ", " + f);
+                    notice("Challenged " + u + " to " + Formats.name(f) + ".");
                 })
                 .setNegativeButton("Cancel", null).show();
     }
@@ -520,6 +570,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void leaveBattle() {
         if (battle != null) send("|/leave " + battle.room);
         battle = null;
+        homeMode = M_HOME;
         if (scene != null) scene.stop();
         refresh();
     }
@@ -554,7 +605,37 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
+    private void toast(String s) {
+        if (battle == null) notice(s); else Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
+    }
+
+    /** One message surface, queued and de-duplicated (Showdown Advance principle 14). */
+    private void notice(String s) {
+        if (s == null || s.trim().isEmpty() || notices.contains(s)) return;
+        notices.add(s);
+        updateMessage();
+    }
+
+    private void fetchRatings() {
+        if (!named || !DEFAULT_SERVER.equals(prefs.getString("server", DEFAULT_SERVER))) return;
+        Ratings.fetch(Login.toId(username), this::refresh);
+    }
+
+    private final Runnable tick = new Runnable() {
+        @Override public void run() {
+            if (destroyed) return;
+            if (searching) {
+                if (searchTimer != null) searchTimer.setText(elapsed());
+                updateMessage();
+            }
+            main.postDelayed(this, 1000);
+        }
+    };
+
+    private String elapsed() {
+        long sec = Math.max(0, (System.currentTimeMillis() - searchStart) / 1000);
+        return (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
+    }
 
     // ================= UI construction =================
     private void buildUi() {
@@ -564,7 +645,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);
             root.setOnApplyWindowInsetsListener((v, ins) -> {
-                Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime() | WindowInsets.Type.displayCutout());
+                // No cutout padding: the app draws right up to the top edge, around the camera hole.
+                Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.ime());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
                 return WindowInsets.CONSUMED;
             });
@@ -572,6 +654,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         // --- top bar ---
         LinearLayout top = new LinearLayout(this);
+        topBar = top;
         top.setGravity(Gravity.CENTER_VERTICAL);
         top.setPadding(dp(12), 0, dp(6), 0);
         top.setBackgroundColor(C_PANEL);
@@ -590,7 +673,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         buildHome();
         buildBattle();
         buildOverlay();
-        root.addView(home, Views.full(-1, 0));
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
+        hl.weight = 1;
+        root.addView(home, hl);
         root.addView(battleView, Views.full(-1, 0));
         LinearLayout.LayoutParams ol = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
         ol.weight = 1;
@@ -659,54 +744,53 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildHome() {
         home = new LinearLayout(this);
         home.setOrientation(LinearLayout.VERTICAL);
-        home.setPadding(dp(12), dp(8), dp(12), dp(10));
+        home.setBackgroundColor(Emerald.BG);
+        homeScroll = new ScrollView(this);
+        homeScroll.setFillViewport(true);
+        homeCol = new LinearLayout(this);
+        homeCol.setOrientation(LinearLayout.VERTICAL);
+        homeCol.setPadding(dp(14), dp(14), dp(14), dp(10));
+        homeScroll.addView(homeCol);
+        LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
+        sl.weight = 1;
+        home.addView(homeScroll, sl);
 
-        loginBox = new LinearLayout(this);
-        loginBox.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout fields = new LinearLayout(this);
+        // the message window: help for this screen, queued notices, and the connection/search status
+        LinearLayout msg = new LinearLayout(this);
+        msg.setOrientation(LinearLayout.VERTICAL);
+        msg.setBackground(Emerald.message());
+        msg.setPadding(dp(16), dp(10), dp(16), dp(10));
+        msg.setGravity(Gravity.CENTER_VERTICAL);
+        msg.setMinimumHeight(dp(68));
+        msgText = Views.text(this, "", 14, Emerald.TTL, false);
+        msgText.setMaxLines(2);
+        msgText.setEllipsize(TextUtils.TruncateAt.END);
+        msg.addView(msgText, Views.full(-1, 0));
+        msgStatus = Emerald.value(this, "", 13);
+        msg.addView(msgStatus, Views.full(-1, 3));
+        msg.setOnClickListener(v -> {
+            if (!notices.isEmpty()) { notices.remove(0); updateMessage(); }
+            else go(M_LOG);
+        });
+        LinearLayout.LayoutParams ml = Views.full(-1, 0);
+        ml.setMargins(dp(10), 0, dp(10), dp(10));
+        home.addView(msg, ml);
+
+        // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
         nameIn = field("Username", false);
         passIn = field("Password (optional)", true);
-        fields.addView(nameIn, Views.weight(1));
-        LinearLayout.LayoutParams pw = Views.weight(1);
-        pw.leftMargin = dp(8);
-        fields.addView(passIn, pw);
-        loginBox.addView(fields, Views.full(48, 0));
-        loginBox.addView(Views.button(this, "Log in", C_BTN, v -> onLoginClicked()), Views.full(-1, 8));
         nameIn.setText(prefs.getString("name", ""));
-        home.addView(loginBox, Views.full(-1, 0));
-
-        accountRow = new LinearLayout(this);
-        accountRow.setGravity(Gravity.CENTER_VERTICAL);
-        accountText = Views.text(this, "", 15, C_TEXT, false);
-        accountText.setGravity(Gravity.CENTER_VERTICAL);
-        accountRow.addView(accountText, Views.weight(1));
-        TextView change = Views.button(this, "Change name", C_BTN, v -> {
-            prefs.edit().remove("sid").apply();
-            named = false;
-            refresh();
-            nameIn.requestFocus();
-        });
-        change.setTextSize(13);
-        change.setMinHeight(dp(36));
-        accountRow.addView(change, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
-        home.addView(accountRow, Views.full(40, 0));
-
-        loginInfo = Views.text(this, "", 13, 0xFFF2C230, false);
-        home.addView(loginInfo, Views.full(-1, 6));
-
-        formatsBox = new LinearLayout(this);
-        formatsBox.setOrientation(LinearLayout.VERTICAL);
-        home.addView(formatsBox, Views.full(-1, 4));
+        loginInfo = Views.text(this, "", 13, Emerald.ERR, false);
     }
 
     private EditText field(String hint, boolean password) {
         EditText e = new EditText(this);
         e.setHint(hint);
-        e.setHintTextColor(0xFF5E6672);
-        e.setTextColor(C_TEXT);
+        e.setHintTextColor(0xFF8A8A8A);
+        e.setTextColor(Emerald.TTL);
         e.setTextSize(15);
         e.setSingleLine();
-        e.setBackground(Views.round(C_PANEL, 10));
+        e.setBackground(Emerald.field());
         e.setPadding(dp(12), 0, dp(12), 0);
         e.setInputType(password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
@@ -792,16 +876,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildOverlay() {
         overlayBox = new LinearLayout(this);
         overlayBox.setOrientation(LinearLayout.VERTICAL);
-        overlayBox.setPadding(dp(12), dp(8), dp(12), dp(8));
+        overlayBox.setPadding(dp(14), dp(12), dp(14), dp(8));
+        overlayBox.setBackgroundColor(Emerald.BG);
         overlayBox.setVisibility(View.GONE);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
-        overlayTitle = Views.text(this, "", 17, C_TEXT, true);
+        overlayTitle = Views.text(this, "", 22, Emerald.NAVY, true);
         head.addView(overlayTitle, Views.weight(1));
-        TextView done = Views.button(this, "Done", C_ACCENT, v -> closeOverlay());
+        TextView done = winButton("Done", v -> closeOverlay());
+        done.setGravity(Gravity.CENTER);
         done.setMinHeight(dp(40));
-        done.setTextSize(15);
         head.addView(done, new LinearLayout.LayoutParams(dp(96), dp(40)));
         overlayBox.addView(head, Views.full(44, 0));
 
@@ -814,15 +899,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         overlayBox.addView(overlaySearch, Views.full(44, 6));
 
         teamIn = new EditText(this);
-        teamIn.setTextColor(C_TEXT);
-        teamIn.setHintTextColor(0xFF5E6672);
+        teamIn.setTextColor(Emerald.TTL);
+        teamIn.setHintTextColor(0xFF8A8A8A);
         teamIn.setHint("Paste your team here (Showdown export format):\n\nIncineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Grass\nEVs: 252 HP / 4 Atk / 252 SpD\nCareful Nature\n- Fake Out\n- Knock Off\n- Parting Shot\n- Flare Blitz\n\n…");
         teamIn.setTextSize(13);
         teamIn.setTypeface(Typeface.MONOSPACE);
         teamIn.setGravity(Gravity.TOP | Gravity.START);
         teamIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         teamIn.setHorizontallyScrolling(false);
-        teamIn.setBackground(Views.round(C_PANEL, 10));
+        teamIn.setBackground(Emerald.field());
         teamIn.setPadding(dp(10), dp(10), dp(10), dp(10));
         teamIn.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
@@ -861,22 +946,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    private void openTeam(String fmt) {
-        overlay = OV_TEAM;
-        teamFormat = fmt;
-        overlayTitle.setText("Team · " + Formats.name(fmt));
-        overlaySearch.setVisibility(View.GONE);
-        teamIn.setText(Formats.team(prefs, fmt));
-        refresh();
-        renderTeamEditor();
-    }
-
     private void closeOverlay() {
-        if (overlay == OV_TEAM && teamFormat != null) {
-            Formats.setTeam(prefs, teamFormat, teamIn.getText().toString());
-        }
         overlay = OV_NONE;
-        teamFormat = null;
         logStick = true;
         hideKeyboard();
         refresh();
@@ -889,14 +960,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         renderOptions();
 
         sectionHeader("Main-screen formats");
-        TextView dbl = Views.button(this, doublesOnly ? "Showing: Doubles only (tap for all)" : "Showing: All formats (tap for Doubles only)",
-                C_BTN, v -> { doublesOnly = !doublesOnly; renderFormatList(); });
-        dbl.setTextSize(14);
-        dbl.setMinHeight(dp(42));
-        overlayList.addView(dbl, Views.full(42, 0));
+        TextView dbl = winButton(doublesOnly ? "Showing: Doubles only (tap for all)" : "Showing: All formats (tap for Doubles only)",
+                v -> { doublesOnly = !doublesOnly; renderFormatList(); });
+        overlayList.addView(dbl, Views.full(48, 0));
 
         if (!sel.isEmpty()) {
-            sectionHeader("On your main screen (tap to remove)");
+            sectionHeader("On your home screen, in this order (tap to remove)");
             for (int i = 0; i < sel.size(); i++) {
                 String id = sel.get(i);
                 int idx = i;
@@ -909,7 +978,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 });
                 row.addView(b, Views.weight(1));
                 if (idx > 0) {
-                    TextView up = Views.button(this, "↑", C_BTN, v -> {
+                    TextView up = winButton("↑", v -> {
                         List<String> s2 = Formats.home(prefs);
                         s2.remove(idx);
                         s2.add(idx - 1, id);
@@ -925,7 +994,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
 
         if (!Formats.loaded()) {
-            TextView t = Views.text(this, "Format list loads once connected…", 14, C_DIM, false);
+            TextView t = Views.text(this, "Format list loads once connected…", 14, Emerald.NAVY, false);
             overlayList.addView(t, Views.full(-1, 14));
             return;
         }
@@ -978,78 +1047,49 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void toggleRow(String label, String key, boolean def, String on, String off, Runnable after) {
         boolean v = opt(key, def);
-        TextView b = Views.button(this, label + ":  " + (v ? on : off), C_BTN, x -> {
+        TextView b = winButton(label + ":  " + (v ? on : off), x -> {
             prefs.edit().putBoolean(key, !opt(key, def)).apply();
             if (after != null) after.run();
             renderFormatList();
             refresh();
         });
-        b.setTextSize(14);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        b.setMinHeight(dp(44));
-        overlayList.addView(b, Views.full(44, 6));
+        overlayList.addView(b, Views.full(48, 6));
     }
 
     private void volumeRow(String label, String key) {
         int v = prefs.getInt(key, 0);
-        TextView b = Views.button(this, label + ":  " + (v == 0 ? "Off" : v + "%"), C_BTN, x -> {
+        TextView b = winButton(label + ":  " + (v == 0 ? "Off" : v + "%"), x -> {
             prefs.edit().putInt(key, (prefs.getInt(key, 0) + 25) % 125).apply();
             sendSceneOpts();
             renderFormatList();
         });
-        b.setTextSize(14);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        b.setMinHeight(dp(44));
-        overlayList.addView(b, Views.full(44, 6));
+        overlayList.addView(b, Views.full(48, 6));
     }
 
     private void sectionHeader(String s) {
-        TextView t = Views.text(this, s.toUpperCase(), 11, C_DIM, true);
-        t.setLetterSpacing(0.08f);
+        TextView t = Views.text(this, s.toUpperCase(), 12, Emerald.NAVY, true);
+        t.setLetterSpacing(0.09f);
         t.setPadding(dp(2), dp(14), 0, dp(2));
         overlayList.addView(t, Views.full(-1, 0));
     }
 
     private TextView formatRow(String label, boolean selected, View.OnClickListener l) {
-        TextView b = Views.button(this, label, selected ? Views.darken(C_ACCENT, 0.7f) : C_PANEL, l);
-        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
-        b.setTextSize(15);
-        b.setTypeface(Typeface.DEFAULT);
-        b.setMinHeight(dp(48));
+        TextView b = winButton(label, l);
+        if (selected) b.setTextColor(Emerald.VAL);
         return b;
     }
 
-    private void renderTeamEditor() {
-        overlayList.removeAllViews();
-        if (teamIn.getParent() != null) ((LinearLayout) teamIn.getParent()).removeView(teamIn);
-        teamIn.setMinLines(12);
-        overlayList.addView(teamIn, Views.full(-1, 0));
-        TextView info = Views.text(this, "", 13, C_DIM, false);
-        teamInfoUpd = () -> {
-            List<Team.Set> t = Team.parse(teamIn.getText().toString());
-            info.setText(t.isEmpty() ? "No Pokémon recognised yet. Export from the Showdown teambuilder and paste here."
-                    : t.size() + " Pokémon: " + Team.summary(t));
-        };
-        teamInfoUpd.run();
-        overlayList.addView(info, Views.full(-1, 8));
-        LinearLayout row = new LinearLayout(this);
-        TextView paste = Views.button(this, "Paste", C_BTN, v -> {
-            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-            if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
-                CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-                teamIn.setText(c);
-            }
-        });
-        row.addView(paste, Views.weight(1));
-        TextView clear = Views.button(this, "Clear", C_BTN, v -> teamIn.setText(""));
-        LinearLayout.LayoutParams cp = Views.weight(1);
-        cp.leftMargin = dp(8);
-        row.addView(clear, cp);
-        overlayList.addView(row, Views.full(52, 8));
-        String fmt = teamFormat;
-        overlayList.addView(Views.button(this, "Save & find battle", C_ACCENT, v -> { closeOverlay(); search(fmt); }), Views.full(56, 8));
+    /** A one-line window that acts as a button. */
+    private TextView winButton(String label, View.OnClickListener l) {
+        TextView b = Views.text(this, label, 15, Emerald.TTL, true);
+        b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
+        b.setBackground(Emerald.button(Emerald.WHITE));
+        b.setPadding(dp(16), dp(6), dp(16), dp(6));
+        b.setMinHeight(dp(48));
+        b.setClickable(true);
+        b.setFocusable(true);
+        b.setOnClickListener(l);
+        return b;
     }
 
     // ================= rendering =================
@@ -1057,24 +1097,34 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (root == null) return;
         boolean ov = overlay != OV_NONE;
         boolean inBattle = battle != null && !ov;
-        home.setVisibility(!ov && battle == null ? View.VISIBLE : View.GONE);
+        boolean logMode = !ov && battle == null && homeMode == M_LOG;
+        boolean menu = !ov && battle == null && !logMode;
+        topBar.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
+        home.setVisibility(menu ? View.VISIBLE : View.GONE);
         battleView.setVisibility(inBattle ? View.VISIBLE : View.GONE);
         overlayBox.setVisibility(ov ? View.VISIBLE : View.GONE);
-        logScroll.setVisibility(ov ? View.GONE : View.VISIBLE);
-        chatRow.setVisibility(ov ? View.GONE : View.VISIBLE);
+        boolean logWasHidden = logScroll.getVisibility() != View.VISIBLE;
+        logScroll.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
+        if (logWasHidden && (inBattle || logMode)) {
+            // It was hidden while text arrived: re-measure, then show the newest lines.
+            logStick = true;
+            logView.requestLayout();
+            logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+        }
+        chatRow.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
         refreshStatus();
         if (ov) { if (overlay == OV_FORMATS) renderFormatList(); }
         else if (inBattle) renderBattle();
-        else if (battle == null) renderHome();
+        else if (menu) renderHome();
     }
 
     private void refreshStatus() {
-        StringBuilder s = new StringBuilder();
-        s.append(connected ? "● " : "○ ");
+        SpannableStringBuilder s = new SpannableStringBuilder("● ");
+        s.setSpan(new ForegroundColorSpan(dotColor()), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!connected) s.append("Connecting…");
         else s.append(username.isEmpty() ? "Showdown Lite" : shownName(username));
         if (battle != null) {
-            if (battle.turn > 0) s.append("  ·  Turn ").append(battle.turn);
+            if (battle.turn > 0) s.append("  ·  Turn ").append(String.valueOf(battle.turn));
             if (!battle.foe().name.isEmpty()) s.append("  ·  vs ").append(battle.foe().name);
         } else if (searching) s.append("  ·  Searching…");
         status.setText(s);
@@ -1082,6 +1132,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         if (overlay != OV_NONE) {
             topBtn.setVisibility(View.GONE);
+        } else if (battle == null && homeMode == M_LOG) {
+            topBtn.setVisibility(View.VISIBLE);
+            topBtn.setText("Back");
+            topBtn.setBackground(Views.ripple(C_BTN, 8));
+            topBtn.setOnClickListener(v -> go(M_HOME));
         } else if (battle != null && !battle.ended) {
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("Forfeit");
@@ -1103,64 +1158,438 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
+    // ================= menu screens (Showdown Advance's window stack) =================
+    /** Go to a menu screen with a short fade (Advance: a fade for going somewhere). */
+    private void go(int mode) {
+        if (mode == homeMode && home.getAlpha() == 1f) { refresh(); return; }
+        hideKeyboard();
+        home.animate().cancel();
+        home.animate().alpha(0f).setDuration(90).withEndAction(() -> {
+            homeMode = mode;
+            refresh();
+            homeScroll.scrollTo(0, 0);
+            home.animate().alpha(1f).setDuration(120).start();
+        }).start();
+    }
+
+    private int dotColor() {
+        return !connected ? Emerald.DOT_RED : named ? Emerald.DOT_GREEN : Emerald.DOT_GRAY;
+    }
+
+    private String statusLine() {
+        if (!connected) return "Offline · reconnecting";
+        if (searching) return "Searching" + (searchingFmt == null ? "" : " · " + Formats.name(searchingFmt)) + " · " + elapsed();
+        if (!named) return "Connected · not signed in";
+        return "Online as " + shownName(username);
+    }
+
+    private void updateMessage() {
+        if (msgText == null) return;
+        if (!notices.isEmpty()) {
+            msgText.setText(notices.get(0));
+            msgStatus.setText("Tap to continue" + (notices.size() > 1 ? " (" + (notices.size() - 1) + " more)" : ""));
+            return;
+        }
+        String hint;
+        switch (homeMode) {
+            case M_TEAMS: hint = "Tap a team to use it in every format. Edit changes its text."; break;
+            case M_EDIT: hint = "Paste a team exported from Showdown's teambuilder."; break;
+            case M_ACCOUNT: hint = named ? "Signed in. Change name signs you out." : "Sign in with your Showdown name, or pick a guest name."; break;
+            case M_CARD: hint = "Ratings come from pokemonshowdown.com and refresh after each battle."; break;
+            default: hint = searching ? "Tap the searching format to cancel." : "Tap a format to find a match. Tap here for chat and log.";
+        }
+        msgText.setText(hint);
+        msgStatus.setText(statusLine());
+    }
+
     private void renderHome() {
-        loginBox.setVisibility(named ? View.GONE : View.VISIBLE);
-        accountRow.setVisibility(named ? View.VISIBLE : View.GONE);
-        accountText.setText("Playing as " + shownName(username));
-        formatsBox.removeAllViews();
+        // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
+        boolean keep = (homeMode == M_EDIT || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
+        if (!keep) {
+            homeCol.removeAllViews();
+            searchTimer = null;
+            switch (homeMode) {
+                case M_TEAMS: buildTeams(); break;
+                case M_EDIT: buildTeamEdit(); break;
+                case M_ACCOUNT: buildAccount(); break;
+                case M_CARD: buildCard(); break;
+                default: buildMenu();
+            }
+            builtMode = homeMode;
+            builtNamed = named;
+        }
+        updateMessage();
+    }
+
+    private void addWin(View v, int topMarginDp) {
+        homeCol.addView(v, Views.full(-1, topMarginDp));
+    }
+
+    /** A window that opens something: title on the left, a blue value on the right. */
+    private View menuWindow(String title, String value, View.OnClickListener l) {
+        LinearLayout w = Emerald.hrow(this);
+        w.setBackground(Emerald.button(Emerald.WHITE));
+        w.setPadding(dp(16), 0, dp(16), 0);
+        w.setMinimumHeight(dp(54));
+        w.addView(Emerald.title(this, title, 17), textWeight());
+        if (!value.isEmpty()) {
+            TextView v = Emerald.value(this, value, 14);
+            v.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+            w.addView(v, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        w.setClickable(true);
+        w.setOnClickListener(l);
+        return w;
+    }
+
+    private LinearLayout iconRow(List<Team.Set> sets, int count) {
+        LinearLayout r = Emerald.hrow(this);
+        for (int i = 0; i < count; i++) {
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Icons.load(iv, i < sets.size() ? sets.get(i).species : null);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(dp(48), dp(36));
+            p.rightMargin = dp(4);
+            r.addView(iv, p);
+        }
+        return r;
+    }
+
+    private void buildMenu() {
+        List<String> fmts = Formats.home(prefs);
+        Teams.T team = Teams.current(prefs);
+        String me = Login.toId(username);
+
+        // ---- BATTLE: biggest, first, and the status panel ----
+        LinearLayout bw = Emerald.win(this);
+        LinearLayout r1 = Emerald.hrow(this);
+        r1.addView(Emerald.title(this, "Battle", 24), textWeight());
+        int fill = dotColor();
+        int rim = fill == Emerald.DOT_GREEN ? Emerald.RIM_GREEN : fill == Emerald.DOT_GRAY ? Emerald.RIM_GRAY : Emerald.RIM_RED;
+        View dot = Emerald.dot(this, fill, rim);
+        dot.setContentDescription(statusLine());
+        r1.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
+        bw.addView(r1, Views.full(34, 0));
+
+        LinearLayout r2 = Emerald.hrow(this);
+        TextView pl = Emerald.label(this, "Player");
+        r2.addView(pl, new LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT));
+        TextView nm = Emerald.value(this, named ? shownName(username) : "-----", 16);
+        nm.setGravity(Gravity.END);
+        r2.addView(nm, textWeight());
+        bw.addView(r2, Views.full(28, 2));
+
+        // team in use (one team for every format that needs one)
+        LinearLayout tr = new LinearLayout(this);
+        tr.setOrientation(LinearLayout.VERTICAL);
+        tr.setBackground(Emerald.rowRipple());
+        tr.setPadding(dp(4), dp(6), dp(4), dp(6));
+        LinearLayout th = Emerald.hrow(this);
+        th.addView(Emerald.label(this, "Team"), new LinearLayout.LayoutParams(dp(80), LinearLayout.LayoutParams.WRAP_CONTENT));
+        th.addView(Emerald.value(this, team == null ? "None yet" : team.name, 16), textWeight());
+        th.addView(Emerald.dim(this, team == null ? "Add" : "Change", 13));
+        tr.addView(th, Views.full(-1, 0));
+        if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(36, 4));
+        tr.setClickable(true);
+        tr.setOnClickListener(v -> go(M_TEAMS));
+        LinearLayout.LayoutParams tp = Views.full(-1, 4);
+        tp.setMargins(-dp(4), dp(4), -dp(4), 0);
+        bw.addView(tr, tp);
+
+        // incoming challenges
         if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
             String who = it.next(), fmt = challengesFrom.optString(who);
-            TextView t = Views.text(this, who + " challenges you · " + Formats.name(fmt), 15, C_TEXT, true);
-            formatsBox.addView(t, Views.full(-1, 8));
-            LinearLayout row = new LinearLayout(this);
-            row.addView(Views.button(this, "Accept", C_GREEN, v -> { if (useTeamFor(fmt)) send("|/accept " + who); }), Views.weight(1));
+            TextView t = Emerald.title(this, who + " challenges you · " + Formats.name(fmt), 15);
+            bw.addView(t, Views.full(-1, 10));
+            LinearLayout row = Emerald.hrow(this);
+            row.addView(winButton("Accept", v -> { if (useTeamFor(fmt)) send("|/accept " + who); }), Views.weight(1));
             LinearLayout.LayoutParams rp = Views.weight(1);
             rp.leftMargin = dp(8);
-            row.addView(Views.button(this, "Decline", C_BTN, v -> send("|/reject " + who)), rp);
-            formatsBox.addView(row, Views.full(54, 6));
+            row.addView(winButton("Decline", v -> send("|/reject " + who)), rp);
+            bw.addView(row, Views.full(50, 6));
         }
-        if (searching) {
-            TextView t = Views.text(this, "Searching for an opponent" + (lastFormat.isEmpty() ? "" : " · " + Formats.name(lastFormat)) + "…", 15, C_DIM, false);
-            t.setGravity(Gravity.CENTER);
-            formatsBox.addView(t, Views.full(-1, 6));
-            formatsBox.addView(Views.button(this, "Cancel search", C_RED, v -> {
+
+        View div = new View(this);
+        div.setBackgroundColor(0xFFD0D0DC);
+        bw.addView(div, Views.full(2, 10));
+        bw.addView(Emerald.label(this, "Find a match"), Views.full(-1, 10));
+
+        if (fmts.isEmpty()) bw.addView(winButton("Choose formats in Options", v -> openFormats()), Views.full(56, 8));
+        for (String id : fmts) bw.addView(formatButton(id, team, me), Views.full(-1, 8));
+
+        LinearLayout ch = Emerald.hrow(this);
+        ch.setBackground(Emerald.rowRipple());
+        ch.setPadding(dp(4), 0, dp(4), 0);
+        ch.addView(Emerald.title(this, "Challenge", 16), textWeight());
+        ch.addView(Emerald.dim(this, "By name", 13));
+        ch.setClickable(true);
+        ch.setOnClickListener(v -> challengeDialog(null));
+        LinearLayout.LayoutParams cp = Views.full(44, 8);
+        cp.setMargins(-dp(4), dp(8), -dp(4), 0);
+        bw.addView(ch, cp);
+        addWin(bw, 0);
+
+        // ---- the other choices, equal size ----
+        int nTeams = Teams.all(prefs).size();
+        addWin(menuWindow("Teams", nTeams + " saved", v -> go(M_TEAMS)), 12);
+        addWin(menuWindow("Options", fmts.size() + (fmts.size() == 1 ? " format" : " formats") + " on home", v -> openFormats()), 12);
+        addWin(menuWindow(named ? "Account" : "Sign in", named ? shownName(username) : "", v -> go(M_ACCOUNT)), 12);
+        addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
+    }
+
+    /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
+    private View formatButton(String id, Teams.T team, String me) {
+        Formats.F ff = Formats.get(id);
+        boolean challengeOnly = ff != null && !ff.searchable();
+        boolean needsTeam = Formats.needsTeam(id);
+        boolean on = searching && id.equals(searchingFmt);
+        Ratings.R r = named ? Ratings.get(me, id) : null;
+
+        LinearLayout b = Emerald.hrow(this);
+        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : Emerald.WHITE));
+        b.setPadding(dp(16), dp(10), dp(16), dp(10));
+        b.setMinimumHeight(dp(68));
+        LinearLayout left = new LinearLayout(this);
+        left.setOrientation(LinearLayout.VERTICAL);
+        left.addView(Emerald.title(this, on ? "Cancel search" : Formats.name(id), 17), Views.full(-1, 0));
+        String sub = on ? Formats.name(id) + " · searching"
+                : challengeOnly ? "Challenge a player"
+                : !needsTeam ? "Brings its own team"
+                : team == null ? "No team yet: tap to add one"
+                : "With " + team.name;
+        left.addView(Emerald.dim(this, sub, 13), Views.full(-1, 3));
+        b.addView(left, Views.weight(1));
+
+        LinearLayout right = new LinearLayout(this);
+        right.setOrientation(LinearLayout.VERTICAL);
+        right.setGravity(Gravity.END);
+        TextView big = Emerald.value(this, on ? elapsed() : r != null ? String.valueOf(r.elo) : "—", 21);
+        big.setGravity(Gravity.END);
+        big.setFontFeatureSettings("tnum");
+        right.addView(big);
+        TextView small = Emerald.label(this, on ? "Waiting" : r != null ? "Elo" : "Unrated");
+        small.setTextSize(10);
+        small.setGravity(Gravity.END);
+        right.addView(small);
+        b.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        if (on) searchTimer = big;
+
+        b.setContentDescription((on ? "Cancel search, " : "Find a match, ") + Formats.name(id) + (r != null ? ", Elo " + r.elo : ""));
+        b.setClickable(true);
+        b.setOnClickListener(v -> {
+            if (on) {
                 send("|/cancelsearch");
                 searching = false;
+                searchingFmt = null;
                 refresh();
-            }), Views.full(60, 10));
-            return;
-        }
-        List<String> fmts = Formats.home(prefs);
-        if (fmts.isEmpty()) {
-            formatsBox.addView(Views.button(this, "Choose formats for this screen", C_ACCENT, v -> openFormats()), Views.full(60, 8));
-            return;
-        }
-        boolean first = true;
-        for (String id : fmts) {
-            LinearLayout row = new LinearLayout(this);
-            Formats.F ff = Formats.get(id);
-            boolean challengeOnly = ff != null && !ff.searchable();
-            TextView b = Views.button(this, Formats.name(id) + (challengeOnly ? "\nchallenge a player" : ""),
-                    first ? C_ACCENT : C_BTN, v -> { if (challengeOnly) challengeDialog(id); else search(id); });
-            b.setMinHeight(dp(60));
-            row.addView(b, Views.weight(1));
-            if (Formats.needsTeam(id)) {
-                List<Team.Set> t = Team.parse(Formats.team(prefs, id));
-                TextView tb = Views.button(this, t.isEmpty() ? "Add\nteam" : "Team\n" + t.size() + "/6",
-                        t.isEmpty() ? 0xFF8A5A12 : C_PANEL, v -> openTeam(id));
-                tb.setTextSize(13);
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(76), LinearLayout.LayoutParams.MATCH_PARENT);
-                tp.leftMargin = dp(8);
-                row.addView(tb, tp);
+            } else if (challengeOnly) challengeDialog(id);
+            else {
+                if (searching) send("|/cancelsearch");
+                search(id);
             }
-            formatsBox.addView(row, Views.full(60, 8));
-            first = false;
+        });
+        return b;
+    }
+
+    /** The page title window, with the search chip while a search is running. */
+    private void pageHeader(String title, String value) {
+        LinearLayout h = Emerald.hrow(this);
+        h.setBackground(Emerald.window(Emerald.WHITE));
+        h.setPadding(dp(16), 0, dp(16), 0);
+        h.setMinimumHeight(dp(54));
+        h.addView(Emerald.title(this, title, 22), textWeight());
+        if (searching) {
+            TextView chip = Emerald.value(this, "Searching " + elapsed(), 13);
+            searchTimer = null;
+            h.addView(chip);
+            chip.setOnClickListener(v -> go(M_HOME));
+        } else if (!value.isEmpty()) h.addView(Emerald.value(this, value, 14));
+        addWin(h, 0);
+    }
+
+    private void buildTeams() {
+        List<Teams.T> list = Teams.all(prefs);
+        int inUse = Teams.inUse(prefs);
+        pageHeader("Teams", list.size() + " on this phone");
+        for (int i = 0; i < list.size(); i++) {
+            Teams.T t = list.get(i);
+            int idx = i;
+            LinearLayout w = new LinearLayout(this);
+            w.setOrientation(LinearLayout.VERTICAL);
+            w.setBackground(Emerald.button(Emerald.WHITE));
+            w.setPadding(dp(14), dp(10), dp(10), dp(10));
+            LinearLayout top = Emerald.hrow(this);
+            TextView name = i == inUse ? Emerald.value(this, t.name, 17) : Emerald.title(this, t.name, 17);
+            top.addView(name, textWeight());
+            if (i == inUse) {
+                TextView use = Emerald.label(this, "In use");
+                use.setTextColor(Emerald.VAL);
+                top.addView(use);
+            }
+            TextView edit = Views.text(this, "Edit", 14, Emerald.VAL, true);
+            edit.setGravity(Gravity.CENTER);
+            edit.setPadding(dp(14), 0, dp(8), 0);
+            edit.setBackground(Emerald.rowRipple());
+            edit.setOnClickListener(v -> {
+                editIndex = idx;
+                teamIn.setText(t.text);
+                go(M_EDIT);
+            });
+            top.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
+            w.addView(top, Views.full(40, 0));
+            w.addView(iconRow(t.sets(), 6), Views.full(36, 2));
+            w.setClickable(true);
+            w.setOnClickListener(v -> {
+                if (Teams.inUse(prefs) == idx) return;
+                Teams.setInUse(prefs, idx);
+                if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
+                    send("|/cancelsearch");
+                    searching = false;
+                    searchingFmt = null;
+                    notice("Search cancelled: the team changed, so it would have used the old one.");
+                }
+                refresh();
+            });
+            addWin(w, 12);
         }
-        if (!named) {
-            TextView hint = Views.text(this, "Tap a format to play instantly as a guest, or log in above. Use “Formats” (top right) to change this list.", 12, C_DIM, false);
-            hint.setGravity(Gravity.CENTER);
-            formatsBox.addView(hint, Views.full(-1, 8));
+        if (list.isEmpty()) {
+            TextView t = Views.text(this, "No teams yet. Make one in Showdown's teambuilder, export it, and paste it here.", 15, Emerald.NAVY, false);
+            homeCol.addView(t, Views.full(-1, 14));
         }
+        LinearLayout row = Emerald.hrow(this);
+        row.addView(winButton("New team", v -> { editIndex = -1; teamIn.setText(""); go(M_EDIT); }), Views.weight(1));
+        LinearLayout.LayoutParams rp = Views.weight(1);
+        rp.leftMargin = dp(12);
+        row.addView(winButton("Paste team", v -> { editIndex = -1; teamIn.setText(clipboard()); go(M_EDIT); }), rp);
+        addWin(row, 12);
+        homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
+        addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    private String clipboard() {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
+            CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
+            return c == null ? "" : c.toString();
+        }
+        return "";
+    }
+
+    private void buildTeamEdit() {
+        List<Teams.T> list = Teams.all(prefs);
+        boolean existing = editIndex >= 0 && editIndex < list.size();
+        pageHeader(existing ? "Edit team" : "New team", "");
+        LinearLayout w = Emerald.win(this);
+        w.addView(Emerald.label(this, "Name"));
+        teamNameIn = field("Team name", false);
+        teamNameIn.setText(existing ? list.get(editIndex).name : "");
+        w.addView(teamNameIn, Views.full(46, 6));
+        w.addView(Emerald.label(this, "Showdown text"), Views.full(-1, 12));
+        if (teamIn.getParent() != null) ((android.view.ViewGroup) teamIn.getParent()).removeView(teamIn);
+        teamIn.setMinLines(10);
+        teamIn.setMaxLines(18);
+        w.addView(teamIn, Views.full(-1, 6));
+        TextView info = Views.text(this, "", 13, Emerald.DIM, false);
+        w.addView(info, Views.full(-1, 10));
+        editIcons = Emerald.hrow(this);
+        w.addView(editIcons, Views.full(36, 4));
+        teamInfoUpd = () -> {
+            List<Team.Set> t = Team.parse(teamIn.getText().toString());
+            info.setText(t.isEmpty() ? "No Pokémon found yet." : "Found " + t.size() + ": " + Team.summary(t));
+            editIcons.removeAllViews();
+            LinearLayout r = iconRow(t, Math.min(6, t.size()));
+            while (r.getChildCount() > 0) { View c = r.getChildAt(0); r.removeViewAt(0); editIcons.addView(c); }
+        };
+        teamInfoUpd.run();
+        LinearLayout row = Emerald.hrow(this);
+        row.addView(winButton("Paste", v -> teamIn.setText(clipboard())), Views.weight(1));
+        LinearLayout.LayoutParams cp = Views.weight(1);
+        cp.leftMargin = dp(10);
+        row.addView(winButton("Clear", v -> teamIn.setText("")), cp);
+        w.addView(row, Views.full(50, 12));
+        addWin(w, 12);
+
+        TextView save = winButton("Save team", v -> saveTeam());
+        save.setTextSize(18);
+        addWin(save, 12);
+        if (existing) addWin(winButton("Delete team", v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setMessage("Delete “" + list.get(editIndex).name + "”?")
+                .setPositiveButton("Delete", (d, x) -> {
+                    List<Teams.T> l2 = Teams.all(prefs);
+                    if (editIndex < l2.size()) l2.remove(editIndex);
+                    Teams.save(prefs, l2);
+                    int u = Teams.inUse(prefs);
+                    if (u >= editIndex && u > 0) Teams.setInUse(prefs, u - 1);
+                    go(M_TEAMS);
+                })
+                .setNegativeButton("Cancel", null).show()), 12);
+        addWin(winButton("Back", v -> go(M_TEAMS)), 12);
+    }
+
+    private void saveTeam() {
+        String text = teamIn.getText().toString().trim();
+        if (Team.parse(text).isEmpty()) { notice("No Pokémon found in that text. Export from Showdown's teambuilder and paste it."); return; }
+        List<Teams.T> list = Teams.all(prefs);
+        String name = teamNameIn.getText().toString().trim();
+        if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
+        int idx;
+        if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; idx = editIndex; }
+        else { list.add(new Teams.T(name, text)); idx = list.size() - 1; }
+        Teams.save(prefs, list);
+        Teams.setInUse(prefs, idx);
+        go(M_TEAMS);
+    }
+
+    private void buildAccount() {
+        pageHeader(named ? "Account" : "Sign in", "");
+        LinearLayout w = Emerald.win(this);
+        if (named) {
+            w.addView(Emerald.label(this, "Signed in as"));
+            w.addView(Emerald.value(this, shownName(username), 20), Views.full(-1, 6));
+            TextView change = winButton("Change name", v -> {
+                prefs.edit().remove("sid").apply();
+                named = false;
+                refresh();
+            });
+            w.addView(change, Views.full(50, 14));
+        } else {
+            for (EditText e : new EditText[]{nameIn, passIn}) if (e.getParent() != null) ((android.view.ViewGroup) e.getParent()).removeView(e);
+            if (loginInfo.getParent() != null) ((android.view.ViewGroup) loginInfo.getParent()).removeView(loginInfo);
+            w.addView(Emerald.label(this, "Name"));
+            w.addView(nameIn, Views.full(46, 6));
+            w.addView(Emerald.label(this, "Password (only for registered names)"), Views.full(-1, 12));
+            w.addView(passIn, Views.full(46, 6));
+            w.addView(loginInfo, Views.full(-1, 8));
+            w.addView(winButton("Sign in", v -> onLoginClicked()), Views.full(50, 10));
+        }
+        addWin(w, 12);
+        addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    private void buildCard() {
+        pageHeader("Trainer card", "");
+        LinearLayout w = Emerald.win(this);
+        w.addView(Emerald.label(this, "Name"));
+        w.addView(Emerald.value(this, named ? shownName(username) : "-----", 22), Views.full(-1, 4));
+        w.addView(Emerald.label(this, "Ratings"), Views.full(-1, 16));
+        String me = Login.toId(username);
+        for (String id : Formats.home(prefs)) {
+            Ratings.R r = named ? Ratings.get(me, id) : null;
+            LinearLayout row = Emerald.hrow(this);
+            row.addView(Emerald.title(this, Formats.name(id), 15), textWeight());
+            row.addView(Emerald.value(this, r == null ? "Unrated"
+                    : r.elo + " Elo · " + String.format(java.util.Locale.US, "%.1f", r.gxe) + " GXE · " + r.w + "–" + r.l, 14));
+            w.addView(row, Views.full(36, 4));
+        }
+        addWin(w, 12);
+        addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    private static LinearLayout.LayoutParams textWeight() {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT);
+        p.weight = 1;
+        p.gravity = Gravity.CENTER_VERTICAL;
+        return p;
     }
 
     private void renderBattle() {
