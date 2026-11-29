@@ -437,12 +437,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         } else if (line.startsWith("|popup|")) {
             String msg = Battle.stripHtml(line.substring(7).replaceFirst("^\\|html\\|", "").replace("||", "\n")).trim();
             java.util.regex.Matcher link = java.util.regex.Pattern.compile("https?://replay\\S+").matcher(msg);
-            if (link.find()) {
-                String url = link.group();
-                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Replay", url));
-                addLog("Replay uploaded: " + url, Battle.K_MINOR);
-                notice("Replay uploaded. Link copied: " + url);
+            if (link.find()) { // uploaded replay: quietly noted in the log, no popup or clipboard
+                addLog("Replay uploaded: " + link.group(), Battle.K_MINOR);
                 return;
             }
             addLog(msg, Battle.K_ERR);
@@ -750,11 +746,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String html = ReplayFiles.html(b, new ArrayList<>(battleRaw));
         String name = ReplayFiles.fileName(b);
         new Thread(() -> {
-            String msg;
-            try { msg = "Replay saved to " + ReplayFiles.save(this, prefs, name, html); }
-            catch (Exception e) { msg = "Couldn't save the replay: " + e.getMessage(); }
-            String m = msg;
-            main.post(() -> { notice(m); if (homeMode == M_REPLAYS) { builtMode = -1; refresh(); } });
+            String err = null; // saved quietly; only a failure is worth a message
+            try { ReplayFiles.save(this, prefs, name, html); }
+            catch (Exception e) { err = "Couldn't save the replay: " + e.getMessage(); }
+            String m = err;
+            main.post(() -> { if (m != null) notice(m); if (homeMode == M_REPLAYS) { builtMode = -1; refresh(); } });
         }, "replay-save").start();
     }
 

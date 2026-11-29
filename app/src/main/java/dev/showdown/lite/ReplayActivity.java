@@ -335,8 +335,11 @@ public final class ReplayActivity extends Activity {
     }
 
     /**
-     * Replays saved by versions before 0.14.1 stop just before the |win| line. When the log ends with a
-     * forfeit or a whole side fainted, the winner is known: add the line so the replay ends like Showdown's.
+     * Replays saved by versions before 0.14.1 are missing the battle's last server message. For a forfeit
+     * or timer loss that message is just the |win| line (the forfeit notice came before it, so it's in the
+     * file). For a battle won by knockouts it is the whole final turn: its moves, its knockouts and |win|.
+     * The winner is still known in most cases (see {@link #winnerByFaints}); the viewer says when the last
+     * turn is missing, and says so plainly when the file can't tell who won, rather than guessing.
      */
     private void addMissingWin(String p1, String p2) {
         for (String l : lines) if (l.startsWith("|win|") || l.equals("|tie") || l.startsWith("|tie|")) return;
@@ -351,23 +354,40 @@ public final class ReplayActivity extends Activity {
             if (Login.toId(who).equals(Login.toId(p1))) winner = p2;
             else if (Login.toId(who).equals(Login.toId(p2))) winner = p1;
         }
-        if (winner == null) winner = winnerByFaints(p1, p2);
-        if (winner == null || winner.isEmpty()) return;
+        boolean lastTurnMissing = false;
+        if (winner == null) {
+            String[] r = winnerByFaints(p1, p2);
+            winner = r[0];
+            lastTurnMissing = r[1] != null;
+        }
         lines.add("|");
+        if (winner == null || winner.isEmpty()) {
+            lines.add("|-message|The last turn of this battle wasn't saved (a bug in Showdown Lite before 0.14.1), "
+                    + "and both sides were down to their last Pokémon, so this file can't tell who won.");
+            return;
+        }
+        if (lastTurnMissing)
+            lines.add("|-message|The last turn of this battle wasn't saved (a bug in Showdown Lite before 0.14.1).");
         lines.add("|win|" + winner);
     }
 
     /**
-     * The winner when one side has had its whole team knocked out. Team size is the last |teamsize| (it drops
-     * to 4 after team preview in VGC), else the |poke| count, else 6. Each Pokémon counts once (by side and
-     * name); Revival Blessing brings one back.
+     * {winner, "lastTurn" or null}. Counts each side's Pokémon still standing: team size is the last
+     * |teamsize| (4 after VGC team preview), else the |poke| count, else 6; each Pokémon faints once (by side
+     * and name) and Revival Blessing brings one back.
+     * - A side with none left lost (the file is complete up to the result).
+     * - Otherwise the final turn is missing. Only Pokémon on the field can faint in one turn, so a side could
+     *   only have lost then if it had no more left than it has on the field (2 in doubles). If exactly one
+     *   side was that low, it lost; if both were, the file can't say (null).
      */
-    private String winnerByFaints(String p1, String p2) {
+    private String[] winnerByFaints(String p1, String p2) {
         int[] size = {0, 0}, pokes = {0, 0};
+        int active = 1;
         java.util.Set<String> out = new java.util.HashSet<>();
         for (String l : lines) {
             String[] a = l.split("\\|", -1);
             if (a.length < 3) continue;
+            if (a[1].equals("gametype")) { active = a[2].equals("doubles") ? 2 : a[2].equals("triples") ? 3 : 1; continue; }
             int sd = a[2].startsWith("p1") ? 0 : a[2].startsWith("p2") ? 1 : -1;
             if (sd < 0) continue;
             switch (a[1]) {
@@ -380,16 +400,19 @@ public final class ReplayActivity extends Activity {
                 default: break;
             }
         }
-        boolean[] gone = new boolean[2];
+        int[] left = new int[2];
         for (int sd = 0; sd < 2; sd++) {
             int n = size[sd] > 0 ? size[sd] : pokes[sd] > 0 ? pokes[sd] : 6;
             int k = 0;
             for (String o : out) if (o.startsWith("p" + (sd + 1) + ":")) k++;
-            gone[sd] = k >= n;
+            left[sd] = Math.max(0, n - k);
         }
-        if (gone[0] && !gone[1]) return p2;
-        if (gone[1] && !gone[0]) return p1;
-        return null; // both out on the same turn is a tie that the log would have said; don't guess
+        if (left[0] == 0 && left[1] > 0) return new String[]{p2, null};
+        if (left[1] == 0 && left[0] > 0) return new String[]{p1, null};
+        boolean low0 = left[0] <= active, low1 = left[1] <= active;
+        if (low0 && !low1) return new String[]{p2, "lastTurn"};
+        if (low1 && !low0) return new String[]{p1, "lastTurn"};
+        return new String[]{null, "lastTurn"};
     }
 
     /** "p1a: Name" → "p1:Name". */

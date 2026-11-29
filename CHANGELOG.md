@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.15.1
+
+- Replay viewer: old replays (saved before 0.14.1) that ended by knockouts now show the winner. Those
+  files are missing the whole final turn, not just the result line, so 0.14.2's faint counting never
+  fired on them. The viewer now works it out from who was left before the missing turn. If both sides
+  could have been wiped out in that turn, it says the file can't tell who won instead of guessing.
+  The replay also notes that its last turn wasn't saved. Checked against 401 real replays cut off the
+  same way: 213 winners found, 188 "can't tell", 0 wrong.
+- No more messages when a battle's replay is saved or uploaded: no "Replay saved" popup, no upload
+  popup, and the upload link is no longer copied to the clipboard. The link is still written quietly
+  in the battle log. A failed save still says so.
+
 ## 0.15.0
 
 - **In-app updates.** The app checks the GitHub `latest` release when it opens (at most once an hour).
