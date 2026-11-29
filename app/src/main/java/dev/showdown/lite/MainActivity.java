@@ -229,7 +229,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
-        if (battle == null && homeMode != M_HOME) { go(homeMode == M_EDIT ? M_TEAMS : M_HOME); return; }
+        if (battle == null && homeMode != M_HOME) {
+            go(homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS ? M_ACCOUNT : M_HOME);
+            return;
+        }
         moveTaskToBack(true); // keep the socket alive
     }
 
@@ -1479,9 +1482,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // ---- the other choices, equal size ----
         addWin(menuWindow("Teams", "", v -> { pickingTeam = false; go(M_TEAMS); }), 12);
         addWin(menuWindow("Options", "", v -> openFormats()), 12);
-        addWin(menuWindow(named ? "Account" : "Sign in", "", v -> go(M_ACCOUNT)), 12);
-        addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
-        addWin(menuWindow("Replays", "", v -> go(M_REPLAYS)), 12);
+        addWin(menuWindow("Account", "", v -> go(M_ACCOUNT)), 12);
         addWin(menuWindow("Chat and log", "", v -> go(M_LOG)), 12);
     }
 
@@ -1718,6 +1719,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(winButton("Sign in", v -> onLoginClicked()), Views.full(50, 10));
         }
         addWin(w, 12);
+        addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
+        addWin(menuWindow("Replays", "", v -> go(M_REPLAYS)), 12);
         addWin(winButton("Back", v -> go(M_HOME)), 12);
     }
 
@@ -1732,7 +1735,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeCol.addView(list, Views.full(-1, 0));
         TextView loading = Emerald.dim(this, "Loading…", 14);
         list.addView(loading, Views.full(-1, 12));
-        addWin(winButton("Back", v -> go(M_HOME)), 12);
+        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
         new Thread(() -> {
             List<ReplayFiles.Item> items = ReplayFiles.list(this, prefs);
             main.post(() -> {
@@ -1790,7 +1793,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(row, Views.full(36, 4));
         }
         addWin(w, 12);
-        addWin(winButton("Back", v -> go(M_HOME)), 12);
+        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
     }
 
     private static LinearLayout.LayoutParams textWeight() {

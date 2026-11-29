@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.12.0 — 2026-11-29
+- **Trainer card** and **Replays** moved into **Account** (the home window is always called Account
+  now). Back from either returns to Account.
+
 ## 0.11.0 — 2026-11-29
 - The dark theme now uses the battle screen's look: its colours, flat dark panels instead of framed
   windows, and filled rounded buttons. On the home screen the first format is blue (like Fight), a
