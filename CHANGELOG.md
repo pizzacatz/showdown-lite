@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.14.0
+
+- Replay viewer:
+  - Speed is now a slider with five notches: Very slow at the left end, then Slow, Normal, Fast and
+    Hyper. Blue on the slow side, green in the middle, red on the fast side.
+  - A **Music on/off** button in the top bar, in place of Close (Back closes the viewer).
+  - Tapping the turn counter opens a picker to jump straight to any turn.
+  - The turn slider is wider and sits right next to the turn counter.
+
 ## 0.13.0 — 2026-11-29
 - New replay viewer built like the battle screen: Showdown's animated scene on top, controls under it
   (turn slider, back a turn, play/pause, forward a turn, Slow / Normal / Fast / Hyper, Switch sides),

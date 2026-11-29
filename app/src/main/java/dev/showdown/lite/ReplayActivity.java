@@ -38,27 +38,28 @@ public final class ReplayActivity extends Activity {
     private static final int C_BG = 0xFF0F1115, C_PANEL = 0xFF161A21, C_BTN = 0xFF262C36, C_ACCENT = 0xFF3D7BF0,
             C_TEXT = 0xFFE6E9EE;
     /** Showdown's replay speeds: message fade ms, message shown ms. */
-    private static final String[] SPEED_NAMES = {"Slow", "Normal", "Fast", "Hyper"};
-    private static final int[][] SPEEDS = {{500, 1000}, {300, 700}, {50, 300}, {40, 1}};
+    private static final String[] SPEED_NAMES = {"Very slow", "Slow", "Normal", "Fast", "Hyper"};
+    private static final int[][] SPEEDS = {{1000, 1000}, {500, 1000}, {300, 700}, {50, 300}, {40, 1}};
+    private static final int C_SLOW = 0xFF3D7BF0, C_MID = 0xFF35B567, C_FAST = 0xFFD9443F;
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private Scene scene;
-    private TextView titleView, turnText, playBtn, logView;
+    private TextView titleView, turnText, playBtn, logView, speedText, musicBtn;
     private ScrollView logScroll;
-    private SeekBar seek;
-    private LinearLayout speedRow;
-    private boolean dragging, destroyed;
+    private SeekBar seek, speedBar;
+    private boolean dragging, destroyed, music;
     private final List<String> lines = new ArrayList<>();
     private final List<CharSequence> chunks = new ArrayList<>(); // styled log text per protocol line
-    private int shown = -1, totalTurns, speed = 1;
+    private int shown = -1, totalTurns, speed = 2;
     private String view = "p1";
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Views.density = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("sd", MODE_PRIVATE);
-        speed = Math.max(0, Math.min(SPEEDS.length - 1, prefs.getInt("replaySpeed", 1)));
+        speed = Math.max(0, Math.min(SPEEDS.length - 1, prefs.getInt("replaySpeed2", 2)));
+        music = prefs.getBoolean("replayMusic", prefs.getInt("musicVol", 0) > 0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         buildUi();
         Uri uri = getIntent().getData();
@@ -92,18 +93,19 @@ public final class ReplayActivity extends Activity {
         // top bar, as in battle
         LinearLayout top = new LinearLayout(this);
         top.setGravity(Gravity.CENTER_VERTICAL);
-        top.setPadding(dp(14), 0, dp(6), 0);
+        top.setPadding(dp(14), 0, dp(10), 0);
         top.setBackgroundColor(C_PANEL);
         titleView = Views.text(this, "Replay", 14, C_TEXT, true);
         titleView.setSingleLine();
         titleView.setEllipsize(TextUtils.TruncateAt.END);
+        titleView.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(titleView, Views.weight(1));
-        TextView close = Views.text(this, "Close", 14, Color.WHITE, true);
-        close.setGravity(Gravity.CENTER);
-        close.setPadding(dp(14), 0, dp(14), 0);
-        close.setBackground(Views.ripple(C_BTN, 8));
-        close.setOnClickListener(v -> finish());
-        top.addView(close, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)));
+        musicBtn = Views.text(this, "", 13, Color.WHITE, true);
+        musicBtn.setGravity(Gravity.CENTER);
+        musicBtn.setPadding(dp(12), 0, dp(12), 0);
+        musicBtn.setOnClickListener(v -> setMusic(!music));
+        renderMusic();
+        top.addView(musicBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)));
         root.addView(top, Views.full(44, 0));
 
         // the animated scene
@@ -126,8 +128,14 @@ public final class ReplayActivity extends Activity {
         r1.setGravity(Gravity.CENTER_VERTICAL);
         turnText = Views.text(this, "Start", 14, C_TEXT, true);
         turnText.setFontFeatureSettings("tnum");
-        r1.addView(turnText, new LinearLayout.LayoutParams(dp(104), LinearLayout.LayoutParams.WRAP_CONTENT));
+        turnText.setGravity(Gravity.CENTER);
+        turnText.setPadding(dp(10), 0, dp(10), 0);
+        turnText.setMinWidth(dp(96));
+        turnText.setBackground(Views.ripple(C_BTN, 8));
+        turnText.setOnClickListener(v -> pickTurn());
+        r1.addView(turnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         seek = new SeekBar(this);
+        seek.setPadding(dp(14), 0, dp(10), 0);
         seek.setProgressTintList(ColorStateList.valueOf(C_ACCENT));
         seek.setThumbTintList(ColorStateList.valueOf(C_ACCENT));
         seek.setProgressBackgroundTintList(ColorStateList.valueOf(0xFF4A5260));
@@ -157,9 +165,7 @@ public final class ReplayActivity extends Activity {
         r2.addView(next, Views.weight(1));
         controls.addView(r2, Views.full(54, 4));
 
-        speedRow = new LinearLayout(this);
-        controls.addView(speedRow, Views.full(40, 6));
-        renderSpeeds();
+        controls.addView(buildSpeedRow(), Views.full(40, 6));
         root.addView(controls, Views.full(-1, 0));
 
         // the log, styled like Showdown's
@@ -176,32 +182,111 @@ public final class ReplayActivity extends Activity {
         setContentView(root);
     }
 
-    private void renderSpeeds() {
-        speedRow.removeAllViews();
-        for (int i = 0; i < SPEED_NAMES.length; i++) {
-            int idx = i;
-            TextView c = Views.button(this, SPEED_NAMES[i], i == speed ? C_ACCENT : C_BTN, v -> setSpeed(idx));
-            c.setTextSize(13);
-            c.setMinHeight(dp(40));
-            c.setPadding(dp(4), 0, dp(4), 0);
-            LinearLayout.LayoutParams p = Views.weight(1);
-            if (i > 0) p.leftMargin = dp(4);
-            speedRow.addView(c, p);
-        }
+    /** Speed slider: five notches, Very slow at the left end; blue (slow), green (normal), red (fast). */
+    private LinearLayout buildSpeedRow() {
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        speedText = Views.text(this, "", 13, C_TEXT, true);
+        speedText.setGravity(Gravity.CENTER);
+        speedText.setMinWidth(dp(96));
+        row.addView(speedText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
+        speedBar = new SeekBar(this);
+        speedBar.setMax(SPEEDS.length - 1);
+        speedBar.setPadding(dp(14), 0, dp(14), 0);
+        android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, new int[]{C_SLOW, C_MID, C_FAST});
+        track.setCornerRadius(dp(3));
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{track});
+        ld.setLayerGravity(0, Gravity.CENTER_VERTICAL | Gravity.FILL_HORIZONTAL);
+        ld.setLayerHeight(0, dp(6));
+        speedBar.setProgressDrawable(ld);
+        android.graphics.drawable.GradientDrawable tick = new android.graphics.drawable.GradientDrawable();
+        tick.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        tick.setColor(0xFFE6E9EE);
+        tick.setSize(dp(8), dp(8));
+        speedBar.setTickMark(tick);
+        speedBar.setProgress(speed);
+        speedBar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) { if (user) setSpeed(p); }
+            @Override public void onStartTrackingTouch(SeekBar s) { }
+            @Override public void onStopTrackingTouch(SeekBar s) { }
+        });
+        row.addView(speedBar, Views.weight(1));
+
         TextView sw = Views.button(this, "Switch sides", C_BTN, v -> switchSides());
         sw.setTextSize(13);
-        sw.setMinHeight(dp(40));
-        sw.setPadding(dp(4), 0, dp(4), 0);
-        LinearLayout.LayoutParams p = Views.weight(1.6f);
-        p.leftMargin = dp(8);
-        speedRow.addView(sw, p);
+        sw.setMinHeight(dp(36));
+        sw.setPadding(dp(12), 0, dp(12), 0);
+        row.addView(sw, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
+        renderSpeed();
+        return row;
+    }
+
+    private int speedColor(int i) {
+        return i < 2 ? C_SLOW : i == 2 ? C_MID : C_FAST;
+    }
+
+    private void renderSpeed() {
+        int c = speedColor(speed);
+        speedText.setText(SPEED_NAMES[speed]);
+        speedText.setTextColor(c == C_SLOW ? 0xFF7FA8FF : c == C_MID ? 0xFF5FD48C : 0xFFF07470);
+        speedBar.setThumbTintList(ColorStateList.valueOf(c));
     }
 
     private void setSpeed(int i) {
+        if (i == speed) return;
         speed = i;
-        prefs.edit().putInt("replaySpeed", i).apply();
+        prefs.edit().putInt("replaySpeed2", i).apply();
         if (scene != null) scene.run("psSpeed(" + SPEEDS[i][0] + "," + SPEEDS[i][1] + ")");
-        renderSpeeds();
+        renderSpeed();
+    }
+
+    private void renderMusic() {
+        musicBtn.setText(music ? "♪  Music on" : "♪  Music off");
+        musicBtn.setTextColor(music ? Color.WHITE : 0xFF9AA3AE);
+        musicBtn.setBackground(Views.ripple(music ? C_ACCENT : C_BTN, 8));
+    }
+
+    private void setMusic(boolean on) {
+        music = on;
+        prefs.edit().putBoolean("replayMusic", on).apply();
+        renderMusic();
+        if (scene != null) sendOpts();
+    }
+
+    private int musicVolume() {
+        if (!music) return 0;
+        int v = prefs.getInt("musicVol", 0);
+        return v > 0 ? v : 50;
+    }
+
+    /** Tapping the turn counter: jump straight to a turn. */
+    private void pickTurn() {
+        if (scene == null || totalTurns <= 0) return;
+        android.widget.NumberPicker np = new android.widget.NumberPicker(this);
+        String[] names = new String[totalTurns + 1];
+        for (int i = 0; i <= totalTurns; i++) names[i] = i == 0 ? "Start" : "Turn " + i;
+        np.setMinValue(0);
+        np.setMaxValue(totalTurns);
+        np.setDisplayedValues(names);
+        np.setWrapSelectorWheel(false);
+        np.setValue(Math.min(totalTurns, seek.getProgress()));
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.setPadding(0, dp(8), 0, 0);
+        box.addView(np, new android.widget.FrameLayout.LayoutParams(android.widget.FrameLayout.LayoutParams.WRAP_CONTENT,
+                android.widget.FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        new android.app.AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                .setTitle("Go to turn")
+                .setView(box)
+                .setPositiveButton("Go", (d, w) -> {
+                    int t = np.getValue();
+                    seek.setProgress(t);
+                    turnText.setText(turnLabel(t));
+                    scene.run("psSeekTurn(" + t + ")");
+                })
+                .setNegativeButton("Cancel", null)
+                .show();
     }
 
     private String me() {
@@ -212,7 +297,7 @@ public final class ReplayActivity extends Activity {
     private void sendOpts() {
         try {
             JSONObject o = new JSONObject();
-            o.put("music", prefs.getInt("musicVol", 0));
+            o.put("music", musicVolume());
             o.put("se", prefs.getInt("seVol", 0));
             o.put("ignoreNicks", prefs.getBoolean("ignoreNicks", false));
             o.put("ignoreOpp", prefs.getBoolean("ignoreOpp", false));
@@ -234,8 +319,8 @@ public final class ReplayActivity extends Activity {
             lines.add(l);
             if (l.startsWith("|turn|")) totalTurns++;
             else if (l.startsWith("|tier|")) tier = l.substring(6);
-            else if (l.startsWith("|player|p1|")) p1 = l.substring(11).split("\\|")[0];
-            else if (l.startsWith("|player|p2|")) p2 = l.substring(11).split("\\|")[0];
+            else if (l.startsWith("|player|p1|") && l.length() > 11) p1 = l.substring(11).split("\\|")[0];
+            else if (l.startsWith("|player|p2|") && l.length() > 11) p2 = l.substring(11).split("\\|")[0];
         }
         String meId = Login.toId(me());
         if (!meId.isEmpty() && meId.equals(Login.toId(p2))) view = "p2"; // your side at the bottom
