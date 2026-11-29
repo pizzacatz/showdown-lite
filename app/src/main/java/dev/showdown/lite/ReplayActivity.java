@@ -52,6 +52,8 @@ public final class ReplayActivity extends Activity {
             });
         }
         setContentView(box);
+        getWindow().setStatusBarColor(Color.BLACK);
+        getWindow().setNavigationBarColor(Color.BLACK);
         hideBars();
         Uri uri = getIntent().getData();
         if (uri == null) { finish(); return; }
@@ -70,12 +72,11 @@ public final class ReplayActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 30) {
             WindowInsetsController c = getWindow().getInsetsController();
             if (c != null) {
-                c.hide(WindowInsets.Type.statusBars());
-                c.show(WindowInsets.Type.navigationBars());
+                c.show(WindowInsets.Type.systemBars());
                 c.setSystemBarsBehavior(WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
             }
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(0);
         }
     }
 

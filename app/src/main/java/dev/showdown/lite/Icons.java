@@ -101,7 +101,9 @@ final class Icons {
             if (y + 30 > decoder.getHeight()) return null;
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inPreferredConfig = Bitmap.Config.ARGB_8888;
-            return decoder.decodeRegion(new Rect(x, y, x + 40, y + 30), o);
+            // Icons sit in 40x30 cells with ~9px of empty space each side (98% keep 4px clear):
+            // trim 4px a side so they can be drawn larger in the same width.
+            return decoder.decodeRegion(new Rect(x + 4, y, x + 36, y + 30), o);
         } catch (Exception e) {
             decoder = null;
             return null;

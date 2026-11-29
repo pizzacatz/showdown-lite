@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.10.0 — 2026-11-29
+- The status bar (top) is visible again. Both system bars now take the colour of the screen behind
+  them (the menu background, or the battle bar), with dark or light icons to suit light and dark
+  themes.
+- Team icons are about 40% larger (trimmed of their empty side margins and drawn taller).
+
 ## 0.9.1 — 2026-11-29
 - The phone's navigation bar (bottom) stays visible again, and everything in the app sits above it.
   Only the status bar (top) is hidden. Same in the replay viewer.

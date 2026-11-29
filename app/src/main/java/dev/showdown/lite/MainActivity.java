@@ -129,7 +129,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         buildUi();
         setContentView(root);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
-        hideSystemBars();
+        showSystemBars();
         Dex.loadAsync(this, () -> main.post(this::refresh));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -228,25 +228,47 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         moveTaskToBack(true); // keep the socket alive
     }
 
-    /** No status bar (swipe down to peek); the navigation bar stays. */
+    /** Status and navigation bars stay visible; their colour and icons follow the screen (applyBars). */
     @SuppressWarnings("deprecation")
-    private void hideSystemBars() {
+    private void showSystemBars() {
         if (Build.VERSION.SDK_INT >= 30) {
             android.view.WindowInsetsController c = getWindow().getInsetsController();
-            if (c == null) return;
-            // Status bar hidden; the navigation bar stays visible and the layout is padded above it
-            // (root's insets listener pads by the visible system bars).
-            c.hide(WindowInsets.Type.statusBars());
-            c.show(WindowInsets.Type.navigationBars());
-            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+            if (c != null) c.show(WindowInsets.Type.systemBars());
         } else {
-            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_FULLSCREEN);
+            getWindow().getDecorView().setSystemUiVisibility(barLight ? lightFlags() : 0);
+        }
+    }
+
+    private int barColor;
+    private boolean barLight;
+
+    @SuppressWarnings("deprecation")
+    private static int lightFlags() {
+        return View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+    }
+
+    /** Paint the strips behind the status and navigation bars in the screen's colour, with icons that read on it. */
+    @SuppressWarnings("deprecation")
+    private void applyBars(int color) {
+        if (color == barColor) return;
+        barColor = color;
+        barLight = Color.luminance(color) > 0.5f;
+        root.setBackgroundColor(color);
+        getWindow().setStatusBarColor(color);
+        getWindow().setNavigationBarColor(color);
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            int both = android.view.WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
+                    | android.view.WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS;
+            if (c != null) c.setSystemBarsAppearance(barLight ? both : 0, both);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(barLight ? lightFlags() : 0);
         }
     }
 
     @Override public void onWindowFocusChanged(boolean hasFocus) {
         super.onWindowFocusChanged(hasFocus);
-        if (hasFocus) hideSystemBars();
+        if (hasFocus) showSystemBars();
     }
 
     @Override protected void onPause() {
@@ -259,7 +281,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         super.onResume();
         resumed = true;
         Notify.clear(this);
-        hideSystemBars();
+        showSystemBars();
         if (scene != null) { scene.onResume(); scene.catchUp(); }
         if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
     }
@@ -1233,6 +1255,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
         }
         chatRow.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
+        applyBars(inBattle || logMode ? C_PANEL : Emerald.BG);
         refreshStatus();
         if (ov) renderFormatList();
         else if (inBattle) renderBattle();
@@ -1348,7 +1371,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Icons.load(iv, i < sets.size() ? sets.get(i).species : null);
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(36));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(52));
             p.weight = 1;
             r.addView(iv, p);
         }
@@ -1389,7 +1412,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         th.addView(Emerald.value(this, team == null ? "None yet" : team.name, 16), textWeight());
         th.addView(Emerald.dim(this, team == null ? "Add" : "Change", 13));
         tr.addView(th, Views.full(-1, 0));
-        if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(36, 4));
+        if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(52, 4));
         tr.setClickable(true);
         tr.setOnClickListener(v -> { pickingTeam = true; go(M_TEAMS); });
         LinearLayout.LayoutParams tp = Views.full(-1, 4);
@@ -1538,7 +1561,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             });
             top.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
             w.addView(top, Views.full(40, 0));
-            w.addView(iconRow(t.sets(), 6), Views.full(36, 2));
+            w.addView(iconRow(t.sets(), 6), Views.full(52, 2));
             w.setClickable(true);
             w.setOnClickListener(v -> {
                 if (Teams.inUse(prefs) == idx) { if (pickingTeam) go(M_HOME); return; }
@@ -1593,7 +1616,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView info = Views.text(this, "", 13, Emerald.DIM, false);
         w.addView(info, Views.full(-1, 10));
         editIcons = Emerald.hrow(this);
-        w.addView(editIcons, Views.full(36, 4));
+        w.addView(editIcons, Views.full(52, 4));
         teamInfoUpd = () -> {
             List<Team.Set> t = Team.parse(teamIn.getText().toString());
             info.setText(t.isEmpty() ? "No Pokémon found yet." : "Found " + t.size() + ": " + Team.summary(t));
