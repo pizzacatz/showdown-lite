@@ -91,7 +91,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private final ImageView[][] dSprites = new ImageView[2][2];
     private ScrollView logScroll;
     private TextView logView;
-    private boolean logStick = true, logTouching;
+    private boolean logStick = true, logTouching, resumed;
+    private final java.util.Set<String> timerRooms = new java.util.HashSet<>();
+    private int lastNotifiedRqid = -1;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -102,6 +104,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Formats.ensure(prefs);
         buildUi();
         setContentView(root);
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        hideSystemBars();
         Dex.loadAsync(this, () -> main.post(this::refresh));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -112,10 +116,34 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private boolean animOn() { return prefs.getBoolean("anim", true); }
+    private boolean opt(String key, boolean def) { return prefs.getBoolean(key, def); }
+
+    private void sendSceneOpts() {
+        if (scene == null) return;
+        try {
+            JSONObject o = new JSONObject();
+            o.put("fast", opt("fastAnim", false));
+            o.put("music", prefs.getInt("musicVol", 0));
+            o.put("se", prefs.getInt("seVol", 0));
+            o.put("ignoreNicks", opt("ignoreNicks", false));
+            o.put("ignoreOpp", opt("ignoreOpp", false));
+            o.put("ignoreSpects", opt("ignoreSpects", false));
+            o.put("hideChat", opt("hideChat", false));
+            o.put("streaming", opt("streaming", false));
+            o.put("me", username);
+            scene.opts(o);
+        } catch (Exception ignored) { }
+    }
+
+    /** STREAMING mode: your name never shows on screen. */
+    private String shownName(String name) {
+        return opt("streaming", false) && name != null && !name.isEmpty() && Login.toId(name).equals(Login.toId(username)) ? "Trainer" : name;
+    }
 
     /** Create the WebView scene after first paint so it never delays startup. */
     private void warmScene() {
-        if (destroyed || scene != null || !animOn()) return;
+        // The page also hosts Showdown's battle text parser, so it is created even with animations off.
+        if (destroyed || scene != null) return;
         try {
             scene = new Scene(this, () -> main.post(() -> { if (scene != null) scene.setVisibility(View.GONE); refresh(); }));
         } catch (Throwable t) { scene = null; return; } // no WebView provider on this device
@@ -123,6 +151,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         scene.parked = true;
         root.addView(scene, new LinearLayout.LayoutParams(1, 1));
         scene.warm();
+        sendSceneOpts();
         if (battle != null) { replayScene(); refresh(); }
     }
 
@@ -145,13 +174,38 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         moveTaskToBack(true); // keep the socket alive
     }
 
+    /** Full screen: no status bar or navigation bar (a swipe from an edge shows them briefly). */
+    @SuppressWarnings("deprecation")
+    private void hideSystemBars() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            android.view.WindowInsetsController c = getWindow().getInsetsController();
+            if (c == null) return;
+            c.hide(WindowInsets.Type.systemBars());
+            c.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+        } else {
+            getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                    | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN
+                    | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                    | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN);
+        }
+    }
+
+    @Override public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) hideSystemBars();
+    }
+
     @Override protected void onPause() {
         super.onPause();
+        resumed = false;
         if (scene != null) scene.onPause();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        resumed = true;
+        Notify.clear(this);
+        hideSystemBars();
         if (scene != null) { scene.onResume(); scene.catchUp(); }
         if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
     }
@@ -224,6 +278,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String[] a = line.substring(12).split("\\|");
             username = stripRank(a[0]);
             named = a.length > 1 && a[1].equals("1");
+            sendSceneOpts();
+            if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
             refresh();
         } else if (line.startsWith("|updatesearch|")) {
@@ -295,6 +351,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             battle = new Battle(room);
             battle.myName = username;
             battleRaw.clear();
+            if (scene == null) warmScene();
+            if (scene != null) scene.textReset();
             pickRqid = Integer.MIN_VALUE;
             clearLog();
             if (overlay != OV_NONE) closeOverlay();
@@ -306,7 +364,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             return;
         }
         final SpannableStringBuilder chunk = new SpannableStringBuilder();
-        battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k));
+        final List<String> text = new ArrayList<>();
+        boolean wasEnded = battle.ended, hadRequest = battle.request != null;
+        int prevRqid = battle.rqid;
+        battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
+        afterBattleUpdate(wasEnded, hadRequest, prevRqid);
         for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]);
         if (scene != null && animOn()) {
             if (!scene.isFor(room)) replayScene(); // new battle, or the scene came up mid-battle
@@ -315,8 +377,40 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 scene.feed(room, lines, start, battle.me);
             }
         }
-        if (chunk.length() > 0) appendLog(chunk);
+        if (scene != null && !scene.failed() && !text.isEmpty()) {
+            // Showdown's own text parser (in the scene page) gives the exact Showdown log; the native
+            // lines are the fallback if the page can't run it.
+            scene.text(text, battle.me, json -> {
+                SpannableStringBuilder ps = json == null ? null : PsLog.render(json);
+                SpannableStringBuilder out = ps != null ? ps : chunk;
+                if (out.length() > 0) appendLog(out);
+            });
+        } else if (chunk.length() > 0) appendLog(chunk);
         refresh();
+    }
+
+    /** Timer, notifications, alert sound and "find again" (Showdown Advance's battle options). */
+    private void afterBattleUpdate(boolean wasEnded, boolean hadRequest, int prevRqid) {
+        Battle b = battle;
+        if (b == null) return;
+        boolean player = b.request != null;
+        if (player && !b.ended && opt("timer", false) && timerRooms.add(b.room)) send(b.room + "|/timer on");
+        if (player && !hadRequest && !b.ended) {
+            // A new battle of ours just started.
+            if (opt("alertSound", false)) Notify.sound(this);
+            if (!resumed && opt("notify", false)) Notify.show(this, "Battle found", Formats.name(b.formatId()) + " vs " + b.foe().name);
+        } else if (player && !b.ended && b.rqid != prevRqid && !resumed && opt("notify", false)
+                && b.rqid != lastNotifiedRqid && b.request.optBoolean("wait") == false && b.turn > 0) {
+            lastNotifiedRqid = b.rqid;
+            Notify.show(this, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
+        }
+        if (!wasEnded && b.ended && player) {
+            if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
+            if (opt("findAgain", false)) {
+                String f = b.formatId();
+                main.postDelayed(() -> { if (battle == b && !searching) search(f); }, 1500);
+            }
+        }
     }
 
     // ================= login =================
@@ -338,7 +432,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (r.assertion != null) {
             send("|/trn " + r.username + ",0," + r.assertion);
             SharedPreferences.Editor e = prefs.edit().putString("name", r.username);
-            if (r.sid != null) e.putString("sid", r.sid);
+            if (r.sid != null && opt("staySignedIn", true)) e.putString("sid", r.sid);
             e.apply();
             loginInfo.setText("");
             passIn.setText("");
@@ -508,9 +602,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // which yanks a long log back to its top whenever the battle controls are rebuilt.
         logScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         logScroll.setFocusable(false);
-        logScroll.setBackgroundColor(0xFF0B0D10);
+        logScroll.setBackgroundColor(PsLog.BG); // Showdown's dark log
         logScroll.setFillViewport(true);
-        logView = Views.text(this, "", 13.5f, C_TEXT, false);
+        logView = Views.text(this, "", 13.5f, PsLog.TEXT, false);
         logView.setPadding(dp(12), dp(8), dp(12), dp(8));
         logView.setLineSpacing(dp(2), 1f);
         logView.setText("", TextView.BufferType.EDITABLE);
@@ -761,7 +855,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // ================= overlays =================
     private void openFormats() {
         overlay = OV_FORMATS;
-        overlayTitle.setText("Main-screen formats");
+        overlayTitle.setText("Options");
         overlaySearch.setVisibility(View.VISIBLE);
         overlaySearch.setText("");
         refresh();
@@ -792,21 +886,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         overlayList.removeAllViews();
         List<String> sel = Formats.home(prefs);
 
+        renderOptions();
+
+        sectionHeader("Main-screen formats");
         TextView dbl = Views.button(this, doublesOnly ? "Showing: Doubles only (tap for all)" : "Showing: All formats (tap for Doubles only)",
                 C_BTN, v -> { doublesOnly = !doublesOnly; renderFormatList(); });
         dbl.setTextSize(14);
         dbl.setMinHeight(dp(42));
         overlayList.addView(dbl, Views.full(42, 0));
-
-        TextView an = Views.button(this, animOn() ? "Battle animations: On (tap for compact cards)" : "Battle animations: Off (tap to turn on)",
-                C_BTN, v -> {
-                    prefs.edit().putBoolean("anim", !animOn()).apply();
-                    if (animOn()) { warmScene(); replayScene(); }
-                    renderFormatList();
-                });
-        an.setTextSize(14);
-        an.setMinHeight(dp(42));
-        overlayList.addView(an, Views.full(42, 6));
 
         if (!sel.isEmpty()) {
             sectionHeader("On your main screen (tap to remove)");
@@ -858,6 +945,64 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 renderFormatList();
             }), Views.full(48, 6));
         }
+    }
+
+    /** Showdown Advance's options that apply to this client, as tap-to-cycle rows. */
+    private void renderOptions() {
+        sectionHeader("Battle");
+        toggleRow("Battle scene", "anim", true, "On", "Off (compact cards)", () -> { if (animOn()) { warmScene(); replayScene(); } });
+        toggleRow("Battle speed", "fastAnim", false, "Fast", "Normal", this::sendSceneOpts);
+        toggleRow("Battle timer", "timer", false, "On (starts it every battle)", "Off", () -> {
+            if (opt("timer", false) && battle != null && !battle.ended && battle.request != null && timerRooms.add(battle.room))
+                send(battle.room + "|/timer on");
+        });
+        toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
+        toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
+        volumeRow("Music volume", "musicVol");
+        volumeRow("Sound effects", "seVol");
+
+        sectionHeader("Names and chat");
+        toggleRow("Nicknames", "ignoreNicks", false, "Hide", "Show", this::sendSceneOpts);
+        toggleRow("Foe names and chat", "ignoreOpp", false, "Hide", "Show", this::sendSceneOpts);
+        toggleRow("Spectators' chat", "ignoreSpects", false, "Hide", "Show", this::sendSceneOpts);
+        toggleRow("Battle chat", "hideChat", false, "Hide", "Show", this::sendSceneOpts);
+        toggleRow("Streaming", "streaming", false, "On (your name is hidden)", "Off", this::sendSceneOpts);
+
+        sectionHeader("Alerts and account");
+        toggleRow("Notify", "notify", false, "On (when the app is in the background)", "Off", () -> {
+            if (opt("notify", false)) Notify.askPermission(this);
+        });
+        toggleRow("Alert sound", "alertSound", false, "On (when a battle starts)", "Off", null);
+        toggleRow("Stay signed in", "staySignedIn", true, "On", "Off", () -> { if (!opt("staySignedIn", true)) prefs.edit().remove("sid").apply(); });
+    }
+
+    private void toggleRow(String label, String key, boolean def, String on, String off, Runnable after) {
+        boolean v = opt(key, def);
+        TextView b = Views.button(this, label + ":  " + (v ? on : off), C_BTN, x -> {
+            prefs.edit().putBoolean(key, !opt(key, def)).apply();
+            if (after != null) after.run();
+            renderFormatList();
+            refresh();
+        });
+        b.setTextSize(14);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinHeight(dp(44));
+        overlayList.addView(b, Views.full(44, 6));
+    }
+
+    private void volumeRow(String label, String key) {
+        int v = prefs.getInt(key, 0);
+        TextView b = Views.button(this, label + ":  " + (v == 0 ? "Off" : v + "%"), C_BTN, x -> {
+            prefs.edit().putInt(key, (prefs.getInt(key, 0) + 25) % 125).apply();
+            sendSceneOpts();
+            renderFormatList();
+        });
+        b.setTextSize(14);
+        b.setGravity(Gravity.CENTER_VERTICAL);
+        b.setPadding(dp(14), 0, dp(14), 0);
+        b.setMinHeight(dp(44));
+        overlayList.addView(b, Views.full(44, 6));
     }
 
     private void sectionHeader(String s) {
@@ -927,7 +1072,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         StringBuilder s = new StringBuilder();
         s.append(connected ? "● " : "○ ");
         if (!connected) s.append("Connecting…");
-        else s.append(username.isEmpty() ? "Showdown Lite" : username);
+        else s.append(username.isEmpty() ? "Showdown Lite" : shownName(username));
         if (battle != null) {
             if (battle.turn > 0) s.append("  ·  Turn ").append(battle.turn);
             if (!battle.foe().name.isEmpty()) s.append("  ·  vs ").append(battle.foe().name);
@@ -952,7 +1097,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setOnClickListener(v -> leaveBattle());
         } else {
             topBtn.setVisibility(View.VISIBLE);
-            topBtn.setText("Formats");
+            topBtn.setText("Options");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
             topBtn.setOnClickListener(v -> openFormats());
         }
@@ -961,7 +1106,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void renderHome() {
         loginBox.setVisibility(named ? View.GONE : View.VISIBLE);
         accountRow.setVisibility(named ? View.VISIBLE : View.GONE);
-        accountText.setText("Playing as " + username);
+        accountText.setText("Playing as " + shownName(username));
         formatsBox.removeAllViews();
         if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
             String who = it.next(), fmt = challengesFrom.optString(who);
@@ -1604,6 +1749,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Editable ed = (Editable) logView.getText();
         ed.append(chunk);
         if (ed.length() > 60000) ed.delete(0, ed.length() - 40000);
+        logView.requestLayout(); // a TextView doesn't always re-measure after an Editable append
+        if (logStick) {
+            // Pin after the text view has re-measured (it may append from an async callback).
+            Runnable pin = () -> { if (logStick) logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())); };
+            logView.post(pin);
+            logView.postDelayed(pin, 60);
+        }
     }
 
     private void clearLog() {

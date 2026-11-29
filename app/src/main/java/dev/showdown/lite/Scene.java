@@ -29,7 +29,14 @@ final class Scene extends WebView {
 
     private boolean ready, failed;
     boolean parked; // sitting 1px in the root while warming
-    private final List<String> pending = new ArrayList<>();
+    /** Calls made before the page is ready: a String is plain JS; a TextReq also wants its result. */
+    private final List<Object> pending = new ArrayList<>();
+
+    interface TextResult { void onText(String json); }
+    private static final class TextReq {
+        final String code; final TextResult cb;
+        TextReq(String code, TextResult cb) { this.code = code; this.cb = cb; }
+    }
     private String startedRoom, viewpoint;
     private final Failure failure;
 
@@ -82,6 +89,7 @@ final class Scene extends WebView {
 
     private void fail() {
         failed = true;
+        for (Object o : pending) if (o instanceof TextReq) ((TextReq) o).cb.onText(null);
         pending.clear();
         if (failure != null) failure.onFail();
     }
@@ -91,8 +99,7 @@ final class Scene extends WebView {
         if (room.equals(startedRoom)) return;
         startedRoom = room;
         viewpoint = null;
-        pending.clear();
-        js("psStart(" + org.json.JSONObject.quote(room) + ",true)");
+        js("psStart(" + org.json.JSONObject.quote(room) + ")");
     }
 
     boolean isFor(String room) { return room.equals(startedRoom); }
@@ -127,6 +134,32 @@ final class Scene extends WebView {
 
     void stop() { startedRoom = null; viewpoint = null; }
 
+    /** Options for the page (speed, volumes, hiding nicknames/chat, streaming). */
+    void opts(org.json.JSONObject o) { js("psOpts(" + o + ")"); }
+
+    /** Forget the text parser's battle state (new battle). Queued in order with text(). */
+    void textReset() { js("psTextReset()"); }
+
+    /**
+     * Turn protocol lines into Showdown's exact log text with its own BattleTextParser.
+     * The callback gets a JSON array of entries, or null if the page can't do it (then use the fallback).
+     */
+    void text(List<String> lines, String me, TextResult cb) {
+        if (failed) { cb.onText(null); return; }
+        String code = "JSON.stringify(psText(" + new JSONArray(lines) + "," + (me == null ? "null" : org.json.JSONObject.quote(me)) + "))";
+        if (!ready) { pending.add(new TextReq(code, cb)); return; }
+        evalText(code, cb);
+    }
+
+    private void evalText(String code, TextResult cb) {
+        evaluateJavascript(code, r -> {
+            // evaluateJavascript returns the JSON-encoded result of JSON.stringify: a quoted string.
+            String json = null;
+            try { if (r != null && r.startsWith("\"")) json = new JSONArray("[" + r + "]").getString(0); } catch (Exception ignored) { }
+            cb.onText(json == null || json.equals("null") ? null : json);
+        });
+    }
+
     private void js(String code) {
         if (failed) return;
         if (!ready) { pending.add(code); return; }
@@ -134,8 +167,12 @@ final class Scene extends WebView {
     }
 
     private void flush() {
-        for (String c : pending) evaluateJavascript(c, null);
+        List<Object> todo = new ArrayList<>(pending);
         pending.clear();
+        for (Object o : todo) {
+            if (o instanceof TextReq) evalText(((TextReq) o).code, ((TextReq) o).cb);
+            else evaluateJavascript((String) o, null);
+        }
     }
 
     @Override protected void onMeasure(int w, int h) {

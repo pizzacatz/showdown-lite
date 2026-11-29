@@ -109,21 +109,37 @@ final class Battle {
     }
 
     // ---------- protocol ----------
-    void feed(String[] lines, int start, Log log) {
+    void feed(String[] lines, int start, Log log) { feed(lines, start, log, null); }
+
+    /**
+     * @param text if non-null, receives each effective protocol line for Showdown's text parser, with
+     *             |-damage| lines given the percentage battle.js would compute (the parser needs it).
+     */
+    void feed(String[] lines, int start, Log log, List<String> text) {
         for (int i = start; i < lines.length; i++) {
             String l = lines[i];
             if (l.startsWith("|split|")) {
                 // Next line is the exact (owner) version, the one after is public. Use exact for our side.
                 boolean ours = me != null && l.substring(7).equals(me);
                 if (i + 2 < lines.length) {
-                    handle(ours ? lines[i + 1] : lines[i + 2], log);
+                    l = ours ? lines[i + 1] : lines[i + 2];
                     i += 2;
-                    continue;
-                }
-                continue;
+                } else continue;
             }
+            textLine = l;
             handle(l, log);
+            if (text != null && !l.startsWith("|request|")) text.add(textLine);
         }
+    }
+
+    private String textLine;
+
+    /** Showdown's Pokemon.getFormattedRange for an exact HP change. */
+    static String lostPercent(int lost, int max) {
+        if (max <= 0) return "0%";
+        double pct = Math.abs(lost * 100.0 / max);
+        if (Math.floor(pct) == pct) return ((long) pct) + "%";
+        return String.format(java.util.Locale.US, max == 100 ? "%.0f%%" : "%.1f%%", pct);
     }
 
     private void handle(String line, Log log) {
@@ -191,8 +207,13 @@ final class Battle {
                 }
                 case "-damage": case "-heal": case "-sethp": {
                     Mon m = mon(a[1]);
-                    int before = pct(m);
+                    int before = pct(m), hpBefore = m.hp;
                     applyCondition(m, a[2]);
+                    if (cmd.equals("-damage") && !line.contains("|[from]")) {
+                        String p = lostPercent(hpBefore - m.hp, m.maxhp);
+                        int k = line.indexOf("|[");
+                        textLine = k < 0 ? line + "|" + p : line.substring(0, k) + "|" + p + line.substring(k);
+                    }
                     int after = pct(m);
                     String from = from(a);
                     String delta = cmd.equals("-heal") ? "+" + (after - before) : String.valueOf(after - before);
