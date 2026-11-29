@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.8.0 — 2026-11-29
+- Replays (all off by default, under **Options → Replays**):
+  - **Save replays** writes each finished battle as Showdown's own replay file (the same HTML as its
+    "Download replay"; it also opens in any browser).
+  - **Replay folder** picks where they go (any folder, through Android's folder picker); the default is
+    the app's own folder.
+  - **Upload replays** uploads each finished battle to replay.pokemonshowdown.com and copies the link.
+- New **Replays** window on the home screen lists the saved replays, newest first; tap one to watch it
+  in Showdown's replay viewer, long-press to delete.
+- Picking a team after tapping **Change** on the home screen goes straight back to the home screen.
+- The Teams, Options and Account windows no longer show a value on the right.
+
 ## 0.7.0 — 2026-11-29
 - Removed the message window at the bottom of the menus. Notices (errors, messages, a cancelled
   search) now show as short pop-ups, and chat and the log open from a new **Chat and log** window on

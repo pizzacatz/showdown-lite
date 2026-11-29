@@ -77,7 +77,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5;
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6;
+    private static final int REQ_REPLAY_FOLDER = 42;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
     private LinearLayout homeCol, topBar, editIcons;
@@ -88,6 +89,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private String searchingFmt;
     private long searchStart;
     private int editIndex = -1;
+    private boolean pickingTeam; // Teams opened from the home screen's "Change": choosing one goes straight back
 
     // views
     private LinearLayout root, home, battleView, controls, chatRow;
@@ -352,7 +354,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             try { challengesFrom = new JSONObject(line.substring(18)).optJSONObject("challengesFrom"); } catch (Exception ignored) { }
             refresh();
         } else if (line.startsWith("|popup|")) {
-            String msg = Battle.stripHtml(line.substring(7).replace("||", "\n"));
+            String msg = Battle.stripHtml(line.substring(7).replaceFirst("^\\|html\\|", "").replace("||", "\n")).trim();
+            java.util.regex.Matcher link = java.util.regex.Pattern.compile("https?://replay\\S+").matcher(msg);
+            if (link.find()) {
+                String url = link.group();
+                android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("Replay", url));
+                addLog("Replay uploaded: " + url, Battle.K_MINOR);
+                notice("Replay uploaded. Link copied: " + url);
+                return;
+            }
             addLog(msg, Battle.K_ERR);
             notice(msg);
         } else if (line.startsWith("|nametaken|")) {
@@ -465,6 +476,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         if (!wasEnded && b.ended && player) {
             main.postDelayed(this::fetchRatings, 4000);
+            if (opt("replayUpload", false)) send(b.room + "|/savereplay");
+            if (opt("replaySave", false)) saveReplay(b);
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
             if (opt("findAgain", false)) {
                 String f = b.formatId();
@@ -649,6 +662,41 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         lastNotice = s;
         lastNoticeAt = now;
         Toast.makeText(this, s, s.length() > 60 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
+    }
+
+    /** Writes the finished battle as a Showdown replay file (off the main thread). */
+    private void saveReplay(Battle b) {
+        String html = ReplayFiles.html(b, new ArrayList<>(battleRaw));
+        String name = ReplayFiles.fileName(b);
+        new Thread(() -> {
+            String msg;
+            try { msg = "Replay saved to " + ReplayFiles.save(this, prefs, name, html); }
+            catch (Exception e) { msg = "Couldn't save the replay: " + e.getMessage(); }
+            String m = msg;
+            main.post(() -> { notice(m); if (homeMode == M_REPLAYS) { builtMode = -1; refresh(); } });
+        }, "replay-save").start();
+    }
+
+    private void pickReplayFolder() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
+        i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+        try { startActivityForResult(i, REQ_REPLAY_FOLDER); }
+        catch (Exception e) { notice("No folder picker on this phone."); }
+    }
+
+    @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
+        super.onActivityResult(req, res, data);
+        if (req != REQ_REPLAY_FOLDER || res != RESULT_OK || data == null || data.getData() == null) return;
+        android.net.Uri tree = data.getData();
+        try {
+            getContentResolver().takePersistableUriPermission(tree,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
+        } catch (Exception ignored) { }
+        prefs.edit().putString("replayTree", tree.toString()).apply();
+        if (overlay == OV_FORMATS) renderFormatList();
+        builtMode = -1;
+        refresh();
     }
 
     private void fetchRatings() {
@@ -1047,6 +1095,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         volumeRow("Music volume", "musicVol");
         volumeRow("Sound effects", "seVol");
 
+        sectionHeader("Replays");
+        toggleRow("Save replays", "replaySave", false, "On (after each battle)", "Off", null);
+        TextView folder = winButton("Replay folder:  " + ReplayFiles.folderLabel(this, prefs), v -> pickReplayFolder());
+        overlayList.addView(folder, Views.full(48, 6));
+        if (ReplayFiles.tree(prefs) != null)
+            overlayList.addView(winButton("Use the app folder instead", v -> {
+                prefs.edit().remove("replayTree").apply();
+                renderFormatList();
+            }), Views.full(48, 6));
+        toggleRow("Upload replays", "replayUpload", false, "On (replay.pokemonshowdown.com)", "Off", null);
+
         sectionHeader("Names and chat");
         toggleRow("Nicknames", "ignoreNicks", false, "Hide", "Show", this::sendSceneOpts);
         toggleRow("Foe names and chat", "ignoreOpp", false, "Hide", "Show", this::sendSceneOpts);
@@ -1189,6 +1248,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** Switch menu screens instantly (no fade: it flashed black between screens). */
     private void go(int mode) {
         hideKeyboard();
+        if (mode == M_HOME) pickingTeam = false;
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);
@@ -1216,6 +1276,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_EDIT: buildTeamEdit(); break;
                 case M_ACCOUNT: buildAccount(); break;
                 case M_CARD: buildCard(); break;
+                case M_REPLAYS: buildReplays(); break;
                 default: buildMenu();
             }
             builtMode = homeMode;
@@ -1294,7 +1355,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         tr.addView(th, Views.full(-1, 0));
         if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(36, 4));
         tr.setClickable(true);
-        tr.setOnClickListener(v -> go(M_TEAMS));
+        tr.setOnClickListener(v -> { pickingTeam = true; go(M_TEAMS); });
         LinearLayout.LayoutParams tp = Views.full(-1, 4);
         tp.setMargins(-dp(4), dp(4), -dp(4), 0);
         bw.addView(tr, tp);
@@ -1333,11 +1394,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(bw, 0);
 
         // ---- the other choices, equal size ----
-        int nTeams = Teams.all(prefs).size();
-        addWin(menuWindow("Teams", nTeams + " saved", v -> go(M_TEAMS)), 12);
-        addWin(menuWindow("Options", fmts.size() + (fmts.size() == 1 ? " format" : " formats") + " on home", v -> openFormats()), 12);
-        addWin(menuWindow(named ? "Account" : "Sign in", named ? shownName(username) : "", v -> go(M_ACCOUNT)), 12);
+        addWin(menuWindow("Teams", "", v -> { pickingTeam = false; go(M_TEAMS); }), 12);
+        addWin(menuWindow("Options", "", v -> openFormats()), 12);
+        addWin(menuWindow(named ? "Account" : "Sign in", "", v -> go(M_ACCOUNT)), 12);
         addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
+        addWin(menuWindow("Replays", "", v -> go(M_REPLAYS)), 12);
         addWin(menuWindow("Chat and log", "", v -> go(M_LOG)), 12);
     }
 
@@ -1444,7 +1505,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(iconRow(t.sets(), 6), Views.full(36, 2));
             w.setClickable(true);
             w.setOnClickListener(v -> {
-                if (Teams.inUse(prefs) == idx) return;
+                if (Teams.inUse(prefs) == idx) { if (pickingTeam) go(M_HOME); return; }
                 Teams.setInUse(prefs, idx);
                 if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
                     send("|/cancelsearch");
@@ -1452,7 +1513,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     searchingFmt = null;
                     notice("Search cancelled: the team changed, so it would have used the old one.");
                 }
-                refresh();
+                if (pickingTeam) go(M_HOME); else refresh();
             });
             addWin(w, 12);
         }
@@ -1568,6 +1629,59 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         addWin(w, 12);
         addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    private void buildReplays() {
+        pageHeader("Replays", "");
+        TextView where = Emerald.dim(this, "Folder: " + ReplayFiles.folderLabel(this, prefs)
+                + (opt("replaySave", false) ? "" : "  ·  saving is off (Options)"), 13);
+        where.setSingleLine(false);
+        homeCol.addView(where, Views.full(-1, 10));
+        LinearLayout list = new LinearLayout(this);
+        list.setOrientation(LinearLayout.VERTICAL);
+        homeCol.addView(list, Views.full(-1, 0));
+        TextView loading = Emerald.dim(this, "Loading…", 14);
+        list.addView(loading, Views.full(-1, 12));
+        addWin(winButton("Back", v -> go(M_HOME)), 12);
+        new Thread(() -> {
+            List<ReplayFiles.Item> items = ReplayFiles.list(this, prefs);
+            main.post(() -> {
+                if (homeMode != M_REPLAYS) return;
+                list.removeAllViews();
+                if (items.isEmpty()) {
+                    TextView t = Views.text(this, "No replays in this folder yet. Turn on Save replays in Options, then finish a battle.", 15, Emerald.NAVY, false);
+                    list.addView(t, Views.full(-1, 12));
+                }
+                java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+                for (ReplayFiles.Item it : items) {
+                    LinearLayout w = new LinearLayout(this);
+                    w.setOrientation(LinearLayout.VERTICAL);
+                    w.setBackground(Emerald.button(Emerald.WIN));
+                    w.setPadding(dp(16), dp(10), dp(16), dp(10));
+                    String title = it.name.replaceFirst("(?i)\\.html$", "").replaceFirst("^\\d{4}-\\d\\d-\\d\\d \\d\\d-\\d\\d ", "");
+                    TextView tt = Emerald.title(this, title, 15);
+                    tt.setSingleLine(false);
+                    tt.setMaxLines(2);
+                    w.addView(tt);
+                    if (it.time > 0) w.addView(Emerald.dim(this, df.format(new java.util.Date(it.time)), 13), Views.full(-1, 3));
+                    w.setClickable(true);
+                    w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri)));
+                    w.setOnLongClickListener(v -> {
+                        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                                .setMessage("Delete this replay?\n\n" + title)
+                                .setPositiveButton("Delete", (d, x) -> {
+                                    if (!ReplayFiles.delete(this, it.uri)) notice("Couldn't delete it.");
+                                    builtMode = -1;
+                                    refresh();
+                                })
+                                .setNegativeButton("Cancel", null).show();
+                        return true;
+                    });
+                    LinearLayout.LayoutParams lp = Views.full(-1, 12);
+                    list.addView(w, lp);
+                }
+            });
+        }, "replay-list").start();
     }
 
     private void buildCard() {
