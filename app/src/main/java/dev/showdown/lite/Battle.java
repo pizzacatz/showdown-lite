@@ -48,7 +48,8 @@ final class Battle {
     final String room;
     String title = "", format = "";
     final Side p1 = new Side(), p2 = new Side();
-    String me; // "p1"/"p2" once we get a request
+    String me; // "p1"/"p2" once we get a request or see our name in |player|
+    String myName;
     int turn;
     boolean started, ended;
     String winner;
@@ -124,7 +125,10 @@ final class Battle {
             switch (cmd) {
                 case "request": setRequest(line.substring(9)); break;
                 case "player":
-                    if (a.length > 2 && !a[2].isEmpty()) side(a[1]).name = a[2];
+                    if (a.length > 2 && !a[2].isEmpty()) {
+                        side(a[1]).name = a[2];
+                        if (me == null && myName != null && Login.toId(a[2]).equals(Login.toId(myName))) me = a[1];
+                    }
                     break;
                 case "teamsize": side(a[1]).teamSize = Integer.parseInt(a[2]); break;
                 case "title": title = a[1]; break;
@@ -233,7 +237,7 @@ final class Battle {
                 case "-immune": log.line("  It doesn't affect " + name(a[1]) + "…", K_MINOR); break;
                 case "-miss": log.line("  " + name(a[1]) + "'s attack missed!", K_MINOR); break;
                 case "-fail": log.line("  But it failed!", K_MINOR); break;
-                case "cant": log.line(name(a[1]) + " can't move (" + eff(a[2]) + ").", K_NORMAL); break;
+                case "cant": log.line(name(a[1]) + " can't move (" + cantReason(a[2]) + ").", K_NORMAL); break;
                 case "-ability": log.line("  [" + name(a[1]) + "'s " + a[2] + "]", K_MINOR); break;
                 case "-item": log.line("  " + name(a[1]) + " has " + a[2] + ".", K_MINOR); break;
                 case "-enditem": log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;
@@ -267,7 +271,7 @@ final class Battle {
     private String name(String ident) {
         if (ident.isEmpty()) return "?";
         String n = identName(ident);
-        return (me != null && !ident.startsWith(me)) ? "The opposing " + n : n;
+        return (me != null && !ident.startsWith(me)) ? "the opposing " + n : n;
     }
 
     static String identName(String ident) {
@@ -321,6 +325,14 @@ final class Battle {
     static String stripHtml(String s) {
         return s.replaceAll("<br\\s*/?>", "\n").replaceAll("<[^>]+>", "").replace("&amp;", "&")
                 .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#039;", "'");
+    }
+
+    private static String cantReason(String r) {
+        switch (r) {
+            case "slp": return "asleep"; case "par": return "paralyzed"; case "frz": return "frozen";
+            case "flinch": return "flinched"; case "recharge": return "must recharge";
+            default: return eff(r);
+        }
     }
 
     static String statName(String s) {

@@ -44,7 +44,7 @@ import java.util.concurrent.Executors;
 import java.util.function.Supplier;
 
 public final class MainActivity extends Activity implements WebSocket.Listener {
-    private static final String HOST = "sim3.psim.us", PATH = "/showdown/websocket";
+    private static final String DEFAULT_SERVER = "wss://sim3.psim.us/showdown/websocket";
     private static final String[][] FORMATS = {
             {"gen9randombattle", "Random Battle"},
             {"gen8randombattle", "Gen 8 Random Battle"},
@@ -66,6 +66,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private Battle battle;
     private String lastFormat = FORMATS[0][0];
     private boolean showSwitch, gimmick;
+    private JSONObject challengesFrom;
 
     // views
     private LinearLayout root, home, loginBox, accountRow, formatsBox, battleView, controls;
@@ -75,6 +76,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private ImageView oppSprite, mySprite;
     private ScrollView logScroll;
     private TextView logView;
+    private boolean logStick = true, logTouching;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -97,7 +99,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     @Override protected void onResume() {
         super.onResume();
-        if (ws == null || (!ws.isOpen() && !connected && challstr == null)) main.post(this::reconnectIfNeeded);
+        if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
     }
 
     @Override protected void onDestroy() {
@@ -110,12 +112,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // ================= networking =================
     private void connect() {
-        ws = new WebSocket(HOST, PATH, this);
+        if (prefs == null) prefs = getSharedPreferences("sd", MODE_PRIVATE);
+        ws = new WebSocket(prefs.getString("server", DEFAULT_SERVER), this);
         ws.connect();
     }
 
     private void reconnectIfNeeded() {
-        if (destroyed || connected || (ws != null && ws.isOpen())) return;
+        if (destroyed || (ws != null && !ws.isClosed())) return;
         addLog("Reconnecting…", Battle.K_MINOR);
         connect();
     }
@@ -160,8 +163,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             autoLogin();
         } else if (line.startsWith("|updateuser|")) {
             String[] a = line.substring(12).split("\\|");
-            username = a[0].trim();
-            if (!username.isEmpty() && "+%@*&~#^".indexOf(username.charAt(0)) >= 0) username = username.substring(1);
+            username = stripRank(a[0]);
             named = a.length > 1 && a[1].equals("1");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
             refresh();
@@ -177,6 +179,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 }
             } catch (Exception ignored) { }
             refresh();
+        } else if (line.startsWith("|updatechallenges|")) {
+            try { challengesFrom = new JSONObject(line.substring(18)).optJSONObject("challengesFrom"); } catch (Exception ignored) { }
+            refresh();
         } else if (line.startsWith("|popup|")) {
             String msg = Battle.stripHtml(line.substring(7).replace("||", "\n"));
             addLog(msg, Battle.K_ERR);
@@ -189,11 +194,37 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pendingSearch = null;
         } else if (line.startsWith("|pm|")) {
             String[] a = line.substring(4).split("\\|", 3);
-            if (a.length == 3) addLog("[PM] " + a[0].trim() + " → " + a[1].trim() + ": " + a[2], Battle.K_CHAT);
+            if (a.length == 3) onPm(stripRank(a[0]), stripRank(a[1]), a[2]);
         } else if (line.startsWith("|raw|") || line.startsWith("|html|")) {
             addLog(Battle.stripHtml(line.substring(line.indexOf('|', 1) + 1)), Battle.K_MINOR);
         } else if (line.startsWith("|error|")) {
             addLog(line.substring(7), Battle.K_ERR);
+        }
+    }
+
+    /** Showdown prefixes user names with a one-char rank (' ' for regular users). */
+    static String stripRank(String s) {
+        if (!s.isEmpty() && " +%@*&~#^!☆★‽".indexOf(s.charAt(0)) >= 0) s = s.substring(1);
+        return s.trim();
+    }
+
+    private void onPm(String from, String to, String msg) {
+        String fromName = from;
+        if (msg.startsWith("/error ")) {
+            addLog(msg.substring(7), Battle.K_ERR);
+            toast(msg.substring(7));
+        } else if (msg.startsWith("/challenge")) {
+            if (Login.toId(fromName).equals(Login.toId(username))) return; // our own outgoing challenge
+            String fmt = msg.substring(10).trim().split("\\|")[0];
+            try {
+                if (challengesFrom == null) challengesFrom = new JSONObject();
+                if (fmt.isEmpty()) challengesFrom.remove(fromName); else challengesFrom.put(fromName, fmt);
+            } catch (Exception ignored) { }
+            refresh();
+        } else if (msg.startsWith("/raw ") || msg.startsWith("/html ") || msg.startsWith("/text ")) {
+            addLog(Battle.stripHtml(msg.substring(msg.indexOf(' ') + 1)), Battle.K_MINOR);
+        } else if (!msg.startsWith("/")) {
+            addLog("[PM] " + fromName + " → " + to + ": " + msg, Battle.K_CHAT);
         }
     }
 
@@ -204,6 +235,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (battle != null && !battle.ended && !init) return; // v0: one battle at a time
             if (!init && battle != null) return;
             battle = new Battle(room);
+            battle.myName = username;
             showSwitch = false;
             gimmick = false;
             clearLog();
@@ -259,6 +291,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String name = nameIn.getText().toString().trim(), pass = passIn.getText().toString();
         if (challstr == null) { toast("Still connecting…"); return; }
         if (name.isEmpty()) { toast("Enter a username"); return; }
+        hideKeyboard();
         String cs = challstr;
         if (pass.isEmpty()) login(() -> Login.guestName(name, cs), false);
         else login(() -> Login.password(name, pass, cs), false);
@@ -270,6 +303,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!named) {
             if (challstr == null) { toast("Still connecting…"); return; }
             pendingSearch = fmt;
+            hideKeyboard();
             String name = nameIn.getText().toString().trim();
             if (name.isEmpty()) name = "Lite" + (100000 + new Random().nextInt(900000));
             String n = name, cs = challstr;
@@ -300,8 +334,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void sendChat() {
         String t = chatIn.getText().toString().trim();
         if (t.isEmpty()) return;
+        if (t.startsWith("/server")) { // local: /server ws://host:8000/showdown/websocket  (no arg = main server)
+            String url = t.substring(7).trim();
+            if (url.isEmpty()) prefs.edit().remove("server").apply(); else prefs.edit().putString("server", url).apply();
+            chatIn.setText("");
+            addLog("Server set to " + prefs.getString("server", DEFAULT_SERVER), Battle.K_MINOR);
+            WebSocket old = ws;
+            ws = null;
+            if (old != null) old.close();
+            connected = false;
+            named = false;
+            challstr = null;
+            connect();
+            refresh();
+            return;
+        }
         send((battle != null ? battle.room : "") + "|" + t);
         chatIn.setText("");
+    }
+
+    private void hideKeyboard() {
+        View f = getCurrentFocus();
+        if (f != null) {
+            ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
+            f.clearFocus();
+        }
     }
 
     private void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
@@ -327,6 +384,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         top.setBackgroundColor(C_PANEL);
         status = Views.text(this, "", 14, C_TEXT, true);
         status.setSingleLine();
+        status.setGravity(Gravity.CENTER_VERTICAL);
         status.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(status, Views.weight(1));
         topBtn = Views.text(this, "", 14, Color.WHITE, true);
@@ -352,6 +410,22 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logView.setTextIsSelectable(false);
         logView.setText("", TextView.BufferType.EDITABLE);
         logScroll.addView(logView);
+        // After every layout pass, pin the log to the bottom unless the user scrolled up.
+        logScroll.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
+            int target = Math.max(0, logView.getHeight() - logScroll.getHeight());
+            if (logStick && logScroll.getScrollY() != target) logScroll.scrollTo(0, target);
+        });
+        // Follow new lines unless the user has scrolled up to read history.
+        logScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            boolean atBottom = y + logScroll.getHeight() >= logView.getHeight() - dp(24);
+            if (atBottom) logStick = true;
+            else if (logTouching) logStick = false;
+        });
+        logScroll.setOnTouchListener((v, ev) -> {
+            int a = ev.getActionMasked();
+            logTouching = a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE;
+            return false;
+        });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
         lp.weight = 1;
         root.addView(logScroll, lp);
@@ -389,7 +463,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         loginBox.setOrientation(LinearLayout.VERTICAL);
         LinearLayout fields = new LinearLayout(this);
         nameIn = field("Username", false);
-        passIn = field("Password (if registered)", true);
+        passIn = field("Password (optional)", true);
         fields.addView(nameIn, Views.weight(1));
         LinearLayout.LayoutParams pw = Views.weight(1);
         pw.leftMargin = dp(8);
@@ -403,6 +477,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         accountRow = new LinearLayout(this);
         accountRow.setGravity(Gravity.CENTER_VERTICAL);
         accountText = Views.text(this, "", 15, C_TEXT, false);
+        accountText.setGravity(Gravity.CENTER_VERTICAL);
         accountRow.addView(accountText, Views.weight(1));
         TextView change = Views.button(this, "Change name", C_BTN, v -> {
             prefs.edit().remove("sid").apply();
@@ -434,6 +509,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.setPadding(dp(12), 0, dp(12), 0);
         e.setInputType(password ? InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PASSWORD
                 : InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        e.setTypeface(Typeface.DEFAULT);
         return e;
     }
 
@@ -453,13 +529,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         oppCard = new Views.MonCard(this, false);
         oppRow.addView(oppCard, wrapWeight());
         oppSprite = sprite();
-        oppRow.addView(oppSprite, new LinearLayout.LayoutParams(dp(112), dp(104)));
+        oppRow.addView(oppSprite, new LinearLayout.LayoutParams(dp(104), dp(96)));
         fieldBox.addView(oppRow, Views.full(-1, 0));
 
         LinearLayout myRow = new LinearLayout(this);
         myRow.setGravity(Gravity.CENTER_VERTICAL);
         mySprite = sprite();
-        myRow.addView(mySprite, new LinearLayout.LayoutParams(dp(112), dp(104)));
+        myRow.addView(mySprite, new LinearLayout.LayoutParams(dp(104), dp(96)));
         myCard = new Views.MonCard(this, true);
         myRow.addView(myCard, wrapWeight());
         fieldBox.addView(myRow, Views.full(-1, 2));
@@ -471,7 +547,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
-        controls.setPadding(dp(8), dp(4), dp(8), dp(8));
+        controls.setPadding(dp(8), dp(4), dp(8), dp(6));
         battleView.addView(controls, Views.full(-1, 0));
     }
 
@@ -532,6 +608,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         accountRow.setVisibility(named ? View.VISIBLE : View.GONE);
         accountText.setText("Playing as " + username);
         formatsBox.removeAllViews();
+        if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
+            String who = it.next(), fmt = challengesFrom.optString(who);
+            TextView t = Views.text(this, who + " challenges you · " + fmt, 15, C_TEXT, true);
+            formatsBox.addView(t, Views.full(-1, 8));
+            LinearLayout row = new LinearLayout(this);
+            row.addView(Views.button(this, "Accept", 0xFF2E9E5B, v -> { send("|/utm null"); send("|/accept " + who); }), Views.weight(1));
+            LinearLayout.LayoutParams rp = Views.weight(1);
+            rp.leftMargin = dp(8);
+            row.addView(Views.button(this, "Decline", C_BTN, v -> send("|/reject " + who)), rp);
+            formatsBox.addView(row, Views.full(54, 6));
+        }
         if (searching) {
             TextView t = Views.text(this, "Searching for an opponent…", 15, C_DIM, false);
             t.setGravity(Gravity.CENTER);
@@ -561,6 +648,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         myCard.bind(me.active, me, true);
         Sprites.load(oppSprite, foe.active == null ? null : Dex.spriteId(foe.active.species), false);
         Sprites.load(mySprite, me.active == null ? null : Dex.spriteId(me.active.species), true);
+        oppSprite.setAlpha(foe.active != null && foe.active.fainted ? 0.2f : 1f);
+        mySprite.setAlpha(me.active != null && me.active.fainted ? 0.2f : 1f);
 
         StringBuilder fi = new StringBuilder();
         if (battle.weather != null) fi.append(battle.weather);
@@ -626,14 +715,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         TextView fight = Views.button(this, "Fight", showSwitch ? C_BTN : C_ACCENT, v -> { showSwitch = false; refresh(); });
         TextView sw = Views.button(this, "Switch (" + avail + ")", showSwitch ? C_ACCENT : C_BTN, v -> { showSwitch = true; refresh(); });
-        fight.setMinHeight(dp(44));
-        sw.setMinHeight(dp(44));
+        fight.setMinHeight(dp(42));
+        sw.setMinHeight(dp(42));
         tabs.addView(fight, Views.weight(1));
         LinearLayout.LayoutParams swp = Views.weight(1);
         swp.leftMargin = dp(8);
         tabs.addView(sw, swp);
         Views.enable(sw, !trapped && avail > 0);
-        controls.addView(tabs, Views.full(44, 4));
+        controls.addView(tabs, Views.full(42, 2));
 
         if (showSwitch) { addSwitches(mons); return; }
 
@@ -645,10 +734,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (gimmickCmd != null) {
             int col = gimmickCmd.equals("terastallize") ? Dex.typeColor(tera) : 0xFF9B59D0;
             TextView gb = Views.button(this, (gimmick ? "✓ " : "") + gimmickLabel, gimmick ? Views.darken(col, 0.8f) : C_PANEL, v -> { gimmick = !gimmick; refresh(); });
-            gb.setMinHeight(dp(40));
+            gb.setMinHeight(dp(36));
             gb.setTextSize(15);
             if (!gimmick) gb.setTextColor(col);
-            controls.addView(gb, Views.full(40, 8));
+            controls.addView(gb, Views.full(36, 6));
         }
         final String gSuffix = gimmick && gimmickCmd != null ? " " + gimmickCmd : "";
 
@@ -657,7 +746,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             JSONObject mv = moves.optJSONObject(i);
             int idx = i + 1;
             View b = moveButton(mv, v -> choose("move " + idx + gSuffix));
-            controls.addView(b, Views.full(60, 8));
+            controls.addView(b, Views.full(56, 6));
         }
     }
 
@@ -673,8 +762,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         for (int i = 0; i < mons.length(); i++) {
             JSONObject p = mons.optJSONObject(i);
             int idx = i + 1;
+            if (p.optBoolean("active")) continue; // can't switch to the active mon; save the row
             View b = monButton(p, false, v -> choose("switch " + idx));
-            boolean ok = !p.optBoolean("active") && !p.optString("condition").endsWith("fnt");
+            boolean ok = !p.optString("condition").endsWith("fnt");
             Views.enable(b, ok);
             controls.addView(b, Views.full(52, 6));
         }
@@ -711,7 +801,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.END);
         Battle.Side foe = battle.foe();
-        if (d != null && d.cat != 'S' && foe.active != null) {
+        if (d != null && d.cat != '-' && foe.active != null) {
             float e = Dex.effectiveness(type, foe.active.types());
             if (e != 1f) {
                 String et = e == 0 ? "No effect" : e >= 4 ? "4×" : e >= 2 ? "2×" : e <= 0.25f ? "¼×" : "½×";
@@ -779,6 +869,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // ================= log =================
     private void styleLine(SpannableStringBuilder sb, String text, int kind) {
         int s = sb.length();
+        int f = 0;
+        while (f < text.length() && text.charAt(f) == ' ') f++;
+        if (f < text.length() && kind != Battle.K_CHAT && Character.isLowerCase(text.charAt(f)))
+            text = text.substring(0, f) + Character.toUpperCase(text.charAt(f)) + text.substring(f + 1);
         if (kind == Battle.K_TURN && s > 0) sb.append('\n');
         int st = sb.length();
         sb.append(text).append('\n');
@@ -818,11 +912,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void appendLog(CharSequence chunk) {
         if (logView == null) return;
-        boolean atBottom = logScroll.getScrollY() + logScroll.getHeight() >= logView.getHeight() - dp(40);
         Editable ed = (Editable) logView.getText();
         ed.append(chunk);
         if (ed.length() > 60000) ed.delete(0, ed.length() - 40000);
-        if (atBottom) logScroll.post(() -> logScroll.scrollTo(0, logView.getBottom()));
     }
 
     private void clearLog() {

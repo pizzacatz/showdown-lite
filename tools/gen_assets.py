@@ -8,7 +8,7 @@ m = json.load(open(moves))
 with open(f'{out}/moves.tsv', 'w') as f:
     for k, v in sorted(m.items()):
         acc = v.get('accuracy'); acc = '-' if acc is True else acc
-        f.write(f"{k}\t{v['type']}\t{v['category'][0]}\t{v.get('basePower',0)}\t{acc}\t{v.get('priority',0)}\n")
+        f.write(f"{k}\t{v['type']}\t{dict(Physical='P', Special='S', Status='-')[v['category']]}\t{v.get('basePower',0)}\t{acc}\t{v.get('priority',0)}\n")
 d = json.load(open(dex))
 with open(f'{out}/dex.tsv', 'w') as f:
     for k, v in sorted(d.items()):

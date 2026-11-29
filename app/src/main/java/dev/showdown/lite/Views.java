@@ -120,7 +120,7 @@ final class Views {
         MonCard(Context c, boolean alignRight) {
             super(c);
             setOrientation(VERTICAL);
-            setPadding(dp(10), dp(8), dp(10), dp(8));
+            setPadding(dp(10), dp(6), dp(10), dp(6));
             setBackground(round(0xCC161A21, 12));
             int g = alignRight ? Gravity.END : Gravity.START;
 
@@ -154,7 +154,7 @@ final class Views {
             team = text(c, "", 11, 0xFFB8C0CC, false);
             team.setGravity(g);
             team.setLetterSpacing(0.15f);
-            addView(team, full(-1, 5));
+            addView(team, full(-1, 4));
         }
 
         void bind(Battle.Mon m, Battle.Side s, boolean mine) {

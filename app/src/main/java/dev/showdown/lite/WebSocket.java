@@ -28,14 +28,21 @@ final class WebSocket {
 
     private static final SecureRandom RND = new SecureRandom();
     private final String host, path;
+    private final int port;
+    private final boolean secure;
     private final Listener listener;
     private volatile Socket sock;
     private OutputStream out;
     private volatile boolean closed;
 
-    WebSocket(String host, String path, Listener listener) {
-        this.host = host;
-        this.path = path;
+    /** url: wss://host[:port]/path or ws://host[:port]/path */
+    WebSocket(String url, Listener listener) {
+        java.net.URI u = java.net.URI.create(url);
+        this.secure = !"ws".equals(u.getScheme());
+        this.host = u.getHost();
+        this.port = u.getPort() > 0 ? u.getPort() : (secure ? 443 : 80);
+        String path = u.getRawPath();
+        this.path = path == null || path.isEmpty() ? "/" : path;
         this.listener = listener;
     }
 
@@ -49,19 +56,23 @@ final class WebSocket {
         try {
             Socket raw = new Socket();
             raw.setTcpNoDelay(true);
-            raw.connect(new InetSocketAddress(host, 443), 10000);
-            SSLSocket s = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
-                    .createSocket(raw, host, 443, true);
-            s.startHandshake();
-            if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, s.getSession()))
-                throw new IOException("TLS hostname mismatch");
+            raw.connect(new InetSocketAddress(host, port), 10000);
+            Socket s = raw;
+            if (secure) {
+                SSLSocket ss = (SSLSocket) ((SSLSocketFactory) SSLSocketFactory.getDefault())
+                        .createSocket(raw, host, port, true);
+                ss.startHandshake();
+                if (!HttpsURLConnection.getDefaultHostnameVerifier().verify(host, ss.getSession()))
+                    throw new IOException("TLS hostname mismatch");
+                s = ss;
+            }
             sock = s;
             InputStream in = new BufferedInputStream(s.getInputStream(), 1 << 16);
             out = new BufferedOutputStream(s.getOutputStream(), 1 << 13);
             byte[] key = new byte[16];
             RND.nextBytes(key);
             String req = "GET " + path + " HTTP/1.1\r\n"
-                    + "Host: " + host + "\r\n"
+                    + "Host: " + host + (port == 443 || port == 80 ? "" : ":" + port) + "\r\n"
                     + "Upgrade: websocket\r\n"
                     + "Connection: Upgrade\r\n"
                     + "Sec-WebSocket-Key: " + Base64.encodeToString(key, Base64.NO_WRAP) + "\r\n"
@@ -140,9 +151,14 @@ final class WebSocket {
 
     boolean isOpen() { return out != null && !closed; }
 
+    /** True once the socket has failed or been closed (false while still handshaking). */
+    boolean isClosed() { return closed; }
+
+    /** Safe from any thread: TLS close writes to the network, so do it off the caller's thread. */
     void close() {
         closed = true;
-        try { if (sock != null) sock.close(); } catch (IOException ignored) { }
+        Socket s = sock;
+        if (s != null) new Thread(() -> { try { s.close(); } catch (IOException ignored) { } }, "ws-close").start();
     }
 
     private static int rd(InputStream in) throws IOException {
