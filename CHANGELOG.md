@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.14.2
+
+- Replay viewer: old replays that ended by knockouts now finish with "X won the battle!" too. When the
+  saved log has no result, the viewer works out the winner from the faints: the side whose whole team
+  fainted lost (team size from `|teamsize|`, which is 4 after VGC team preview). Checked against 46
+  real KO-ended replays from VGC, random doubles/singles, OU and Doubles OU, with the result line
+  removed: 46 correct.
+- See BUGS.md for the replay-winner bug and why it took two releases.
+
 ## 0.14.1
 
 - Fix: saved replays stopped just before the end, so the viewer never showed the winner. The replay was

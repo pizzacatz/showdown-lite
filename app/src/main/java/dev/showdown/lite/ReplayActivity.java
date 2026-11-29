@@ -351,9 +351,51 @@ public final class ReplayActivity extends Activity {
             if (Login.toId(who).equals(Login.toId(p1))) winner = p2;
             else if (Login.toId(who).equals(Login.toId(p2))) winner = p1;
         }
+        if (winner == null) winner = winnerByFaints(p1, p2);
         if (winner == null || winner.isEmpty()) return;
         lines.add("|");
         lines.add("|win|" + winner);
+    }
+
+    /**
+     * The winner when one side has had its whole team knocked out. Team size is the last |teamsize| (it drops
+     * to 4 after team preview in VGC), else the |poke| count, else 6. Each Pokémon counts once (by side and
+     * name); Revival Blessing brings one back.
+     */
+    private String winnerByFaints(String p1, String p2) {
+        int[] size = {0, 0}, pokes = {0, 0};
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String l : lines) {
+            String[] a = l.split("\\|", -1);
+            if (a.length < 3) continue;
+            int sd = a[2].startsWith("p1") ? 0 : a[2].startsWith("p2") ? 1 : -1;
+            if (sd < 0) continue;
+            switch (a[1]) {
+                case "teamsize": try { size[sd] = Integer.parseInt(a[3].trim()); } catch (Exception ignored) { } break;
+                case "poke": pokes[sd]++; break;
+                case "faint": out.add(key(a[2])); break;
+                case "-heal":
+                    if (l.contains("Revival Blessing")) out.remove(key(a[2]));
+                    break;
+                default: break;
+            }
+        }
+        boolean[] gone = new boolean[2];
+        for (int sd = 0; sd < 2; sd++) {
+            int n = size[sd] > 0 ? size[sd] : pokes[sd] > 0 ? pokes[sd] : 6;
+            int k = 0;
+            for (String o : out) if (o.startsWith("p" + (sd + 1) + ":")) k++;
+            gone[sd] = k >= n;
+        }
+        if (gone[0] && !gone[1]) return p2;
+        if (gone[1] && !gone[0]) return p1;
+        return null; // both out on the same turn is a tie that the log would have said; don't guess
+    }
+
+    /** "p1a: Name" → "p1:Name". */
+    private static String key(String ident) {
+        int c = ident.indexOf(':');
+        return ident.substring(0, 2) + ":" + (c >= 0 ? ident.substring(c + 1).trim() : ident);
     }
 
     /** Styled log text for every line, from Showdown's parser, seen from the current side. */

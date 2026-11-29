@@ -36,7 +36,7 @@ The main server won't pair two clients from the same IP, and fresh guest names c
 3. Run `python3 tools/test_bot.py <your app username> gen9randombattle ws://127.0.0.1:8000/showdown/websocket` (needs the Python `websockets` package). The bot challenges you and picks random moves.
 
 ## Versions
-The app version is shown under **Options → About**. Every release and what changed is in [CHANGELOG.md](CHANGELOG.md), which also explains the numbering.
+The app version is shown under **Options → About**. Every release and what changed is in [CHANGELOG.md](CHANGELOG.md), which also explains the numbering. Bugs found after release, with their causes and fixes, are in [BUGS.md](BUGS.md).
 
 ## Download
 Latest APK: [Releases → latest](https://github.com/pizzacatz/showdown-lite/releases/tag/latest) (`showdown-lite.apk`). Republish with `tools/publish_apk.sh` (builds, moves the `latest` tag, replaces the asset).
