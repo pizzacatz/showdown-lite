@@ -322,6 +322,7 @@ public final class ReplayActivity extends Activity {
             else if (l.startsWith("|player|p1|") && l.length() > 11) p1 = l.substring(11).split("\\|")[0];
             else if (l.startsWith("|player|p2|") && l.length() > 11) p2 = l.substring(11).split("\\|")[0];
         }
+        addMissingWin(p1, p2);
         String meId = Login.toId(me());
         if (!meId.isEmpty() && meId.equals(Login.toId(p2))) view = "p2"; // your side at the bottom
         titleView.setText((tier.isEmpty() ? "" : tier.replaceFirst("^\\[Gen 9\\] ", "") + " · ") + p1 + " vs " + p2);
@@ -331,6 +332,28 @@ public final class ReplayActivity extends Activity {
         scene.run("psSpeed(" + SPEEDS[speed][0] + "," + SPEEDS[speed][1] + ")");
         loadText();
         main.postDelayed(poll, 300);
+    }
+
+    /**
+     * Replays saved by versions before 0.14.1 stop just before the |win| line. When the log ends with a
+     * forfeit or a whole side fainted, the winner is known: add the line so the replay ends like Showdown's.
+     */
+    private void addMissingWin(String p1, String p2) {
+        for (String l : lines) if (l.startsWith("|win|") || l.equals("|tie") || l.startsWith("|tie|")) return;
+        String winner = null;
+        for (int i = lines.size() - 1; i >= 0 && winner == null; i--) {
+            String l = lines.get(i);
+            if (!l.startsWith("|-message|")) continue;
+            String m = l.substring(10);
+            String who = m.endsWith(" forfeited.") ? m.substring(0, m.length() - 11)
+                    : m.endsWith(" lost due to inactivity.") ? m.substring(0, m.length() - 24) : null;
+            if (who == null) continue;
+            if (Login.toId(who).equals(Login.toId(p1))) winner = p2;
+            else if (Login.toId(who).equals(Login.toId(p2))) winner = p1;
+        }
+        if (winner == null || winner.isEmpty()) return;
+        lines.add("|");
+        lines.add("|win|" + winner);
     }
 
     /** Styled log text for every line, from Showdown's parser, seen from the current side. */

@@ -469,8 +469,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean wasEnded = battle.ended, hadRequest = battle.request != null;
         int prevRqid = battle.rqid;
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
+        for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
         afterBattleUpdate(wasEnded, hadRequest, prevRqid);
-        for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]);
         if (scene != null && animOn()) {
             if (!scene.isFor(room)) replayScene(); // new battle, or the scene came up mid-battle
             else {

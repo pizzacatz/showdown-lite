@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.14.1
+
+- Fix: saved replays stopped just before the end, so the viewer never showed the winner. The replay was
+  written before the battle's last message (the one with the result) had been added to it.
+- Replays saved by older versions are repaired when opened, if the log shows who forfeited or ran out of
+  time.
+
 ## 0.14.0
 
 - Replay viewer:
