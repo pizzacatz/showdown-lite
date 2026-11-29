@@ -166,6 +166,55 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
+    // ---- updates (Updater: the GitHub "latest" release) ----
+    private Updater.Info update;
+    private String updateStatus;
+    private long lastUpdateCheck;
+    private boolean updating;
+
+    private void checkForUpdate(boolean manual) {
+        lastUpdateCheck = System.currentTimeMillis();
+        if (manual) { updateStatus = "Checking…"; builtMode = -1; refresh(); if (overlay != OV_NONE) renderFormatList(); }
+        Updater.check(this, info -> {
+            if (destroyed) return;
+            update = info;
+            if (manual) updateStatus = info == null ? "You have the latest version." : null;
+            builtMode = -1;
+            refresh();
+            if (overlay != OV_NONE) renderFormatList();
+        });
+    }
+
+    private void installUpdate() {
+        if (update == null || updating) return;
+        updating = true;
+        Updater.install(this, update, msg -> {
+            updateStatus = msg;
+            if (!msg.startsWith("Downloading") && !msg.startsWith("Installing")) updating = false;
+            builtMode = -1;
+            refresh();
+            if (overlay != OV_NONE) renderFormatList();
+        });
+    }
+
+    /** The update window (home and Options): version, progress, tap to install. */
+    private View updateWindow() {
+        LinearLayout w = Emerald.hrow(this);
+        w.setBackground(Emerald.button(Emerald.ACCENT));
+        w.setPadding(dp(16), dp(10), dp(16), dp(10));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView t = Views.text(this, "Update to " + update.version, 16, Color.WHITE, true);
+        col.addView(t);
+        TextView d = Views.text(this, updateStatus != null && (updating || !updateStatus.startsWith("You"))
+                ? updateStatus : "Tap to download and install", 13, 0xDDFFFFFF, false);
+        col.addView(d, Views.full(-1, 2));
+        w.addView(col, textWeight());
+        w.setClickable(true);
+        w.setOnClickListener(v -> installUpdate());
+        return w;
+    }
+
     private String appVersion() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
@@ -292,6 +341,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         showSystemBars();
         if (scene != null) { scene.onResume(); scene.catchUp(); }
         if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
+        if (opt("autoUpdate", true) && !updating && System.currentTimeMillis() - lastUpdateCheck > 3600_000L) checkForUpdate(false);
     }
 
     @Override protected void onDestroy() {
@@ -1193,6 +1243,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         w.addView(Emerald.title(this, "Showdown Lite " + appVersion(), 15));
         w.addView(Emerald.dim(this, "Changes per version: CHANGELOG.md in the repository", 13), Views.full(-1, 4));
         overlayList.addView(w, Views.full(-1, 6));
+        if (update != null) overlayList.addView(updateWindow(), Views.full(-1, 6));
+        else overlayList.addView(optionRow("Check for updates", updateStatus != null ? updateStatus : "", null,
+                v -> checkForUpdate(true)), Views.full(52, 6));
+        toggleRow("Check on start", "autoUpdate", true, "On (once an hour at most)", "Off", null);
     }
 
     private void toggleRow(String label, String key, boolean def, String on, String off, Runnable after) {
@@ -1477,7 +1531,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout.LayoutParams cp = Views.full(44, 8);
         cp.setMargins(-dp(4), dp(8), -dp(4), 0);
         bw.addView(ch, cp);
-        addWin(bw, 0);
+        if (update != null) addWin(updateWindow(), 0);
+        addWin(bw, update != null ? 10 : 0);
 
         // ---- the other choices, equal size ----
         addWin(menuWindow("Teams", "", v -> { pickingTeam = false; go(M_TEAMS); }), 12);

@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.15.0
+
+- **In-app updates.** The app checks the GitHub `latest` release when it opens (at most once an hour).
+  When a newer version is out, an **Update to X.Y.Z** window shows at the top of home and in
+  **Options → About**. Tapping it downloads the APK and Android asks you to confirm. The first time,
+  Android also asks you to allow Showdown Lite to install apps.
+- Options → About: **Check for updates** (manual check) and **Check on start** (on by default).
+- The repository is now public, so the update check needs no token.
+
 ## 0.14.2
 
 - Replay viewer: old replays that ended by knockouts now finish with "X won the battle!" too. When the
