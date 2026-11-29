@@ -28,10 +28,11 @@ final class Battle {
 
     static final class Side {
         String id, name = "";
-        Mon active;
+        final Mon[] active = new Mon[3]; // slot a/b/c
         int teamSize = 6;
         final LinkedHashMap<String, Mon> team = new LinkedHashMap<>();
         final List<String> conditions = new ArrayList<>();
+        final List<String> preview = new ArrayList<>(); // species shown at team preview
 
         Mon mon(String name) {
             Mon m = team.get(name);
@@ -46,6 +47,7 @@ final class Battle {
     static final int K_NORMAL = 0, K_TURN = 1, K_CHAT = 2, K_MINOR = 3, K_BIG = 4, K_ERR = 5;
 
     final String room;
+    int activeCount = 1; // 2 for doubles
     String title = "", format = "";
     final Side p1 = new Side(), p2 = new Side();
     String me; // "p1"/"p2" once we get a request or see our name in |player|
@@ -63,6 +65,12 @@ final class Battle {
         this.room = room;
         p1.id = "p1";
         p2.id = "p2";
+    }
+
+    /** "battle-gen9vgc2025regi-123" -> "gen9vgc2025regi" */
+    String formatId() {
+        String[] p = room.split("-");
+        return p.length >= 3 ? p[1] : "";
     }
 
     Side side(String id) { return id.startsWith("p2") ? p2 : p1; }
@@ -85,12 +93,13 @@ final class Battle {
                 JSONArray ps = side.optJSONArray("pokemon");
                 if (ps != null) {
                     s.teamSize = ps.length();
+                    int slot = 0;
                     for (int i = 0; i < ps.length(); i++) {
                         JSONObject p = ps.getJSONObject(i);
                         Mon m = s.mon(identName(p.optString("ident")));
                         applyDetails(m, p.optString("details"));
                         applyCondition(m, p.optString("condition"));
-                        if (p.optBoolean("active")) s.active = m;
+                        if (p.optBoolean("active") && slot < 3) s.active[slot++] = m;
                         String tt = p.optString("terastallized", "");
                         if (!tt.isEmpty()) m.tera = tt;
                     }
@@ -131,6 +140,9 @@ final class Battle {
                     }
                     break;
                 case "teamsize": side(a[1]).teamSize = Integer.parseInt(a[2]); break;
+                case "gametype":
+                    activeCount = a[1].equals("doubles") ? 2 : a[1].equals("triples") ? 3 : 1;
+                    break;
                 case "title": title = a[1]; break;
                 case "tier": format = a[1]; break;
                 case "start": started = true; log.line("Battle started: " + p1.name + " vs. " + p2.name, K_BIG); break;
@@ -138,25 +150,32 @@ final class Battle {
                     turn = Integer.parseInt(a[1]);
                     log.line("Turn " + turn, K_TURN);
                     break;
-                case "poke": { // team preview
-                    Side s = side(a[1]);
-                    String sp = a[2].split(",")[0];
-                    Mon m = s.mon(sp);
-                    applyDetails(m, a[2]);
+                case "poke": // team preview
+                    side(a[1]).preview.add(a[2].split(",")[0]);
                     break;
-                }
+                case "clearpoke":
+                    p1.preview.clear();
+                    p2.preview.clear();
+                    break;
                 case "switch": case "drag": case "replace": {
                     Side s = side(a[1]);
-                    Mon prev = s.active;
+                    int slot = slot(a[1]);
+                    Mon prev = s.active[slot];
                     if (prev != null) prev.boosts.clear();
                     Mon m = s.mon(identName(a[1]));
                     applyDetails(m, a[2]);
                     if (a.length > 3) applyCondition(m, a[3]);
-                    s.active = m;
+                    s.active[slot] = m;
                     if (!cmd.equals("replace")) {
                         if (s == foe()) log.line(s.name + " sent out " + m.name + "!", K_NORMAL);
                         else log.line("Go! " + m.name + "!", K_NORMAL);
                     }
+                    break;
+                }
+                case "swap": { // Ally Switch etc: |swap|p1a: X|1
+                    Side s = side(a[1]);
+                    int from = slot(a[1]), to = Integer.parseInt(a[2].trim());
+                    if (to >= 0 && to < 3 && from != to) { Mon t = s.active[to]; s.active[to] = s.active[from]; s.active[from] = t; }
                     break;
                 }
                 case "detailschange": {
@@ -200,7 +219,8 @@ final class Battle {
                     Integer cur = m.boosts.get(a[2]);
                     int v = Math.max(-6, Math.min(6, (cur == null ? 0 : cur) + n));
                     if (v == 0) m.boosts.remove(a[2]); else m.boosts.put(a[2], v);
-                    log.line("  " + name(a[1]) + " " + statName(a[2]) + (n >= 0 ? " +" : " ") + n, K_MINOR);
+                    if (n == 0) log.line("  " + name(a[1]) + "'s " + statName(a[2]) + " won't go any " + (cmd.equals("-boost") ? "higher" : "lower") + "!", K_MINOR);
+                    else log.line("  " + name(a[1]) + " " + statName(a[2]) + (n > 0 ? " +" : " ") + n, K_MINOR);
                     break;
                 }
                 case "-setboost": {
@@ -210,7 +230,10 @@ final class Battle {
                     break;
                 }
                 case "-clearboost": case "-clearallboost":
-                    if (cmd.equals("-clearallboost")) { if (p1.active != null) p1.active.boosts.clear(); if (p2.active != null) p2.active.boosts.clear(); }
+                    if (cmd.equals("-clearallboost")) {
+                        for (Mon m : p1.active) if (m != null) m.boosts.clear();
+                        for (Mon m : p2.active) if (m != null) m.boosts.clear();
+                    }
                     else mon(a[1]).boosts.clear();
                     break;
                 case "-clearnegativeboost": {
@@ -243,7 +266,15 @@ final class Battle {
                 case "-enditem": log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;
                 case "-terastallize": mon(a[1]).tera = a[2]; log.line(name(a[1]) + " terastallized into " + a[2] + "!", K_BIG); break;
                 case "-mega": log.line(name(a[1]) + " mega evolved!", K_BIG); break;
-                case "-start": log.line("  " + name(a[1]) + ": " + eff(a[2]) + (a.length > 3 && !a[3].startsWith("[") ? " " + eff(a[3]) : ""), K_MINOR); break;
+                case "-start": {
+                    String e = eff(a[2]);
+                    if (e.startsWith("protosynthesis") || e.startsWith("quarkdrive")) {
+                        String stat = e.substring(e.startsWith("q") ? 10 : 14);
+                        e = (e.startsWith("q") ? "Quark Drive" : "Protosynthesis") + " boosts " + statName(stat);
+                    }
+                    log.line("  " + name(a[1]) + ": " + e + (a.length > 3 && !a[3].startsWith("[") ? " " + eff(a[3]) : ""), K_MINOR);
+                    break;
+                }
                 case "-end": log.line("  " + name(a[1]) + ": " + eff(a[2]) + " ended", K_MINOR); break;
                 case "-activate": if (a.length > 2) log.line("  " + (a[1].isEmpty() ? "" : name(a[1]) + ": ") + eff(a[2]), K_MINOR); break;
                 case "-transform": log.line(name(a[1]) + " transformed into " + identName(a[2]) + "!", K_NORMAL); break;
@@ -256,8 +287,8 @@ final class Battle {
                 case "inactive": log.line(a[1], K_MINOR); break;
                 case "raw": case "html": log.line(stripHtml(join(a, 1)), K_MINOR); break;
                 case "-hint": log.line("(" + a[1] + ")", K_MINOR); break;
-                case "gen": case "gametype": case "rule": case "upkeep": case "t:": case "j": case "J": case "l": case "L":
-                case "n": case "N": case "init": case "seed": case "teampreview": case "clearpoke": case "":
+                case "gen": case "rule": case "upkeep": case "t:": case "j": case "J": case "l": case "L":
+                case "n": case "N": case "init": case "seed": case "teampreview": case "":
                 case "badge": case "uhtml": case "uhtmlchange": case "-center": case "-notarget": case "timestamp":
                     break;
                 default: break; // ignore unknown/minor events in v0
@@ -272,6 +303,15 @@ final class Battle {
         if (ident.isEmpty()) return "?";
         String n = identName(ident);
         return (me != null && !ident.startsWith(me)) ? "the opposing " + n : n;
+    }
+
+    /** "p2b: Name" -> 1 */
+    static int slot(String ident) {
+        if (ident.length() > 2) {
+            char c = ident.charAt(2);
+            if (c >= 'a' && c <= 'c') return c - 'a';
+        }
+        return 0;
     }
 
     static String identName(String ident) {
@@ -307,7 +347,7 @@ final class Battle {
     private static int pct(Mon m) { return Math.round(m.frac() * 100); }
 
     private static String from(String[] a) {
-        for (String s : a) if (s.startsWith("[from] ")) return eff(s.substring(7));
+        for (String s : a) if (s.startsWith("[from] ")) return statusName(eff(s.substring(7)));
         return "";
     }
 

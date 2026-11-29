@@ -116,20 +116,27 @@ final class Views {
         final TextView name, lvl, hpText, extra, team;
         final LinearLayout types;
         final HpBar bar;
+        final boolean compact;
+        boolean showTeam = true;
 
-        MonCard(Context c, boolean alignRight) {
+        MonCard(Context c, boolean alignRight) { this(c, alignRight, false); }
+
+        /** compact = doubles layout (half-width card). */
+        MonCard(Context c, boolean alignRight, boolean compact) {
             super(c);
+            this.compact = compact;
             setOrientation(VERTICAL);
-            setPadding(dp(10), dp(6), dp(10), dp(6));
+            if (compact) setPadding(dp(7), dp(5), dp(7), dp(5));
+            else setPadding(dp(10), dp(6), dp(10), dp(6));
             setBackground(round(0xCC161A21, 12));
             int g = alignRight ? Gravity.END : Gravity.START;
 
             LinearLayout row = new LinearLayout(c);
             row.setGravity(Gravity.CENTER_VERTICAL | g);
-            name = text(c, "", 17, Color.WHITE, true);
+            name = text(c, "", compact ? 14 : 17, Color.WHITE, true);
             name.setSingleLine();
             name.setEllipsize(TextUtils.TruncateAt.END);
-            lvl = text(c, "", 12, 0xFF9AA3AE, false);
+            lvl = text(c, "", compact ? 10 : 12, 0xFF9AA3AE, false);
             lvl.setPadding(dp(6), 0, 0, 0);
             row.addView(name);
             row.addView(lvl);
@@ -137,19 +144,21 @@ final class Views {
 
             types = new LinearLayout(c);
             types.setGravity(g);
-            addView(types, full(-1, 4));
+            addView(types, full(-1, compact ? 3 : 4));
 
             bar = new HpBar(c);
-            addView(bar, full(9, 6));
+            addView(bar, full(compact ? 7 : 9, compact ? 4 : 6));
 
             LinearLayout r3 = new LinearLayout(c);
             r3.setGravity(Gravity.CENTER_VERTICAL | g);
-            hpText = text(c, "", 14, Color.WHITE, true);
-            extra = text(c, "", 12, 0xFFE6E9EE, true);
-            extra.setPadding(dp(8), 0, 0, 0);
+            hpText = text(c, "", compact ? 12 : 14, Color.WHITE, true);
+            extra = text(c, "", compact ? 10 : 12, 0xFFE6E9EE, true);
+            extra.setPadding(dp(compact ? 5 : 8), 0, 0, 0);
+            extra.setSingleLine();
+            extra.setEllipsize(TextUtils.TruncateAt.END);
             r3.addView(hpText);
             r3.addView(extra);
-            addView(r3, full(-1, 5));
+            addView(r3, full(-1, compact ? 3 : 5));
 
             team = text(c, "", 11, 0xFFB8C0CC, false);
             team.setGravity(g);
@@ -171,7 +180,7 @@ final class Views {
                 types.removeAllViews();
                 String[] ts = m.types();
                 if (ts != null) for (String t : ts) {
-                    TextView chip = text(getContext(), t.toUpperCase(), 10, Color.WHITE, true);
+                    TextView chip = text(getContext(), t.toUpperCase(), compact ? 8.5f : 10, Color.WHITE, true);
                     chip.setPadding(dp(6), dp(2), dp(6), dp(2));
                     chip.setBackground(round(darken(Dex.typeColor(t), 0.75f), 4));
                     LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
@@ -180,7 +189,7 @@ final class Views {
                 }
                 bar.set(m.frac());
                 int pct = Math.round(m.frac() * 100);
-                hpText.setText(mine && m.maxhp != 100 ? m.hp + "/" + m.maxhp + "  " + pct + "%" : pct + "%");
+                hpText.setText(mine && m.maxhp != 100 && !compact ? m.hp + "/" + m.maxhp + "  " + pct + "%" : pct + "%");
                 StringBuilder e = new StringBuilder();
                 if (!m.status.isEmpty()) e.append(m.status.toUpperCase()).append("  ");
                 for (Map.Entry<String, Integer> b : m.boosts.entrySet())
@@ -188,9 +197,11 @@ final class Views {
                 extra.setText(e.toString().trim());
                 extra.setTextColor(m.status.isEmpty() ? 0xFFE6E9EE : Battle.statusColor(m.status));
             }
+            team.setVisibility(showTeam ? VISIBLE : GONE);
+            if (!showTeam) return;
             StringBuilder d = new StringBuilder();
             int fainted = s.fainted();
-            int total = Math.max(s.teamSize, s.team.size());
+            int total = s.teamSize > 0 ? s.teamSize : s.team.size();
             for (int i = 0; i < total; i++) d.append(i < total - fainted ? '●' : '○');
             team.setText(d);
         }

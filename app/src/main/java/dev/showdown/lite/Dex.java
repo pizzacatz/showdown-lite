@@ -14,6 +14,7 @@ final class Dex {
 
     private static volatile HashMap<String, Move> moves;
     private static volatile HashMap<String, Species> species;
+    private static volatile HashMap<String, String> items;
 
     static void loadAsync(Context ctx, Runnable done) {
         Context app = ctx.getApplicationContext();
@@ -38,8 +39,16 @@ final class Dex {
                     s.put(f[0], sp);
                 }
             } catch (Exception ignored) { }
+            HashMap<String, String> it = new HashMap<>(700);
+            try (BufferedReader r = open(app, "items.tsv")) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    int tab = l.indexOf('\t');
+                    if (tab > 0) it.put(l.substring(0, tab), l.substring(tab + 1));
+                }
+            } catch (Exception ignored) { }
             moves = m;
             species = s;
+            items = it;
             if (done != null) done.run();
         }, "dex-load");
         t.setPriority(Thread.MIN_PRIORITY);
@@ -52,6 +61,13 @@ final class Dex {
 
     static Move move(String id) { HashMap<String, Move> m = moves; return m == null ? null : m.get(id); }
     static Species species(String name) { HashMap<String, Species> s = species; return s == null ? null : s.get(Login.toId(name)); }
+
+    /** Item display name from an id ("sitrusberry" -> "Sitrus Berry"). */
+    static String itemName(String id) {
+        HashMap<String, String> m = items;
+        String n = m == null ? null : m.get(id);
+        return n != null ? n : id;
+    }
 
     static String spriteId(String speciesName) {
         Species sp = species(speciesName);

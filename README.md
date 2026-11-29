@@ -7,10 +7,17 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - **Portrait layout.** Battle field on top → full-width action buttons → battle log + chat at the bottom.
 - **Big buttons.** Every move and switch is a full-width button, colored by type, with power/accuracy/PP and a type-effectiveness tag (2×, ½×, No effect) against the opponent's current Pokémon.
 
+## Doubles-first
+- **Main screen = your formats.** Tap **Formats** (top right) to pick which formats appear on the main screen (Doubles-only filter by default, search, reorder). Defaults: Random Doubles + Champions VGC 2026 Reg M-C.
+- **Teams:** formats that need a team get a **Team** button. Paste a Showdown export (teambuilder → Import/Export); the app converts it and sends it on search/accept. One saved team per format.
+- **Doubles battles:** two-slot field, per-slot choices (Left → Right, with Back), target picker (auto-targets when only one foe is left), spread-move tags, effectiveness shown against each foe (`½× | 2×`), forced switches per slot, one Tera per turn.
+- **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).
+- **Challenge-only formats** (e.g. VGC Reg I): tapping prompts for a username to challenge; finished games offer **Rematch**.
+
 ## What works in v0
 - Connect to the main server (`sim3.psim.us`), auto-reconnect with backoff.
 - One tap to play: pick a format and you get a random guest name, or log in with your own name/password. Only a session cookie is saved, never the password.
-- Random-team singles formats: Gen 9/8/7 Random Battle, Hackmons Cup.
+- Any singles or doubles format the server lists (random teams or your pasted team).
 - Moves, switching, forced switches, team preview, Tera, Mega, Dynamax toggles, undo, forfeit, play again.
 - HP bars, status, stat boosts, weather, field and side conditions, remaining-team dots, sprites (cached on disk).
 - Readable battle log, battle chat, and raw `/commands` from the chat box.
@@ -18,7 +25,7 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - Release APK is about 75 KB. Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
 
 ## Not yet
-Doubles, team builder and non-random formats, more than one battle at a time, lobby and chat rooms, challenges, animations, timer controls.
+An in-app team builder (paste only), triples, more than one battle at a time, lobby and chat rooms, challenges, animations, timer controls.
 
 ## Testing against a local server
 The main server won't pair two clients from the same IP, and fresh guest names can't send challenges. To test locally:

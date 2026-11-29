@@ -16,3 +16,11 @@ with open(f'{out}/dex.tsv', 'w') as f:
         base = v.get('baseSpecies', v['name']); forme = v.get('forme')
         sid = toid(base) + ('-' + toid(forme) if forme else '')
         f.write(f"{k}\t{'/'.join(v['types'])}\t{sid}\n")
+
+# items: python3 tools/gen_assets.py moves.json pokedex.json app/src/main/assets items.json
+# (items.json = {"id": {"name": ...}}, extracted from https://play.pokemonshowdown.com/data/items.js)
+if len(sys.argv) > 4:
+    it = json.load(open(sys.argv[4]))
+    with open(f'{out}/items.tsv', 'w') as f:
+        for k, v in sorted(it.items()):
+            f.write(f"{k}\t{v['name']}\n")
