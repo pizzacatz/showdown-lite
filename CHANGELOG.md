@@ -1,0 +1,60 @@
+# Changelog
+
+Every build that goes to the `latest` GitHub release has a version. The version shows in the app under
+**Options → About**, and in the release title.
+
+## How versions work
+
+- Format: `MAJOR.MINOR.PATCH` (semantic versioning, still `0.x` while the app is young).
+  - **MINOR**: new features or visible changes (new screens, options, behaviour).
+  - **PATCH**: fixes only.
+  - **MAJOR**: stays `0` until the app is considered stable.
+- `app/build.gradle` holds both numbers: `versionName` (e.g. `0.6.0`) and `versionCode`
+  (`major*10000 + minor*100 + patch`, e.g. `600`). Android only installs an update over an older
+  build when `versionCode` is higher, so always bump both together.
+- Each release adds a section at the top of this file, newest first, then is tagged `vX.Y.Z` in git.
+- `tools/publish_apk.sh` builds the APK and publishes it as the rolling `latest` release, titled with the
+  version.
+
+Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
+
+## 0.6.0 — 2026-11-29
+- Dark theme for the menus, on by default (**Options → Display → Theme**); the light one is Showdown
+  Advance's periwinkle look.
+- App version shown in **Options → About**; this changelog and version numbering start.
+- Team icons on the home screen and in Teams are spread evenly across the window.
+
+## 0.5.1 — 2026-11-29 (`014dfbb`)
+- Fix: locked-in moves in doubles (the second turn of Electro Shot, Meteor Beam, Outrage; also under
+  Encore) no longer send a target, which the server rejected forever with "You can't choose a target".
+- Menu screens switch instantly (the fade flashed black).
+
+## 0.5.0 — 2026-11-29 (`d039252`)
+- New home menu after Showdown Advance: a stack of windows. **Battle** (connection dot, name, team in use
+  with icons, one button per format from Options with your Elo, challenges), then Teams, Options,
+  Account, Trainer card, and a message window for help, notices and status (tap it for chat and the log).
+- Teams saved on the phone with Showdown's party icons; one team in use for every format. Old
+  per-format teams migrate automatically.
+- Elo, GXE and record from pokemonshowdown.com.
+- Searching doesn't block: the format's button shows a timer and cancels.
+- Disconnect/reconnect no longer post in chat; the coloured dot shows it.
+- The app draws into the camera cutout (no gap at the top).
+- Fix: leaving a battle wiped the log.
+
+## 0.4.0 — 2026-11-29 (`536481a`)
+- Battle log uses Showdown's own text parser and log styling.
+- Screen stays on; status and navigation bars hidden.
+- Options from Showdown Advance: battle speed, battle timer, find again after battle, ladder bots, music
+  and sound volume, hide nicknames / foe names / spectators / chat, streaming, notifications, alert sound,
+  stay signed in.
+
+## 0.3.0 — 2026-11-29 (`172b5ba`)
+- Animated battle scene: Showdown's battle engine in a WebView.
+- APK published to the rolling `latest` GitHub release.
+
+## 0.2.0 — 2026-11-29 (`ae66a43`)
+- Doubles-first: main screen of chosen formats, pasted teams, doubles battle UI, VGC team preview.
+
+## 0.1.0 — 2026-11-29 (`4199e21`, `83a1785`)
+- First version: fast portrait client, guest or registered login, singles battles, challenges, custom
+  server.
