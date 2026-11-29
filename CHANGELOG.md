@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.13.0 — 2026-11-29
+- New replay viewer built like the battle screen: Showdown's animated scene on top, controls under it
+  (turn slider, back a turn, play/pause, forward a turn, Slow / Normal / Fast / Hyper, Switch sides),
+  and the Showdown-styled log at the bottom, which follows playback and shows HP percentages. Opens
+  from your side when it's your battle. Replaces the desktop-sized web viewer.
+
 ## 0.12.0 — 2026-11-29
 - **Trainer card** and **Replays** moved into **Account** (the home window is always called Account
   now). Back from either returns to Account.

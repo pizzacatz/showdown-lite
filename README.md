@@ -9,7 +9,7 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 
 ## Doubles-first
 - **Home = a stack of windows** (after Showdown Advance's main menu): **Battle** (connection dot, your name, the team in use with its icons, one big button per format you picked in **Options** with your Elo from pokemonshowdown.com, and Challenge), then **Teams**, **Options** and **Account** (which holds the Trainer card and Replays). A **Chat and log** window opens chat and the battle log. While searching, the format's button shows a timer and cancels on tap.
-- **Replays:** optionally saved after each battle as Showdown replay files (folder of your choice) and/or uploaded to replay.pokemonshowdown.com; watch saved ones from **Account → Replays** in Showdown's replay viewer.
+- **Replays:** optionally saved after each battle as Showdown replay files (folder of your choice) and/or uploaded to replay.pokemonshowdown.com; watch saved ones from **Account → Replays** in a viewer laid out like the battle screen (scene, turn controls, speed, switch sides, log).
 - **Teams:** saved on the phone, with Showdown's party icons. One team is *in use* for every format that needs one (not a team per format). Add one by pasting a Showdown export (teambuilder → Import/Export).
 - **Doubles battles:** two-slot field, per-slot choices (Left → Right, with Back), target picker (auto-targets when only one foe is left), spread-move tags, effectiveness shown against each foe (`½× | 2×`), forced switches per slot, one Tera per turn.
 - **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).

@@ -24,6 +24,7 @@
         <activity
             android:name=".ReplayActivity"
             android:exported="false"
+            android:screenOrientation="portrait"
             android:configChanges="orientation|screenSize|screenLayout|keyboardHidden|keyboard|smallestScreenSize|uiMode|density" />
     </application>
 </manifest>

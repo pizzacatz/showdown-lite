@@ -1758,7 +1758,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     w.addView(tt);
                     if (it.time > 0) w.addView(Emerald.dim(this, df.format(new java.util.Date(it.time)), 13), Views.full(-1, 3));
                     w.setClickable(true);
-                    w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri)));
+                    w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
                     w.setOnLongClickListener(v -> {
                         new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
                                 .setMessage("Delete this replay?\n\n" + title)

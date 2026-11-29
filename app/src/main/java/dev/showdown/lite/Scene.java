@@ -151,6 +151,23 @@ final class Scene extends WebView {
         evalText(code, cb);
     }
 
+    /** Replay mode: the whole log queued at once, seen from a side (ReplayActivity). */
+    void replay(String id, List<String> lines, String view) {
+        startedRoom = id;
+        js("psReplay(" + org.json.JSONObject.quote(id) + "," + new JSONArray(lines) + "," + org.json.JSONObject.quote(view) + ")");
+    }
+
+    /** Run a JS expression and get its value as JSON (queued until the page is ready). */
+    void call(String expr, TextResult cb) {
+        if (failed) { cb.onText(null); return; }
+        String code = "JSON.stringify(" + expr + ")";
+        if (!ready) { pending.add(new TextReq(code, cb)); return; }
+        evalText(code, cb);
+    }
+
+    /** Run JS for its effect (queued until the page is ready). */
+    void run(String code) { js(code); }
+
     private void evalText(String code, TextResult cb) {
         evaluateJavascript(code, r -> {
             // evaluateJavascript returns the JSON-encoded result of JSON.stringify: a quoted string.

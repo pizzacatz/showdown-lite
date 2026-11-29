@@ -90,7 +90,7 @@ function psCatchUp() { if (B && !B.atQueueEnd) B.seekTurn(Infinity); }
 // Adaptive speed: if animations fall 2+ turns behind the live battle, play fast until caught up.
 var fast = false;
 function pace() {
-  if (!B || !B.scene) return;
+  if (!B || !B.scene || OPT.replay) return; // replays set their own speed
   var behind = 0;
   for (var i = B.currentStep; i < B.stepQueue.length; i++) if (B.stepQueue[i].lastIndexOf('|turn|', 0) === 0) behind++;
   var want = behind >= 2;
@@ -215,6 +215,40 @@ function psText(lines, me) {
       }
     } catch (err) {}
   }
+  return out;
+}
+// ---- Replay player (ReplayActivity): the whole log is queued; Java drives play/pause/seek and polls state. ----
+function psReplay(id, lines, view) {
+  OPT.replay = true;
+  psStart(id);
+  side = view || 'p1';
+  if (side !== 'p1') { try { B.setViewpoint(side); } catch (e) {} }
+  for (var i = 0; i < lines.length; i++) B.add(nickLine(lines[i]));
+}
+function psState() {
+  if (!B) return null;
+  return {step: B.currentStep, turn: B.turn, paused: !!B.paused, seeking: B.seeking !== null,
+    done: !!(B.atQueueEnd && B.ended), side: B.mySide ? B.mySide.sideid : side};
+}
+function psPlayPause() {
+  if (!B) return;
+  if (B.atQueueEnd && B.ended) { B.seekTurn(0); B.play(); return; }
+  if (B.paused) B.play(); else B.pause();
+}
+function psSeekBy(d) { if (B) B.seekBy(d); }
+function psSeekTurn(t) { if (B) B.seekTurn(t); }
+function psSpeed(fade, shown) {
+  if (!B) return;
+  B.messageFadeTime = fade;
+  B.messageShownTime = shown;
+  try { B.scene.updateAcceleration(); } catch (e) {}
+}
+function psSwitch() { if (B) { B.switchViewpoint(); side = B.mySide.sideid; } }
+/** Log entries per protocol line, so the log can follow playback step by step. */
+function psTextEach(lines, me) {
+  psTextReset();
+  var out = [];
+  for (var i = 0; i < lines.length; i++) out.push(psText([lines[i]], me) || []);
   return out;
 }
 window.psReady = typeof Battle === 'function';
