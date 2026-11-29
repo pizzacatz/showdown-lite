@@ -1,0 +1,354 @@
+package dev.showdown.lite;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+
+/** Battle state + protocol -> human log. Singles only for v0. */
+final class Battle {
+    static final class Mon {
+        String name, species;
+        int hp = 100, maxhp = 100, level = 100;
+        String status = "";
+        boolean fainted;
+        String tera;
+        final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
+
+        float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
+
+        String[] types() {
+            if (tera != null && !tera.equals("Stellar")) return new String[]{tera};
+            Dex.Species s = Dex.species(species);
+            return s == null ? null : s.types;
+        }
+    }
+
+    static final class Side {
+        String id, name = "";
+        Mon active;
+        int teamSize = 6;
+        final LinkedHashMap<String, Mon> team = new LinkedHashMap<>();
+        final List<String> conditions = new ArrayList<>();
+
+        Mon mon(String name) {
+            Mon m = team.get(name);
+            if (m == null) { m = new Mon(); m.name = name; m.species = name; team.put(name, m); }
+            return m;
+        }
+
+        int fainted() { int n = 0; for (Mon m : team.values()) if (m.fainted) n++; return n; }
+    }
+
+    interface Log { void line(String text, int kind); }
+    static final int K_NORMAL = 0, K_TURN = 1, K_CHAT = 2, K_MINOR = 3, K_BIG = 4, K_ERR = 5;
+
+    final String room;
+    String title = "", format = "";
+    final Side p1 = new Side(), p2 = new Side();
+    String me; // "p1"/"p2" once we get a request
+    int turn;
+    boolean started, ended;
+    String winner;
+    String weather;
+    final List<String> field = new ArrayList<>();
+    JSONObject request;
+    int rqid = -1;
+    boolean waiting; // choice sent, awaiting next request
+
+    Battle(String room) {
+        this.room = room;
+        p1.id = "p1";
+        p2.id = "p2";
+    }
+
+    Side side(String id) { return id.startsWith("p2") ? p2 : p1; }
+    Side mine() { return "p2".equals(me) ? p2 : p1; }
+    Side foe() { return "p2".equals(me) ? p1 : p2; }
+
+    // ---------- request ----------
+    void setRequest(String json) {
+        if (json.isEmpty()) return;
+        try {
+            JSONObject r = new JSONObject(json);
+            request = r;
+            rqid = r.optInt("rqid", -1);
+            waiting = false;
+            JSONObject side = r.optJSONObject("side");
+            if (side != null) {
+                me = side.optString("id", me);
+                Side s = mine();
+                if (s.name.isEmpty()) s.name = side.optString("name");
+                JSONArray ps = side.optJSONArray("pokemon");
+                if (ps != null) {
+                    s.teamSize = ps.length();
+                    for (int i = 0; i < ps.length(); i++) {
+                        JSONObject p = ps.getJSONObject(i);
+                        Mon m = s.mon(identName(p.optString("ident")));
+                        applyDetails(m, p.optString("details"));
+                        applyCondition(m, p.optString("condition"));
+                        if (p.optBoolean("active")) s.active = m;
+                        String tt = p.optString("terastallized", "");
+                        if (!tt.isEmpty()) m.tera = tt;
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+    }
+
+    // ---------- protocol ----------
+    void feed(String[] lines, int start, Log log) {
+        for (int i = start; i < lines.length; i++) {
+            String l = lines[i];
+            if (l.startsWith("|split|")) {
+                // Next line is the exact (owner) version, the one after is public. Use exact for our side.
+                boolean ours = me != null && l.substring(7).equals(me);
+                if (i + 2 < lines.length) {
+                    handle(ours ? lines[i + 1] : lines[i + 2], log);
+                    i += 2;
+                    continue;
+                }
+                continue;
+            }
+            handle(l, log);
+        }
+    }
+
+    private void handle(String line, Log log) {
+        if (!line.startsWith("|")) { if (!line.isEmpty()) log.line(line, K_MINOR); return; }
+        String[] a = line.substring(1).split("\\|", -1);
+        String cmd = a[0];
+        try {
+            switch (cmd) {
+                case "request": setRequest(line.substring(9)); break;
+                case "player":
+                    if (a.length > 2 && !a[2].isEmpty()) side(a[1]).name = a[2];
+                    break;
+                case "teamsize": side(a[1]).teamSize = Integer.parseInt(a[2]); break;
+                case "title": title = a[1]; break;
+                case "tier": format = a[1]; break;
+                case "start": started = true; log.line("Battle started: " + p1.name + " vs. " + p2.name, K_BIG); break;
+                case "turn":
+                    turn = Integer.parseInt(a[1]);
+                    log.line("Turn " + turn, K_TURN);
+                    break;
+                case "poke": { // team preview
+                    Side s = side(a[1]);
+                    String sp = a[2].split(",")[0];
+                    Mon m = s.mon(sp);
+                    applyDetails(m, a[2]);
+                    break;
+                }
+                case "switch": case "drag": case "replace": {
+                    Side s = side(a[1]);
+                    Mon prev = s.active;
+                    if (prev != null) prev.boosts.clear();
+                    Mon m = s.mon(identName(a[1]));
+                    applyDetails(m, a[2]);
+                    if (a.length > 3) applyCondition(m, a[3]);
+                    s.active = m;
+                    if (!cmd.equals("replace")) {
+                        if (s == foe()) log.line(s.name + " sent out " + m.name + "!", K_NORMAL);
+                        else log.line("Go! " + m.name + "!", K_NORMAL);
+                    }
+                    break;
+                }
+                case "detailschange": {
+                    Mon m = mon(a[1]);
+                    applyDetails(m, a[2]);
+                    break;
+                }
+                case "-formechange": mon(a[1]).species = a[2]; break;
+                case "move": {
+                    String who = name(a[1]);
+                    log.line(who + " used " + a[2] + "!", K_NORMAL);
+                    break;
+                }
+                case "-damage": case "-heal": case "-sethp": {
+                    Mon m = mon(a[1]);
+                    int before = pct(m);
+                    applyCondition(m, a[2]);
+                    int after = pct(m);
+                    String from = from(a);
+                    String delta = cmd.equals("-heal") ? "+" + (after - before) : String.valueOf(after - before);
+                    log.line("  " + name(a[1]) + " " + delta + "% → " + after + "%" + (from.isEmpty() ? "" : " (" + from + ")"), K_MINOR);
+                    break;
+                }
+                case "faint": {
+                    Mon m = mon(a[1]);
+                    m.hp = 0; m.fainted = true; m.status = "";
+                    log.line(name(a[1]) + " fainted!", K_BIG);
+                    break;
+                }
+                case "-status": {
+                    Mon m = mon(a[1]);
+                    m.status = a[2];
+                    log.line("  " + name(a[1]) + " " + statusText(a[2]) + (from(a).isEmpty() ? "" : " (" + from(a) + ")"), K_MINOR);
+                    break;
+                }
+                case "-curestatus": mon(a[1]).status = ""; log.line("  " + name(a[1]) + " was cured of " + statusName(a[2]) + ".", K_MINOR); break;
+                case "-cureteam": for (Mon m : side(a[1]).team.values()) m.status = ""; break;
+                case "-boost": case "-unboost": {
+                    Mon m = mon(a[1]);
+                    int n = Integer.parseInt(a[3]) * (cmd.equals("-boost") ? 1 : -1);
+                    Integer cur = m.boosts.get(a[2]);
+                    int v = Math.max(-6, Math.min(6, (cur == null ? 0 : cur) + n));
+                    if (v == 0) m.boosts.remove(a[2]); else m.boosts.put(a[2], v);
+                    log.line("  " + name(a[1]) + " " + statName(a[2]) + (n >= 0 ? " +" : " ") + n, K_MINOR);
+                    break;
+                }
+                case "-setboost": {
+                    Mon m = mon(a[1]);
+                    int v = Integer.parseInt(a[3]);
+                    if (v == 0) m.boosts.remove(a[2]); else m.boosts.put(a[2], v);
+                    break;
+                }
+                case "-clearboost": case "-clearallboost":
+                    if (cmd.equals("-clearallboost")) { if (p1.active != null) p1.active.boosts.clear(); if (p2.active != null) p2.active.boosts.clear(); }
+                    else mon(a[1]).boosts.clear();
+                    break;
+                case "-clearnegativeboost": {
+                    Mon m = mon(a[1]);
+                    m.boosts.values().removeIf(v -> v < 0);
+                    break;
+                }
+                case "-weather":
+                    weather = a[1].equals("none") ? null : a[1];
+                    if (!line.contains("[upkeep]")) log.line(weather == null ? "The weather cleared." : "Weather: " + weather, K_MINOR);
+                    break;
+                case "-fieldstart": field.add(eff(a[1])); log.line("  " + eff(a[1]) + " started.", K_MINOR); break;
+                case "-fieldend": field.remove(eff(a[1])); log.line("  " + eff(a[1]) + " ended.", K_MINOR); break;
+                case "-sidestart": {
+                    Side s = side(a[1]);
+                    s.conditions.add(eff(a[2]));
+                    log.line("  " + eff(a[2]) + " on " + (s == foe() ? "the opposing" : "your") + " side.", K_MINOR);
+                    break;
+                }
+                case "-sideend": side(a[1]).conditions.remove(eff(a[2])); break;
+                case "-crit": log.line("  A critical hit!", K_MINOR); break;
+                case "-supereffective": log.line("  It's super effective!", K_MINOR); break;
+                case "-resisted": log.line("  It's not very effective…", K_MINOR); break;
+                case "-immune": log.line("  It doesn't affect " + name(a[1]) + "…", K_MINOR); break;
+                case "-miss": log.line("  " + name(a[1]) + "'s attack missed!", K_MINOR); break;
+                case "-fail": log.line("  But it failed!", K_MINOR); break;
+                case "cant": log.line(name(a[1]) + " can't move (" + eff(a[2]) + ").", K_NORMAL); break;
+                case "-ability": log.line("  [" + name(a[1]) + "'s " + a[2] + "]", K_MINOR); break;
+                case "-item": log.line("  " + name(a[1]) + " has " + a[2] + ".", K_MINOR); break;
+                case "-enditem": log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;
+                case "-terastallize": mon(a[1]).tera = a[2]; log.line(name(a[1]) + " terastallized into " + a[2] + "!", K_BIG); break;
+                case "-mega": log.line(name(a[1]) + " mega evolved!", K_BIG); break;
+                case "-start": log.line("  " + name(a[1]) + ": " + eff(a[2]) + (a.length > 3 && !a[3].startsWith("[") ? " " + eff(a[3]) : ""), K_MINOR); break;
+                case "-end": log.line("  " + name(a[1]) + ": " + eff(a[2]) + " ended", K_MINOR); break;
+                case "-activate": if (a.length > 2) log.line("  " + (a[1].isEmpty() ? "" : name(a[1]) + ": ") + eff(a[2]), K_MINOR); break;
+                case "-transform": log.line(name(a[1]) + " transformed into " + identName(a[2]) + "!", K_NORMAL); break;
+                case "win": ended = true; winner = a[1]; log.line(a[1] + " won the battle!", K_BIG); break;
+                case "tie": ended = true; log.line("The battle ended in a tie.", K_BIG); break;
+                case "c": case "chat": if (a.length > 2) log.line(a[1].trim() + ": " + join(a, 2), K_CHAT); break;
+                case "c:": if (a.length > 3) log.line(a[2].trim() + ": " + join(a, 3), K_CHAT); break;
+                case "error": log.line(a[1], K_ERR); if (a[1].startsWith("[Invalid choice]") || a[1].startsWith("[Unavailable choice]")) waiting = false; break;
+                case "message": case "-message": log.line(a[1], K_MINOR); break;
+                case "inactive": log.line(a[1], K_MINOR); break;
+                case "raw": case "html": log.line(stripHtml(join(a, 1)), K_MINOR); break;
+                case "-hint": log.line("(" + a[1] + ")", K_MINOR); break;
+                case "gen": case "gametype": case "rule": case "upkeep": case "t:": case "j": case "J": case "l": case "L":
+                case "n": case "N": case "init": case "seed": case "teampreview": case "clearpoke": case "":
+                case "badge": case "uhtml": case "uhtmlchange": case "-center": case "-notarget": case "timestamp":
+                    break;
+                default: break; // ignore unknown/minor events in v0
+            }
+        } catch (RuntimeException ignored) { /* malformed line; skip */ }
+    }
+
+    // ---------- helpers ----------
+    private Mon mon(String ident) { return side(ident).mon(identName(ident)); }
+
+    private String name(String ident) {
+        if (ident.isEmpty()) return "?";
+        String n = identName(ident);
+        return (me != null && !ident.startsWith(me)) ? "The opposing " + n : n;
+    }
+
+    static String identName(String ident) {
+        int c = ident.indexOf(": ");
+        return c >= 0 ? ident.substring(c + 2) : ident;
+    }
+
+    private static void applyDetails(Mon m, String details) {
+        String[] d = details.split(", ");
+        m.species = d[0];
+        m.level = 100;
+        for (int i = 1; i < d.length; i++) if (d[i].startsWith("L")) {
+            try { m.level = Integer.parseInt(d[i].substring(1)); } catch (NumberFormatException ignored) { }
+        }
+        if (d[0].endsWith("-Tera") || d[0].contains("-Mega")) { /* forme handled by species id */ }
+    }
+
+    static void applyCondition(Mon m, String cond) {
+        if (cond == null || cond.isEmpty()) return;
+        String[] parts = cond.split(" ");
+        if (parts[0].equals("0") || (parts.length > 1 && parts[1].equals("fnt"))) {
+            m.hp = 0; m.fainted = true; m.status = ""; return;
+        }
+        String[] hp = parts[0].split("/");
+        try {
+            m.hp = Integer.parseInt(hp[0]);
+            if (hp.length > 1) m.maxhp = Integer.parseInt(hp[1]);
+        } catch (NumberFormatException ignored) { }
+        m.fainted = m.hp <= 0;
+        m.status = parts.length > 1 ? parts[1] : "";
+    }
+
+    private static int pct(Mon m) { return Math.round(m.frac() * 100); }
+
+    private static String from(String[] a) {
+        for (String s : a) if (s.startsWith("[from] ")) return eff(s.substring(7));
+        return "";
+    }
+
+    static String eff(String s) {
+        for (String p : new String[]{"move: ", "ability: ", "item: "}) if (s.startsWith(p)) return s.substring(p.length());
+        return s;
+    }
+
+    private static String join(String[] a, int from) {
+        StringBuilder b = new StringBuilder();
+        for (int i = from; i < a.length; i++) { if (i > from) b.append('|'); b.append(a[i]); }
+        return b.toString();
+    }
+
+    static String stripHtml(String s) {
+        return s.replaceAll("<br\\s*/?>", "\n").replaceAll("<[^>]+>", "").replace("&amp;", "&")
+                .replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&#039;", "'");
+    }
+
+    static String statName(String s) {
+        switch (s) {
+            case "atk": return "Atk"; case "def": return "Def"; case "spa": return "SpA"; case "spd": return "SpD";
+            case "spe": return "Spe"; case "accuracy": return "Acc"; case "evasion": return "Eva"; default: return s;
+        }
+    }
+
+    static String statusName(String s) {
+        switch (s) {
+            case "brn": return "burn"; case "par": return "paralysis"; case "slp": return "sleep"; case "frz": return "freeze";
+            case "psn": return "poison"; case "tox": return "bad poison"; default: return s;
+        }
+    }
+
+    private static String statusText(String s) {
+        switch (s) {
+            case "brn": return "was burned!"; case "par": return "is paralyzed!"; case "slp": return "fell asleep!";
+            case "frz": return "was frozen!"; case "psn": return "was poisoned!"; case "tox": return "was badly poisoned!";
+            default: return "got " + s;
+        }
+    }
+
+    static int statusColor(String s) {
+        switch (s) {
+            case "brn": return 0xFFE0643A; case "par": return 0xFFD4B00F; case "slp": return 0xFF8C8C9C;
+            case "frz": return 0xFF5FC4D9; case "psn": case "tox": return 0xFFA346B0; default: return 0xFF666666;
+        }
+    }
+}

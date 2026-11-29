@@ -1,0 +1,18 @@
+"""Regenerate app/src/main/assets/{moves,dex}.tsv from Showdown's data JSON.
+Usage: python3 tools/gen_assets.py moves.json pokedex.json app/src/main/assets
+(download from https://play.pokemonshowdown.com/data/moves.json and pokedex.json)"""
+import json, re, sys
+def toid(s): return re.sub(r'[^a-z0-9]', '', s.lower())
+moves, dex, out = sys.argv[1:4]
+m = json.load(open(moves))
+with open(f'{out}/moves.tsv', 'w') as f:
+    for k, v in sorted(m.items()):
+        acc = v.get('accuracy'); acc = '-' if acc is True else acc
+        f.write(f"{k}\t{v['type']}\t{v['category'][0]}\t{v.get('basePower',0)}\t{acc}\t{v.get('priority',0)}\n")
+d = json.load(open(dex))
+with open(f'{out}/dex.tsv', 'w') as f:
+    for k, v in sorted(d.items()):
+        if 'types' not in v: continue
+        base = v.get('baseSpecies', v['name']); forme = v.get('forme')
+        sid = toid(base) + ('-' + toid(forme) if forme else '')
+        f.write(f"{k}\t{'/'.join(v['types'])}\t{sid}\n")
