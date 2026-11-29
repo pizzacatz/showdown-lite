@@ -43,6 +43,17 @@ final class Battle {
         int fainted() { int n = 0; for (Mon m : team.values()) if (m.fainted) n++; return n; }
     }
 
+    /** NICKNAMES / FOE NAMES options: show species instead of nicknames (set from MainActivity). */
+    static volatile boolean hideOwnNicks, hideFoeNicks;
+
+    /** The name to show for a Pokémon: its nickname, or its species when that side's nicknames are hidden. */
+    static String shown(String nickname, String species, boolean mine) {
+        boolean hide = mine ? hideOwnNicks : hideFoeNicks;
+        return hide && species != null && !species.isEmpty() ? species : nickname;
+    }
+
+    static String shown(Mon m, boolean mine) { return m == null ? "" : shown(m.name, m.species, mine); }
+
     interface Log { void line(String text, int kind); }
     static final int K_NORMAL = 0, K_TURN = 1, K_CHAT = 2, K_MINOR = 3, K_BIG = 4, K_ERR = 5;
 

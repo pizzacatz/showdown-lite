@@ -175,7 +175,7 @@ final class Views {
                 hpText.setText("");
                 extra.setText("");
             } else {
-                name.setText(m.name);
+                name.setText(Battle.shown(m, mine));
                 lvl.setText(m.level == 100 ? "" : "Lv" + m.level);
                 types.removeAllViews();
                 String[] ts = m.types();

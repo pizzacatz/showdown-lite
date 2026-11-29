@@ -83,7 +83,7 @@ function psView(s) {
 }
 function psAdd(lines) {
   if (!B) return;
-  for (var i = 0; i < lines.length; i++) B.add(lines[i]);
+  for (var i = 0; i < lines.length; i++) B.add(nickLine(lines[i]));
   pace();
 }
 function psCatchUp() { if (B && !B.atQueueEnd) B.seekTurn(Infinity); }
@@ -114,7 +114,27 @@ function nameColor(n) {
   try { return BattleLog.usernameColor(toID(n)); } catch (e) { return '#cccccc'; }
 }
 var SPECIES = {}; // "p1: Nick" -> species, from switch/drag/replace details
-function hideSide(side) { return OPT.ignoreNicks || (OPT.ignoreOpp && side !== (TP && TP.perspective)); }
+function hideSide(s) { return OPT.ignoreNicks || (OPT.ignoreOpp && s !== ((TP && TP.perspective) || side)); }
+function noteSpecies(l) {
+  var m = /^\|(switch|drag|replace)\|(p[1-4])[a-d]?: ([^|]+)\|([^|,]+)/.exec(l);
+  if (m) SPECIES[m[2] + ': ' + m[3]] = m[4];
+}
+// Showdown's battle engine reads its "ignore nicknames" pref but never applies it, so the scene gets
+// lines with nicknames swapped for species here (same mapping as the log).
+function nickLine(l) {
+  if (typeof l !== 'string' || l.charAt(0) !== '|') return l;
+  noteSpecies(l);
+  if (!OPT.ignoreNicks && !OPT.ignoreOpp) return l;
+  var p = l.split('|'), cmd = p[1];
+  if (cmd === 'c' || cmd === 'chat' || cmd === 'c:' || cmd === 'raw' || cmd === 'html' || cmd === 'j' || cmd === 'l' || cmd === 'n') return l;
+  for (var i = 2; i < p.length; i++) {
+    var v = p[i], pre = '';
+    if (v.lastIndexOf('[of] ', 0) === 0) { pre = '[of] '; v = v.slice(5); }
+    var r = unNick(v);
+    if (r !== v) p[i] = pre + r;
+  }
+  return p.join('|');
+}
 function unNick(v) {
   if (typeof v !== 'string') return v;
   var m = /^(p[1-4])([a-d]?): (.+)$/.exec(v);

@@ -118,6 +118,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Sprites.init(this);
         Icons.init(this);
         Emerald.apply(prefs.getBoolean("dark", true));
+        Battle.hideOwnNicks = prefs.getBoolean("ignoreNicks", false);
+        Battle.hideFoeNicks = Battle.hideOwnNicks || prefs.getBoolean("ignoreOpp", false);
         Formats.ensure(prefs);
         if (Build.VERSION.SDK_INT >= 28) {
             android.view.WindowManager.LayoutParams wl = getWindow().getAttributes();
@@ -172,6 +174,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void sendSceneOpts() {
+        Battle.hideOwnNicks = opt("ignoreNicks", false);
+        Battle.hideFoeNicks = opt("ignoreNicks", false) || opt("ignoreOpp", false);
+        if (battle != null) refresh();
         if (scene == null) return;
         try {
             JSONObject o = new JSONObject();
@@ -1984,7 +1989,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         int slot = picks.size();
         JSONObject self = mons == null ? null : mons.optJSONObject(slot);
-        String selfName = self == null ? "?" : Battle.identName(self.optString("ident"));
+        String selfName = self == null ? "?" : Battle.shown(Battle.identName(self.optString("ident")),
+                self.optString("details").split(",")[0], true);
         boolean hasPrev = false;
         for (String p : picks) if (!p.equals("pass")) { hasPrev = true; break; }
         if (n > 1 || hasPrev) slotHeader((n > 1 ? (slot == 0 ? "Left · " : "Right · ") : "") + selfName, hasPrev);
@@ -2070,7 +2076,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Target t = new Target();
             t.loc = j + 1;
             t.foe = true;
-            t.label = m.name;
+            t.label = Battle.shown(m, false);
             out.add(t);
         }
         for (int k = 0; k < n; k++) {
@@ -2079,7 +2085,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (m == null || m.fainted) continue;
             Target t = new Target();
             t.loc = -(k + 1);
-            t.label = (k == slot ? "Self: " : "Ally: ") + m.name;
+            t.label = (k == slot ? "Self: " : "Ally: ") + Battle.shown(m, true);
             out.add(t);
         }
         return out;
@@ -2265,10 +2271,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private View monButton(JSONObject p, String tag, View.OnClickListener l) {
-        String ident = Battle.identName(p.optString("ident"));
+        String species = p.optString("details").split(",")[0];
+        String ident = Battle.shown(Battle.identName(p.optString("ident")), species, true);
         Battle.Mon tmp = new Battle.Mon();
         Battle.applyCondition(tmp, p.optString("condition"));
-        String species = p.optString("details").split(",")[0];
 
         LinearLayout b = new LinearLayout(this);
         b.setGravity(Gravity.CENTER_VERTICAL);
