@@ -12,6 +12,7 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - **Teams:** formats that need a team get a **Team** button. Paste a Showdown export (teambuilder → Import/Export); the app converts it and sends it on search/accept. One saved team per format.
 - **Doubles battles:** two-slot field, per-slot choices (Left → Right, with Back), target picker (auto-targets when only one foe is left), spread-move tags, effectiveness shown against each foe (`½× | 2×`), forced switches per slot, one Tera per turn.
 - **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).
+- **Animated battle scene:** the field is Showdown's own battle animation engine (`battle.js`, MIT-licensed) running in a WebView: animated sprites, backgrounds, move effects, HP bars. It's created after the home screen is up, so it never slows app start; the client scripts come from `play.pokemonshowdown.com` and stay in the HTTP cache. If it falls 2+ turns behind (fast opponents), it plays fast until caught up; after backgrounding or a mid-battle rejoin it jumps to the current turn. Music is muted. Turn it off under **Formats → Battle animations** to get the compact native cards instead (also the automatic fallback if the scene can't load).
 - **Challenge-only formats** (e.g. VGC Reg I): tapping prompts for a username to challenge; finished games offer **Rematch**.
 
 ## What works in v0
@@ -22,7 +23,7 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - HP bars, status, stat boosts, weather, field and side conditions, remaining-team dots, sprites (cached on disk).
 - Readable battle log, battle chat, and raw `/commands` from the chat box.
 - Accept or decline incoming challenges. Rejoins your battle automatically after a reconnect or app restart.
-- Release APK is about 75 KB. Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
+- Release APK is about 96 KB. Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
 
 ## Not yet
 An in-app team builder (paste only), triples, more than one battle at a time, lobby and chat rooms, challenges, animations, timer controls.

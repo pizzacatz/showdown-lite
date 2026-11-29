@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
+<link rel="stylesheet" href="https://play.pokemonshowdown.com/style/battle.css">
+<style>
+html{overflow:hidden;background:#16202c}
+body{margin:0;padding:0;background:#16202c}
+#host{position:relative;overflow:hidden}
+.battle{position:relative;top:0;left:0;width:640px;height:360px;margin:0;border:0;overflow:hidden;background:#16202c}
+.battle-log{display:none}
+.battle .turn{top:4px}
+</style>
+<script>window.exports=window;</script>
+<script src="https://play.pokemonshowdown.com/js/lib/ps-polyfill.js"></script>
+<script src="https://play.pokemonshowdown.com/config/config.js"></script>
+<script src="https://play.pokemonshowdown.com/js/lib/jquery-1.11.0.min.js"></script>
+<script src="https://play.pokemonshowdown.com/js/lib/html-sanitizer-minified.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle-sound.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battledata.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex-mini.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex-mini-bw.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle-tooltips.js"></script>
+<script src="https://play.pokemonshowdown.com/data/graphics.js"></script>
+<script src="https://play.pokemonshowdown.com/data/pokedex.js"></script>
+<script src="https://play.pokemonshowdown.com/data/moves.js"></script>
+<script src="https://play.pokemonshowdown.com/data/abilities.js"></script>
+<script src="https://play.pokemonshowdown.com/data/items.js"></script>
+<script src="https://play.pokemonshowdown.com/js/battle.js"></script>
+</head><body>
+<div id="host"></div>
+<script>
+// Bridge driven from Java (Scene.java). Battle lines arrive already de-split for our perspective.
+var B = null, side = null;
+function fit() {
+  if (!B || !B.scene || !B.scene.$frame) return;
+  var s = window.innerWidth / 640;
+  B.scene.$frame.css({transform: 'scale(' + s + ')', 'transform-origin': 'top left'});
+}
+window.addEventListener('resize', fit);
+function psStart(id, mute) {
+  if (B) { try { B.destroy && B.destroy(); } catch (e) {} }
+  var host = document.getElementById('host');
+  host.innerHTML = '<div class="battle"></div><div class="battle-log"></div>';
+  side = null;
+  try { BattleSound.setMute(!!mute); } catch (e) {}
+  B = new Battle({id: id, $frame: $('#host .battle'), $logFrame: $('#host .battle-log'), paused: false, autoresize: false});
+  B.messageShownTime = 450;
+  fast = false;
+  B.play();
+  fit();
+}
+function psView(s) {
+  if (!B || side === s) return;
+  side = s;
+  var started = B.turn >= 0 || B.stepQueue.length > 0;
+  B.setViewpoint(s);
+  if (started) B.resetToCurrentTurn();
+}
+function psAdd(lines) {
+  if (!B) return;
+  for (var i = 0; i < lines.length; i++) B.add(lines[i]);
+  pace();
+}
+function psCatchUp() { if (B && !B.atQueueEnd) B.seekTurn(Infinity); }
+// Adaptive speed: if animations fall 2+ turns behind the live battle, play fast until caught up.
+var fast = false;
+function pace() {
+  if (!B || !B.scene) return;
+  var behind = 0;
+  for (var i = B.currentStep; i < B.stepQueue.length; i++) if (B.stepQueue[i].lastIndexOf('|turn|', 0) === 0) behind++;
+  var want = behind >= 2;
+  if (want === fast) return;
+  fast = want;
+  B.messageFadeTime = fast ? 40 : 300;
+  B.messageShownTime = fast ? 1 : 450;
+  try { B.scene.updateAcceleration(); } catch (e) {}
+}
+setInterval(pace, 400);
+window.psReady = typeof Battle === 'function';
+</script>
+</body></html>

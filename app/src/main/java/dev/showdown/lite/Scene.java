@@ -1,0 +1,148 @@
+package dev.showdown.lite;
+
+import android.annotation.SuppressLint;
+import android.content.Context;
+import android.graphics.Color;
+import android.webkit.WebResourceRequest;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+
+import org.json.JSONArray;
+
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * Showdown's own animated battle scene (the MIT-licensed battle engine from the web client),
+ * hosted in a WebView sized to the 640x360 scene's aspect ratio. Battle protocol lines are
+ * forwarded from the socket; all choice UI stays native.
+ *
+ * The page is created after the home screen is up (warm()), so it never slows app start and the
+ * client's scripts are in the HTTP cache by the time a battle begins.
+ */
+@SuppressLint("ViewConstructor")
+final class Scene extends WebView {
+    interface Failure { void onFail(); }
+
+    private boolean ready, failed;
+    boolean parked; // sitting 1px in the root while warming
+    private final List<String> pending = new ArrayList<>();
+    private String startedRoom, viewpoint;
+    private final Failure failure;
+
+    @SuppressLint("SetJavaScriptEnabled")
+    Scene(Context ctx, Failure failure) {
+        super(ctx);
+        this.failure = failure;
+        setBackgroundColor(Color.parseColor("#16202c"));
+        setVerticalScrollBarEnabled(false);
+        setFocusable(false);
+        setFocusableInTouchMode(false);
+        setHorizontalScrollBarEnabled(false);
+        setOverScrollMode(OVER_SCROLL_NEVER);
+        WebSettings s = getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setCacheMode(WebSettings.LOAD_DEFAULT); // client files are served with an 8-day max-age
+        setWebViewClient(new WebViewClient() {
+            @Override public void onPageFinished(WebView v, String url) {
+                evaluateJavascript("window.psReady", r -> {
+                    if ("true".equals(r)) {
+                        ready = true;
+                        flush();
+                    } else fail();
+                });
+            }
+            @Override public boolean shouldOverrideUrlLoading(WebView v, WebResourceRequest r) {
+                return true; // the scene never navigates
+            }
+        });
+        // Swallow touches: the scene is display-only and must not steal scrolls/taps.
+        setOnTouchListener((v, e) -> true);
+    }
+
+    void warm() {
+        try (InputStream in = getContext().getAssets().open("scene.html")) {
+            ByteArrayOutputStream bo = new ByteArrayOutputStream();
+            byte[] buf = new byte[8192];
+            int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            loadDataWithBaseURL("https://play.pokemonshowdown.com/", bo.toString("UTF-8"),
+                    "text/html", "UTF-8", null);
+        } catch (Exception e) {
+            fail();
+        }
+    }
+
+    boolean failed() { return failed; }
+
+    private void fail() {
+        failed = true;
+        pending.clear();
+        if (failure != null) failure.onFail();
+    }
+
+    /** Start a fresh scene for a room (idempotent per room). */
+    void start(String room) {
+        if (room.equals(startedRoom)) return;
+        startedRoom = room;
+        viewpoint = null;
+        pending.clear();
+        js("psStart(" + org.json.JSONObject.quote(room) + ",true)");
+    }
+
+    boolean isFor(String room) { return room.equals(startedRoom); }
+
+    /** Skip queued animations straight to the latest state (after backgrounding or a mid-battle join). */
+    void catchUp() { if (startedRoom != null) js("psCatchUp()"); }
+
+    void view(String side) {
+        if (side == null || side.equals(viewpoint)) return;
+        viewpoint = side;
+        js("psView(" + org.json.JSONObject.quote(side) + ")");
+    }
+
+    /** Forward one socket chunk. |split| groups are resolved to our side's exact line. */
+    void feed(String room, String[] lines, int start, String me) {
+        if (!room.equals(startedRoom)) return;
+        JSONArray out = new JSONArray();
+        for (int i = start; i < lines.length; i++) {
+            String l = lines[i];
+            if (l.startsWith("|split|")) {
+                boolean ours = me != null && l.substring(7).equals(me);
+                if (i + 2 < lines.length) out.put(ours ? lines[i + 1] : lines[i + 2]);
+                i += 2;
+                continue;
+            }
+            if (l.startsWith("|request|") || l.startsWith("|init|") || l.startsWith("|title|")
+                    || l.startsWith("|deinit") || l.startsWith("|noinit|") || l.isEmpty()) continue;
+            out.put(l);
+        }
+        if (out.length() > 0) js("psAdd(" + out + ")");
+    }
+
+    void stop() { startedRoom = null; viewpoint = null; }
+
+    private void js(String code) {
+        if (failed) return;
+        if (!ready) { pending.add(code); return; }
+        evaluateJavascript(code, null);
+    }
+
+    private void flush() {
+        for (String c : pending) evaluateJavascript(c, null);
+        pending.clear();
+    }
+
+    @Override protected void onMeasure(int w, int h) {
+        if (parked) { super.onMeasure(w, h); return; }
+        int width = MeasureSpec.getSize(w);
+        int height = width * 360 / 640;
+        super.onMeasure(MeasureSpec.makeMeasureSpec(width, MeasureSpec.EXACTLY),
+                MeasureSpec.makeMeasureSpec(height, MeasureSpec.EXACTLY));
+    }
+}

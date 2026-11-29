@@ -79,7 +79,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // views
     private LinearLayout root, home, loginBox, accountRow, formatsBox, battleView, controls, chatRow;
-    private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList;
+    private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
+    private Scene scene; // Showdown's animated battle scene (null until warmed / if disabled)
+    private final List<String> battleRaw = new ArrayList<>(); // current battle's protocol, for replaying into the scene
     private ScrollView overlayScroll;
     private TextView status, topBtn, loginInfo, accountText, fieldInfo, overlayTitle;
     private EditText nameIn, passIn, chatIn, overlaySearch, teamIn;
@@ -106,7 +108,35 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBack);
         }
         refresh();
+        Looper.myQueue().addIdleHandler(() -> { main.postDelayed(this::warmScene, 250); return false; });
     }
+
+    private boolean animOn() { return prefs.getBoolean("anim", true); }
+
+    /** Create the WebView scene after first paint so it never delays startup. */
+    private void warmScene() {
+        if (destroyed || scene != null || !animOn()) return;
+        try {
+            scene = new Scene(this, () -> main.post(() -> { if (scene != null) scene.setVisibility(View.GONE); refresh(); }));
+        } catch (Throwable t) { scene = null; return; } // no WebView provider on this device
+        // Park it visible at 1px in the root while it loads: a WebView that loads while GONE never paints.
+        scene.parked = true;
+        root.addView(scene, new LinearLayout.LayoutParams(1, 1));
+        scene.warm();
+        if (battle != null) { replayScene(); refresh(); }
+    }
+
+    /** Rebuild the scene from the whole battle so far; jumps straight to the current turn if it's under way. */
+    private void replayScene() {
+        if (scene == null || battle == null || !animOn()) return;
+        scene.start(battle.room);
+        scene.view(battle.me);
+        String[] all = battleRaw.toArray(new String[0]);
+        scene.feed(battle.room, all, 0, battle.me);
+        for (String l : all) if (l.startsWith("|turn|")) { scene.catchUp(); break; }
+    }
+
+    private boolean sceneLive() { return scene != null && !scene.failed() && animOn() && battle != null && scene.isFor(battle.room); }
 
     @Override public void onBackPressed() { onBack(); }
 
@@ -115,13 +145,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         moveTaskToBack(true); // keep the socket alive
     }
 
+    @Override protected void onPause() {
+        super.onPause();
+        if (scene != null) scene.onPause();
+    }
+
     @Override protected void onResume() {
         super.onResume();
+        if (scene != null) { scene.onResume(); scene.catchUp(); }
         if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
     }
 
     @Override protected void onDestroy() {
         destroyed = true;
+        if (scene != null) scene.destroy();
         if (ws != null) ws.close();
         sendQ.shutdown();
         loginQ.shutdown();
@@ -257,17 +294,27 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (!init && battle != null) return;
             battle = new Battle(room);
             battle.myName = username;
+            battleRaw.clear();
             pickRqid = Integer.MIN_VALUE;
             clearLog();
             if (overlay != OV_NONE) closeOverlay();
         }
         if (lines.length > start && lines[start].startsWith("|deinit")) {
             battle = null;
+            if (scene != null) scene.stop();
             refresh();
             return;
         }
         final SpannableStringBuilder chunk = new SpannableStringBuilder();
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k));
+        for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]);
+        if (scene != null && animOn()) {
+            if (!scene.isFor(room)) replayScene(); // new battle, or the scene came up mid-battle
+            else {
+                scene.view(battle.me);
+                scene.feed(room, lines, start, battle.me);
+            }
+        }
         if (chunk.length() > 0) appendLog(chunk);
         refresh();
     }
@@ -379,6 +426,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void leaveBattle() {
         if (battle != null) send("|/leave " + battle.room);
         battle = null;
+        if (scene != null) scene.stop();
         refresh();
     }
 
@@ -456,6 +504,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         // --- log / chat (bottom, takes remaining space) ---
         logScroll = new ScrollView(this);
+        // Never let focus land inside the log: ScrollView scrolls a newly focused child into view,
+        // which yanks a long log back to its top whenever the battle controls are rebuilt.
+        logScroll.setDescendantFocusability(android.view.ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+        logScroll.setFocusable(false);
         logScroll.setBackgroundColor(0xFF0B0D10);
         logScroll.setFillViewport(true);
         logView = Views.text(this, "", 13.5f, C_TEXT, false);
@@ -467,6 +519,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logScroll.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
             int target = Math.max(0, logView.getHeight() - logScroll.getHeight());
             if (logStick && logScroll.getScrollY() != target) logScroll.scrollTo(0, target);
+        });
+        logScroll.addOnLayoutChangeListener((lv, l1, t1, r1, b1, l0, t0, r0, b0) -> {
+            if (logStick && b1 - t1 != b0 - t0) logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
         });
         logScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
             boolean atBottom = y + logScroll.getHeight() >= logView.getHeight() - dp(24);
@@ -569,7 +624,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         battleView = new LinearLayout(this);
         battleView.setOrientation(LinearLayout.VERTICAL);
 
-        LinearLayout fieldBox = new LinearLayout(this);
+        fieldBox = new LinearLayout(this);
         fieldBox.setOrientation(LinearLayout.VERTICAL);
         fieldBox.setPadding(dp(6), dp(5), dp(6), dp(5));
         fieldBox.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -742,6 +797,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         dbl.setTextSize(14);
         dbl.setMinHeight(dp(42));
         overlayList.addView(dbl, Views.full(42, 0));
+
+        TextView an = Views.button(this, animOn() ? "Battle animations: On (tap for compact cards)" : "Battle animations: Off (tap to turn on)",
+                C_BTN, v -> {
+                    prefs.edit().putBoolean("anim", !animOn()).apply();
+                    if (animOn()) { warmScene(); replayScene(); }
+                    renderFormatList();
+                });
+        an.setTextSize(14);
+        an.setMinHeight(dp(42));
+        overlayList.addView(an, Views.full(42, 6));
 
         if (!sel.isEmpty()) {
             sectionHeader("On your main screen (tap to remove)");
@@ -957,9 +1022,18 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Battle.Side me = battle.mine(), foe = battle.foe();
         boolean dbl = battle.activeCount > 1;
         boolean preview = !battle.ended && battle.request != null && battle.request.optBoolean("teamPreview") && !foe.preview.isEmpty();
-        singleField.setVisibility(!preview && !dbl ? View.VISIBLE : View.GONE);
-        doubleField.setVisibility(!preview && dbl ? View.VISIBLE : View.GONE);
-        previewField.setVisibility(preview ? View.VISIBLE : View.GONE);
+        boolean anim = sceneLive();
+        if (anim && scene.parked) {
+            scene.parked = false;
+            ((android.view.ViewGroup) scene.getParent()).removeView(scene);
+            fieldBox.addView(scene, 0, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        }
+        if (scene != null && !scene.parked) scene.setVisibility(anim ? View.VISIBLE : View.GONE);
+        fieldBox.setPadding(anim ? 0 : dp(6), anim ? 0 : dp(5), anim ? 0 : dp(6), anim ? 0 : dp(5));
+        singleField.setVisibility(!anim && !preview && !dbl ? View.VISIBLE : View.GONE);
+        doubleField.setVisibility(!anim && !preview && dbl ? View.VISIBLE : View.GONE);
+        previewField.setVisibility(!anim && preview ? View.VISIBLE : View.GONE);
+        if (anim) { fieldInfo.setVisibility(View.GONE); renderControls(); return; }
         if (preview) renderPreviewGrid(foe.preview);
         if (dbl) {
             Battle.Side[] sides = {foe, me};
