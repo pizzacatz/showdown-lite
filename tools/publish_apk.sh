@@ -11,10 +11,7 @@ SHA=$(git rev-parse --short HEAD)
 NOTES="Build of $SHA ($(date -u +%Y-%m-%dT%H:%MZ)). Download showdown-lite.apk and open it on your phone to install/update."
 git tag -f latest HEAD >/dev/null
 git push -q -f origin latest
-if gh release view latest >/dev/null 2>&1; then
-  gh release edit latest --title "Latest build ($SHA)" --notes "$NOTES" >/dev/null
-  gh release upload latest "$OUT" --clobber
-else
-  gh release create latest "$OUT" --title "Latest build ($SHA)" --notes "$NOTES" --latest
-fi
+# Recreate the release (rather than editing it) so GitHub's "published" date is this build's.
+gh release delete latest -y >/dev/null 2>&1 || true
+gh release create latest "$OUT" --title "Latest build ($SHA)" --notes "$NOTES" --latest >/dev/null
 echo "published $SHA"
