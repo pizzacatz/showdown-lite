@@ -72,7 +72,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean showSwitch, gimmick;
 
     // overlays
-    private static final int OV_NONE = 0, OV_FORMATS = 1;
+    private static final int OV_NONE = 0, OV_FORMATS = 1, OV_PICK = 2; // Options, and its Formats page
+    private final java.util.Set<String> openSections = new java.util.HashSet<>(); // expanded format categories
     private int overlay = OV_NONE;
     private boolean doublesOnly = true;
 
@@ -694,7 +695,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION);
         } catch (Exception ignored) { }
         prefs.edit().putString("replayTree", tree.toString()).apply();
-        if (overlay == OV_FORMATS) renderFormatList();
+        if (overlay != OV_NONE) renderFormatList();
         builtMode = -1;
         refresh();
     }
@@ -956,7 +957,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         overlaySearch.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
             @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { if (overlay == OV_FORMATS) renderFormatList(); }
+            @Override public void afterTextChanged(Editable s) { if (overlay == OV_PICK) renderFormatList(); }
         });
         overlayBox.addView(overlaySearch, Views.full(44, 6));
 
@@ -1003,12 +1004,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void openFormats() {
         overlay = OV_FORMATS;
         overlayTitle.setText("Options");
+        overlaySearch.setVisibility(View.GONE);
+        overlayScroll.scrollTo(0, 0);
+        refresh();
+    }
+
+    /** The home-screen format picker, its own page under Options (categories start collapsed). */
+    private void openFormatPicker() {
+        overlay = OV_PICK;
+        overlayTitle.setText("Formats");
         overlaySearch.setVisibility(View.VISIBLE);
         overlaySearch.setText("");
+        openSections.clear();
+        overlayScroll.scrollTo(0, 0);
         refresh();
     }
 
     private void closeOverlay() {
+        if (overlay == OV_PICK) { hideKeyboard(); openFormats(); return; } // Done/back: up to Options
         overlay = OV_NONE;
         logStick = true;
         hideKeyboard();
@@ -1019,10 +1032,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         overlayList.removeAllViews();
         List<String> sel = Formats.home(prefs);
 
-        renderOptions();
-        versionFooter();
+        if (overlay != OV_PICK) {
+            sectionHeader("Home screen");
+            overlayList.addView(winButton("Formats:  " + sel.size() + " on the home screen  ›", v -> openFormatPicker()), Views.full(48, 0));
+            renderOptions();
+            versionFooter();
+            return;
+        }
 
-        sectionHeader("Main-screen formats");
         TextView dbl = winButton(doublesOnly ? "Showing: Doubles only (tap for all)" : "Showing: All formats (tap for Doubles only)",
                 v -> { doublesOnly = !doublesOnly; renderFormatList(); });
         overlayList.addView(dbl, Views.full(48, 0));
@@ -1062,20 +1079,39 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             return;
         }
         String q = overlaySearch.getText().toString().trim().toLowerCase();
-        String lastSection = null;
+        // group by category; each category is a header that expands on tap (searching opens matches)
+        java.util.LinkedHashMap<String, List<Formats.F>> groups = new java.util.LinkedHashMap<>();
         for (Formats.F f : Formats.list()) {
             if (sel.contains(f.id)) continue;
             if (!f.searchable() && !f.challengeable()) continue;
             if (doublesOnly && !f.doubles()) continue;
             if (!q.isEmpty() && !f.name.toLowerCase().contains(q) && !f.section.toLowerCase().contains(q)) continue;
-            if (!f.section.equals(lastSection)) { sectionHeader(f.section); lastSection = f.section; }
-            String label = f.name + (f.searchable() ? "" : "  (challenge only)") + (f.needsTeam() ? "" : "  · team provided");
-            overlayList.addView(formatRow(label, false, v -> {
-                List<String> s2 = Formats.home(prefs);
-                if (!s2.contains(f.id)) s2.add(f.id);
-                Formats.setHome(prefs, s2);
+            List<Formats.F> g = groups.get(f.section);
+            if (g == null) { g = new ArrayList<>(); groups.put(f.section, g); }
+            g.add(f);
+        }
+        if (!groups.isEmpty()) sectionHeader(q.isEmpty() ? "Add a format (tap a category)" : "Matches");
+        for (java.util.Map.Entry<String, List<Formats.F>> en : groups.entrySet()) {
+            String sec = en.getKey();
+            boolean open = !q.isEmpty() || openSections.contains(sec);
+            TextView head = winButton((open ? "▾  " : "▸  ") + (sec.isEmpty() ? "Other" : sec) + "  (" + en.getValue().size() + ")", v -> {
+                if (!openSections.remove(sec)) openSections.add(sec);
                 renderFormatList();
-            }), Views.full(48, 6));
+            });
+            overlayList.addView(head, Views.full(48, 6));
+            if (!open) continue;
+            for (Formats.F f : en.getValue()) {
+                String label = f.name + (f.searchable() ? "" : "  (challenge only)") + (f.needsTeam() ? "" : "  · team provided");
+                TextView row = formatRow(label, false, v -> {
+                    List<String> s2 = Formats.home(prefs);
+                    if (!s2.contains(f.id)) s2.add(f.id);
+                    Formats.setHome(prefs, s2);
+                    renderFormatList();
+                });
+                LinearLayout.LayoutParams lp = Views.full(48, 6);
+                lp.leftMargin = dp(18);
+                overlayList.addView(row, lp);
+            }
         }
     }
 
@@ -1198,7 +1234,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         chatRow.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
         refreshStatus();
-        if (ov) { if (overlay == OV_FORMATS) renderFormatList(); }
+        if (ov) renderFormatList();
         else if (inBattle) renderBattle();
         else if (menu) renderHome();
     }

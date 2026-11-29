@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.9.0 — 2026-11-29
+- Options is short again: choosing home-screen formats moved to its own **Formats** page (first row of
+  Options). There, every format category starts collapsed; tap a category to open it, or search.
+  Your home-screen formats stay listed at the top to reorder or remove. Done goes back to Options.
+
 ## 0.8.0 — 2026-11-29
 - Replays (all off by default, under **Options → Replays**):
   - **Save replays** writes each finished battle as Showdown's own replay file (the same HTML as its
