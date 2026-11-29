@@ -1160,16 +1160,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // ================= menu screens (Showdown Advance's window stack) =================
     /** Go to a menu screen with a short fade (Advance: a fade for going somewhere). */
+    /** Switch menu screens instantly (no fade: it flashed black between screens). */
     private void go(int mode) {
-        if (mode == homeMode && home.getAlpha() == 1f) { refresh(); return; }
         hideKeyboard();
-        home.animate().cancel();
-        home.animate().alpha(0f).setDuration(90).withEndAction(() -> {
-            homeMode = mode;
-            refresh();
-            homeScroll.scrollTo(0, 0);
-            home.animate().alpha(1f).setDuration(120).start();
-        }).start();
+        homeMode = mode;
+        refresh();
+        homeScroll.scrollTo(0, 0);
     }
 
     private int dotColor() {
@@ -1910,7 +1906,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void onMove(int slot, int idx, JSONObject mv, String gSuffix) {
         String base = "move " + (idx + 1);
-        if (battle.activeCount > 1) {
+        // A move with no "target" in the request is locked in (a charging two-turn move like Electro
+        // Shot, Outrage, etc.): the server keeps the earlier target and rejects a new one.
+        if (battle.activeCount > 1 && mv.has("target")) {
             String type = mv.optString("target", "normal");
             List<Target> ts = targetsFor(type, slot);
             if (!ts.isEmpty()) {
