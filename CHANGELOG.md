@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.7.0 — 2026-11-29
+- Removed the message window at the bottom of the menus. Notices (errors, messages, a cancelled
+  search) now show as short pop-ups, and chat and the log open from a new **Chat and log** window on
+  the home screen.
+
 ## 0.6.0 — 2026-11-29
 - Dark theme for the menus, on by default (**Options → Display → Theme**); the light one is Showdown
   Advance's periwinkle look.

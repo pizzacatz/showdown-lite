@@ -82,11 +82,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean builtNamed;
     private LinearLayout homeCol, topBar, editIcons;
     private ScrollView homeScroll;
-    private TextView msgText, msgStatus, searchTimer;
+    private TextView searchTimer;
     private EditText teamNameIn;
-    private LinearLayout msgBox;
     private TextView doneBtn;
-    private final ArrayList<String> notices = new ArrayList<>();
     private String searchingFmt;
     private long searchStart;
     private int editIndex = -1;
@@ -148,9 +146,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         home.setBackgroundColor(Emerald.BG);
         overlayBox.setBackgroundColor(Emerald.BG);
         overlayTitle.setTextColor(Emerald.NAVY);
-        msgBox.setBackground(Emerald.message());
-        msgText.setTextColor(Emerald.TTL);
-        msgStatus.setTextColor(Emerald.VAL);
         loginInfo.setTextColor(Emerald.ERR);
         doneBtn.setBackground(Emerald.button(Emerald.WIN));
         doneBtn.setTextColor(Emerald.TTL);
@@ -643,11 +638,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (battle == null) notice(s); else Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
-    /** One message surface, queued and de-duplicated (Showdown Advance principle 14). */
+    /** Notices (errors, PMs, search cancelled) show as a toast; repeats within a few seconds are dropped. */
+    private String lastNotice;
+    private long lastNoticeAt;
+
     private void notice(String s) {
-        if (s == null || s.trim().isEmpty() || notices.contains(s)) return;
-        notices.add(s);
-        updateMessage();
+        if (s == null || s.trim().isEmpty()) return;
+        long now = System.currentTimeMillis();
+        if (s.equals(lastNotice) && now - lastNoticeAt < 4000) return;
+        lastNotice = s;
+        lastNoticeAt = now;
+        Toast.makeText(this, s, s.length() > 60 ? Toast.LENGTH_LONG : Toast.LENGTH_SHORT).show();
     }
 
     private void fetchRatings() {
@@ -660,7 +661,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (destroyed) return;
             if (searching) {
                 if (searchTimer != null) searchTimer.setText(elapsed());
-                updateMessage();
             }
             main.postDelayed(this, 1000);
         }
@@ -788,28 +788,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
         sl.weight = 1;
         home.addView(homeScroll, sl);
-
-        // the message window: help for this screen, queued notices, and the connection/search status
-        LinearLayout msg = new LinearLayout(this);
-        msgBox = msg;
-        msg.setOrientation(LinearLayout.VERTICAL);
-        msg.setBackground(Emerald.message());
-        msg.setPadding(dp(16), dp(10), dp(16), dp(10));
-        msg.setGravity(Gravity.CENTER_VERTICAL);
-        msg.setMinimumHeight(dp(68));
-        msgText = Views.text(this, "", 14, Emerald.TTL, false);
-        msgText.setMaxLines(2);
-        msgText.setEllipsize(TextUtils.TruncateAt.END);
-        msg.addView(msgText, Views.full(-1, 0));
-        msgStatus = Emerald.value(this, "", 13);
-        msg.addView(msgStatus, Views.full(-1, 3));
-        msg.setOnClickListener(v -> {
-            if (!notices.isEmpty()) { notices.remove(0); updateMessage(); }
-            else go(M_LOG);
-        });
-        LinearLayout.LayoutParams ml = Views.full(-1, 0);
-        ml.setMargins(dp(10), 0, dp(10), dp(10));
-        home.addView(msg, ml);
 
         // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
         nameIn = field("Username", false);
@@ -1227,25 +1205,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return "Online as " + shownName(username);
     }
 
-    private void updateMessage() {
-        if (msgText == null) return;
-        if (!notices.isEmpty()) {
-            msgText.setText(notices.get(0));
-            msgStatus.setText("Tap to continue" + (notices.size() > 1 ? " (" + (notices.size() - 1) + " more)" : ""));
-            return;
-        }
-        String hint;
-        switch (homeMode) {
-            case M_TEAMS: hint = "Tap a team to use it in every format. Edit changes its text."; break;
-            case M_EDIT: hint = "Paste a team exported from Showdown's teambuilder."; break;
-            case M_ACCOUNT: hint = named ? "Signed in. Change name signs you out." : "Sign in with your Showdown name, or pick a guest name."; break;
-            case M_CARD: hint = "Ratings come from pokemonshowdown.com and refresh after each battle."; break;
-            default: hint = searching ? "Tap the searching format to cancel." : "Tap a format to find a match. Tap here for chat and log.";
-        }
-        msgText.setText(hint);
-        msgStatus.setText(statusLine());
-    }
-
     private void renderHome() {
         // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
         boolean keep = (homeMode == M_EDIT || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
@@ -1262,7 +1221,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             builtMode = homeMode;
             builtNamed = named;
         }
-        updateMessage();
     }
 
     private void addWin(View v, int topMarginDp) {
@@ -1380,6 +1338,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(menuWindow("Options", fmts.size() + (fmts.size() == 1 ? " format" : " formats") + " on home", v -> openFormats()), 12);
         addWin(menuWindow(named ? "Account" : "Sign in", named ? shownName(username) : "", v -> go(M_ACCOUNT)), 12);
         addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
+        addWin(menuWindow("Chat and log", "", v -> go(M_LOG)), 12);
     }
 
     /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
