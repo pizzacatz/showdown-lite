@@ -117,6 +117,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Views.density = getResources().getDisplayMetrics().density;
         Sprites.init(this);
         Icons.init(this);
+        try { // the team's icons, ready before home is first drawn
+            java.util.List<String> sp = new java.util.ArrayList<>();
+            Teams.T t = Teams.current(prefs);
+            if (t != null) for (Team.Set st : t.sets()) sp.add(st.species);
+            Icons.preload(sp);
+        } catch (Exception ignored) { }
         Ratings.init(prefs);
         Emerald.apply(prefs.getBoolean("dark", true));
         Battle.hideOwnNicks = prefs.getBoolean("ignoreNicks", false);

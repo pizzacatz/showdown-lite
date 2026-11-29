@@ -70,10 +70,18 @@ final class Icons {
         return idx;
     }
 
-    /** Shows the icon for a species (scaled with nearest-neighbour), or clears the view. */
+    /**
+     * Shows the icon for a species (scaled with nearest-neighbour), or clears the view. An icon already cut
+     * out is set at once: home is rebuilt several times while starting up (formats, sign-in, ratings), and
+     * waiting a frame for each fresh view made the icons flicker.
+     */
     static void load(ImageView v, String species) {
         if (species == null || species.isEmpty()) { v.setTag(null); v.setImageDrawable(null); return; }
         v.setTag(species);
+        if (index != null) {
+            Bitmap hit = MEM.get(num(species));
+            if (hit != null) { v.setImageDrawable(drawable(v, hit)); return; }
+        }
         POOL.execute(() -> {
             int n = num(species);
             Bitmap b = MEM.get(n);
@@ -84,10 +92,25 @@ final class Icons {
             Bitmap fb = b;
             MAIN.post(() -> {
                 if (!species.equals(v.getTag()) || fb == null) return;
-                BitmapDrawable d = new BitmapDrawable(v.getResources(), fb);
-                d.setFilterBitmap(false);
-                v.setImageDrawable(d);
+                v.setImageDrawable(drawable(v, fb));
             });
+        });
+    }
+
+    private static BitmapDrawable drawable(ImageView v, Bitmap b) {
+        BitmapDrawable d = new BitmapDrawable(v.getResources(), b);
+        d.setFilterBitmap(false);
+        return d;
+    }
+
+    /** Cuts out these icons in the background (at startup: the team in use), so home can draw them at once. */
+    static void preload(java.util.List<String> species) {
+        POOL.execute(() -> {
+            for (String sp : species) {
+                if (sp == null || sp.isEmpty()) continue;
+                int n = num(sp);
+                if (MEM.get(n) == null) { Bitmap b = cut(n); if (b != null) MEM.put(n, b); }
+            }
         });
     }
 

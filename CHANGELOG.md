@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.16.1
+
+- Fix: the team's Pokémon icons flickered a few times on startup. Home is rebuilt several times while
+  the app starts (server formats, sign-in, ratings, update check), and every rebuild made fresh, empty
+  icon slots that were filled a frame later from a background thread. Icons already cut out are now
+  set immediately, and the team's icons are prepared as the app opens. On the emulator (30 fps
+  recording of a cold start): the old build hid the icons for ~4 frames after showing them; the new
+  build never does.
+
 ## 0.16.0
 
 - **Starts up looking loaded.** Home shows your name from the last session straight away, while the
