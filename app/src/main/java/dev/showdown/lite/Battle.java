@@ -65,12 +65,17 @@ final class Battle {
     String myName;
     int turn;
     boolean started, ended;
+    boolean rated; // a ladder battle (|rated|): it changes your Elo
     String winner;
     String weather;
     final List<String> field = new ArrayList<>();
     JSONObject request;
     int rqid = -1;
     boolean waiting; // choice sent, awaiting next request
+    /** The battle timer: seconds you had left this turn at timerAt (ms), or -1 when there's no timer for you. */
+    int timerSec = -1;
+    long timerAt;
+    int timerTurn = -1; // what this turn started with (the 30 s warning only when it started with more)
 
     Battle(String room) {
         this.room = room;
@@ -79,6 +84,27 @@ final class Battle {
     }
 
     /** "battle-gen9vgc2025regi-123" -> "gen9vgc2025regi" */
+    private static final java.util.regex.Pattern TIME_LEFT = java.util.regex.Pattern.compile("^Time left: (\\d+) sec this turn"),
+            HAS_LEFT = java.util.regex.Pattern.compile("^(.+) has (\\d+) seconds left");
+
+    /** "Time left: 150 sec this turn | …" (sent to you each turn) and "Name has 30 seconds left." keep the countdown exact. */
+    private void timerLine(String t) {
+        java.util.regex.Matcher m = TIME_LEFT.matcher(t);
+        if (m.find()) { timerSec = timerTurn = Integer.parseInt(m.group(1)); timerAt = System.currentTimeMillis(); return; }
+        m = HAS_LEFT.matcher(t);
+        if (m.find() && myName != null && Login.toId(m.group(1)).equals(Login.toId(myName))) {
+            timerSec = Integer.parseInt(m.group(2));
+            timerAt = System.currentTimeMillis();
+            if (timerTurn < 0) timerTurn = Integer.MAX_VALUE; // rejoined mid-turn: the turn's start wasn't seen
+        }
+    }
+
+    /** Seconds left to choose this turn now, or -1 (no timer). */
+    int timeLeft() {
+        if (timerSec < 0 || ended) return -1;
+        return (int) Math.max(0, timerSec - (System.currentTimeMillis() - timerAt) / 1000);
+    }
+
     String formatId() {
         String[] p = room.split("-");
         return p.length >= 3 ? p[1] : "";
@@ -316,7 +342,9 @@ final class Battle {
                 case "c:": if (a.length > 3) log.line(a[2].trim() + ": " + join(a, 3), K_CHAT); break;
                 case "error": log.line(a[1], K_ERR); if (a[1].startsWith("[Invalid choice]") || a[1].startsWith("[Unavailable choice]")) waiting = false; break;
                 case "message": case "-message": log.line(a[1], K_MINOR); break;
-                case "inactive": log.line(a[1], K_MINOR); break;
+                case "rated": rated = true; break;
+                case "inactive": log.line(join(a, 1), K_MINOR); timerLine(join(a, 1)); break;
+                case "inactiveoff": log.line(join(a, 1), K_MINOR); timerSec = -1; break;
                 case "raw": case "html": log.line(stripHtml(join(a, 1)), K_MINOR); break;
                 case "-hint": log.line("(" + a[1] + ")", K_MINOR); break;
                 case "gen": case "rule": case "upkeep": case "t:": case "j": case "J": case "l": case "L":

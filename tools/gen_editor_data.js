@@ -10,6 +10,7 @@
 //   items.tsv    id, name, flags ("g" = usable in Gen 9, "c" = usable in Champions), and for a Mega Stone
 //                the species it Mega Evolves (base species id).
 //
+// --usage-only writes just usage.tsv (the monthly GitHub Action, .github/workflows/usage.yml).
 // node tools/gen_editor_data.js <ps> <assets> --usage [YYYY-MM] also writes usage.tsv from Smogon's monthly
 // Showdown usage stats (latest month by default): see writeUsage() below.
 'use strict';
@@ -18,6 +19,7 @@ const path = require('path');
 const [ps, out] = process.argv.slice(2);
 const {Dex} = require(path.resolve(ps, 'dist/sim'));
 const g9 = Dex.forGen(9), ch = Dex.mod('champions');
+const usageOnly = process.argv.includes('--usage-only');
 
 const moveLines = fs.readFileSync(path.join(out, 'moves.tsv'), 'utf8').trim().split('\n').map(l => l.split('\t'));
 const moveIndex = new Map();
@@ -26,7 +28,7 @@ moveLines.forEach((f, i) => {
 	f.length = 6;
 	f.push(Dex.moves.get(f[0]).name || f[0]);
 });
-fs.writeFileSync(path.join(out, 'moves.tsv'), moveLines.map(f => f.join('\t')).join('\n') + '\n');
+if (!usageOnly) fs.writeFileSync(path.join(out, 'moves.tsv'), moveLines.map(f => f.join('\t')).join('\n') + '\n');
 
 const ok = s => s.exists && s.num > 0 && !s.isNonstandard;
 const ids = new Set();
@@ -46,7 +48,7 @@ for (const id of [...ids].sort()) {
 	const abil = Object.values(s.abilities).filter(Boolean).join('|');
 	rows.push([id, s.name, [st.hp, st.atk, st.def, st.spa, st.spd, st.spe].join(','), abil, ok(c) ? 'c' : '', learn].join('\t'));
 }
-fs.writeFileSync(path.join(out, 'species.tsv'), rows.join('\n') + '\n');
+if (!usageOnly) fs.writeFileSync(path.join(out, 'species.tsv'), rows.join('\n') + '\n');
 
 const items = [];
 for (const it of Dex.items.all()) {
@@ -56,10 +58,10 @@ for (const it of Dex.items.all()) {
 	items.push([it.id, it.name, flags, mega].join('\t'));
 }
 items.sort();
-fs.writeFileSync(path.join(out, 'items.tsv'), items.join('\n') + '\n');
+if (!usageOnly) fs.writeFileSync(path.join(out, 'items.tsv'), items.join('\n') + '\n');
 console.log(`species ${rows.length}, moves ${moveLines.length}, items ${items.length}`);
 
-if (process.argv.includes('--usage')) writeUsage().catch(e => { console.error(e); process.exit(1); });
+if (usageOnly || process.argv.includes('--usage')) writeUsage().catch(e => { console.error(e); process.exit(1); });
 
 /**
  * usage.tsv: the most used sets on Showdown's ladder (Smogon's "chaos" stats, 1500+ rating), one line per

@@ -90,6 +90,51 @@ final class Tip {
         else pop.showAtLocation(anchor, Gravity.NO_GRAVITY, left, top);
     }
 
+    /**
+     * An opposing Pokémon's tooltip plus what it usually runs on Showdown's ladder (usage.tsv): its possible
+     * abilities (the most used first), its most used items and moves, and the most common spread.
+     */
+    static String withUsage(String html, String species, boolean champions) {
+        Dex.Usage u = Dex.usage(species, champions);
+        Dex.Mon mon = Dex.mon(species);
+        if (u == null && mon == null) return html;
+        StringBuilder b = new StringBuilder("<p style=\"border-top:1px solid #888;margin-top:4px;padding-top:4px\"><small>")
+                .append(u == null ? "Not in the usage stats" : "Showdown usage, " + esc(u.month) + (u.champions ? " (Champions VGC)" : " (VGC)"))
+                .append("</small></p>");
+        if (mon != null && mon.abilities.length > 0) {
+            java.util.List<String> ab = new java.util.ArrayList<>(java.util.Arrays.asList(mon.abilities));
+            if (u != null && ab.remove(u.ability)) ab.add(0, u.ability + (ab.isEmpty() ? "" : " (most used)"));
+            b.append("<p><small>Abilities:</small> ").append(esc(String.join(" / ", ab))).append("</p>");
+        }
+        if (u != null) {
+            b.append(list("Items", u.items, 4, true));
+            b.append(list("Moves", u.moveUse, 8, false));
+            StringBuilder sp = new StringBuilder();
+            for (int i = 0; i < 6; i++) if (u.spread[i] > 0)
+                sp.append(sp.length() > 0 ? " / " : "").append(u.spread[i]).append(' ').append(Team.STAT_NAMES[i]);
+            if (!u.nature.isEmpty() || sp.length() > 0)
+                b.append("<p><small>Usual spread:</small> ").append(esc(u.nature)).append(sp.length() > 0 ? " · " + esc(sp.toString()) : "").append("</p>");
+        }
+        int end = html.lastIndexOf("</div>");
+        return end < 0 ? html + b : html.substring(0, end) + b + html.substring(end);
+    }
+
+    private static String list(String label, java.util.Map<String, Integer> m, int n, boolean items) {
+        if (m.isEmpty()) return "";
+        StringBuilder b = new StringBuilder("<p><small>" + label + ":</small> ");
+        int i = 0;
+        for (java.util.Map.Entry<String, Integer> e : m.entrySet()) {
+            if (i++ >= n) break;
+            if (i > 1) b.append(" · ");
+            b.append(esc(items ? Dex.itemName(e.getKey()) : Dex.moveName(e.getKey()))).append(" <small>").append(e.getValue()).append("%</small>");
+        }
+        return b.append("</p>").toString();
+    }
+
+    private static String esc(String s) {
+        return s == null ? "" : s.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
+    }
+
     void destroy() {
         dismiss();
         web.destroy();

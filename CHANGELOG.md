@@ -18,6 +18,32 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.23.0
+
+- **Duplicate:** "Duplicate team" on a team's page saves a copy right after it and opens the copy; "Duplicate"
+  on a Pokémon's page adds a copy of it to the team.
+- **pokepast.es links:** "Paste team" (Teams) and "Paste" (a team's page) take a pokepast.es link as well as
+  Showdown text: the team is downloaded, and the paste's title becomes the team's name.
+- **Battle timer countdown:** while it's your move with the timer on, "⏱ 2:41 left this turn" shows above the
+  buttons (red under 30 seconds), and the phone vibrates at 30 and 10 seconds left (a notification too when
+  the app is in the background and Notify is on). **Options → Timer warning** turns the vibration off.
+- **Opponent info on long-press:** an opposing Pokémon's tooltip also shows its possible abilities (the most
+  used first), its most used items and moves with percentages, and its usual spread, from Showdown's usage
+  stats (Champions VGC in Champions battles, else VGC).
+- **Match history** (Account → Match history): every battle you finish is recorded with the format, the
+  opponent and their Pokémon, the result, the team you used, the turns and, on rated ladders, your Elo after
+  it. The page shows your record (and last 10) per format, an Elo-over-time chart, your record per team,
+  and every battle; tap one to watch its replay (the saved file, or the uploaded one).
+- **Replay search:** Account → Replays has a search box (player, Pokémon or format, e.g. "incineroar") and
+  All / Won / Lost filters. Each replay's players and Pokémon are read once and remembered.
+- **Usage stats update by themselves:** the app checks for a newer month of Showdown usage stats every 3
+  days (and from **Options → Usage stats**), downloading `usage.tsv` from the repo; a monthly GitHub Action
+  (`.github/workflows/usage.yml`) regenerates it there. No app update is needed for new stats.
+- **Team backup and restore** (Teams): "Back up teams" saves all teams to one text file in Showdown's backup
+  format, anywhere the phone's file picker reaches (Google Drive included); "Restore teams" adds the teams
+  from such a file (or a backup from Showdown's teambuilder), skipping ones already here.
+- README: brought up to date (the "Not yet" list still said there was no team builder).
+
 ## 0.22.1
 
 - The app bar's **Save** now goes back to the previous screen after saving: from a Pokémon to its team,

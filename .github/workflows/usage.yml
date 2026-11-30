@@ -1,0 +1,32 @@
+# Refreshes app/src/main/assets/usage.tsv from Smogon's monthly Showdown usage stats. The app downloads that
+# file (Options → Usage stats, and a quiet check every 3 days), so a new month reaches phones without a new APK.
+name: Refresh usage stats
+on:
+  schedule:
+    - cron: '0 6 2,9,16 * *' # stats for a month appear in the first days of the next one
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  usage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build Pokémon Showdown (for its Pokédex)
+        run: |
+          git clone --depth 1 https://github.com/smogon/pokemon-showdown.git "$RUNNER_TEMP/ps"
+          cd "$RUNNER_TEMP/ps" && npm install --no-audit --no-fund && node build
+      - name: Generate usage.tsv
+        run: node tools/gen_editor_data.js "$RUNNER_TEMP/ps" app/src/main/assets --usage-only
+      - name: Commit if it changed
+        run: |
+          if git diff --quiet -- app/src/main/assets/usage.tsv; then echo "No change"; exit 0; fi
+          month=$(cut -f3 app/src/main/assets/usage.tsv | sort | tail -1)
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add app/src/main/assets/usage.tsv
+          git commit -m "Usage stats for $month"
+          git push

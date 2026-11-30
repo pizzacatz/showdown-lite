@@ -1,4 +1,4 @@
-# Showdown Lite (v0 prototype)
+# Showdown Lite
 
 A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonshowdown.com).
 
@@ -9,16 +9,19 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 
 ## Doubles-first
 - **Home = a stack of windows** (after Showdown Advance's main menu): **Battle** (connection dot, your name, the team in use with its icons, one big button per format you picked in **Options** with your Elo from pokemonshowdown.com, and Challenge), then **Teams**, **Options** and **Account** (which holds the Trainer card and Replays). A **Chat and log** window opens chat and the battle log. While searching, the format's button shows a timer and cancels on tap.
-- **Team editor:** edit each Pokémon with controls (item, ability, Stat Alignment, a slider per stat with the final stat in green ▲ / red ▼, moves from its learnset) or as Showdown text; Champions Stat Points (a pasted classic EV team is recognised too). Items and moves are sorted by Showdown usage on that Pokémon, and new Pokémon start with their most used set. Hold and drag to reorder Pokémon and teams; a header Save button saves from any edit page.
-- **Tooltips:** long-press a Pokémon, a team icon or the turn counter in the battle scene for the web client's hover info (exact stats for your own team).
-- **Replays:** optionally saved after each battle as Showdown replay files (folder of your choice) and/or uploaded to replay.pokemonshowdown.com; watch saved ones from **Account → Replays** in a viewer laid out like the battle screen (scene, turn slider with a go-to-turn picker, speed slider, music toggle, switch sides, log).
-- **Teams:** saved on the phone, with Showdown's party icons. One team is *in use* for every format that needs one (not a team per format). Add one by pasting a Showdown export (teambuilder → Import/Export).
+- **Team editor:** edit each Pokémon with controls (item, ability, Stat Alignment, a slider per stat with the final stat in green ▲ / red ▼, moves from its learnset) or as Showdown text; Champions Stat Points (a pasted classic EV team is recognised too). Items and moves are sorted by Showdown usage on that Pokémon, and new Pokémon start with their most used set. Hold and drag to reorder Pokémon and teams; the pinned app bar's Save saves and goes back. Duplicate a Pokémon or a whole team.
+- **Usage stats:** from Smogon's monthly Showdown stats (`usage.tsv`). A GitHub Action regenerates it each month and the app downloads the new month by itself (or **Options → Usage stats**), no app update needed.
+- **Tooltips:** long-press a Pokémon, a team icon or the turn counter in the battle scene for the web client's hover info (exact stats for your own team). An opponent's Pokémon also shows what it usually runs: abilities, most used items and moves, and the usual spread.
+- **Battle timer:** a countdown above the move buttons while it's your move, and a vibration at 30 and 10 seconds left (**Options → Timer warning**).
+- **Match history:** **Account → Match history** has every finished battle: your record per format and per team, your last 10, your Elo over time on rated ladders (a chart), and each battle's opponent, their Pokémon and its replay.
+- **Replays:** optionally saved after each battle as Showdown replay files (folder of your choice) and/or uploaded to replay.pokemonshowdown.com; watch saved ones from **Account → Replays** in a viewer laid out like the battle screen (scene, turn slider with a go-to-turn picker, speed slider, music toggle, switch sides, log). Search them by player, Pokémon or format, and filter to wins or losses.
+- **Teams:** saved on the phone, with Showdown's party icons. One team is *in use* for every format that needs one (not a team per format). Build one in the app, paste a Showdown export, or paste a pokepast.es link. **Back up teams** writes all of them to one text file in Showdown's backup format (save it to the phone or Google Drive); **Restore teams** adds them back, here or in Showdown's teambuilder.
 - **Doubles battles:** two-slot field, per-slot choices (Left → Right, with Back), target picker (auto-targets when only one foe is left), spread-move tags, effectiveness shown against each foe (`½× | 2×`), forced switches per slot, one Tera per turn.
 - **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).
 - **Animated battle scene:** the field is Showdown's own battle animation engine (`battle.js`, MIT-licensed) running in a WebView: animated sprites, backgrounds, move effects, HP bars. It's created after the home screen is up, so it never slows app start; the client scripts come from `play.pokemonshowdown.com` and stay in the HTTP cache. If it falls 2+ turns behind (fast opponents), it plays fast until caught up; after backgrounding or a mid-battle rejoin it jumps to the current turn. Music and sound effects have volume options. Turn it off under **Options → Battle scene** to get the compact native cards instead (also the automatic fallback if the scene can't load).
 - **Challenge-only formats** (e.g. VGC Reg I): tapping prompts for a username to challenge; finished games offer **Rematch**.
 
-## What works in v0
+## Also
 - Connect to the main server (`sim3.psim.us`), auto-reconnect with backoff.
 - One tap to play: pick a format and you get a random guest name, or log in with your own name/password. Only a session cookie is saved, never the password.
 - Any singles or doubles format the server lists (random teams or your pasted team).
@@ -26,10 +29,10 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - HP bars, status, stat boosts, weather, field and side conditions, remaining-team dots, sprites (cached on disk).
 - Readable battle log, battle chat, and raw `/commands` from the chat box.
 - Accept or decline incoming challenges. Rejoins your battle automatically after a reconnect or app restart.
-- Release APK is about 96 KB. Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
+- Release APK is about 400 KB (most of it the editor's Pokédex and usage data). Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
 
 ## Not yet
-An in-app team builder (paste only), triples, more than one battle at a time, lobby and chat rooms.
+Triples, more than one battle at a time, spectating, lobby and chat rooms, private messages and a friends list.
 
 ## Testing against a local server
 The main server won't pair two clients from the same IP, and fresh guest names can't send challenges. To test locally:
@@ -50,4 +53,4 @@ Latest APK: [Releases → latest](https://github.com/pizzacatz/showdown-lite/rel
 ```
 Requires JDK 17+ and Android SDK 36.
 
-Move and species tables (`app/src/main/assets/*.tsv`) are generated from Showdown's data by `tools/gen_assets.py`.
+Move and species tables (`app/src/main/assets/*.tsv`) are generated from Showdown's data by `tools/gen_assets.py`; the team editor's data (`species.tsv`, `items.tsv`, `usage.tsv`) by `tools/gen_editor_data.js` (run against a built pokemon-showdown checkout; `--usage` adds the usage stats, `--usage-only` writes only those). `.github/workflows/usage.yml` runs it monthly.

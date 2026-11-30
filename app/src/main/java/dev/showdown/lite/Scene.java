@@ -207,9 +207,15 @@ final class Scene extends WebView {
         float d = getResources().getDisplayMetrics().density;
         int px = Math.round(x), py = Math.round(y);
         call("psTip(" + (x / d) + "," + (y / d) + ")", json -> {
-            String html = null; // call() hands back the JSON of the result: a quoted string
-            try { if (json != null) html = new JSONArray("[" + json + "]").optString(0, null); } catch (Exception ignored) { }
-            if (html == null || html.isEmpty() || !isAttachedToWindow()) return;
+            String html0 = null; // call() hands back the JSON of the result: a quoted string
+            try { if (json != null) html0 = new JSONArray("[" + json + "]").optString(0, null); } catch (Exception ignored) { }
+            if (html0 == null || html0.isEmpty() || !isAttachedToWindow()) return;
+            String html = html0;
+            int fm = html.lastIndexOf("<!--foe:");
+            if (fm >= 0) { // an opposing Pokémon: add what it usually runs
+                String sp = html.substring(fm + 8, html.length() - 3);
+                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+            }
             if (tip == null) tip = new Tip(this);
             performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
             tip.show(html, px, py);

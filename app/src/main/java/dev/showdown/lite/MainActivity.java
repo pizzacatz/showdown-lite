@@ -78,8 +78,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7;
-    private static final int REQ_REPLAY_FOLDER = 42;
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8;
+    private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
     private LinearLayout homeCol, topBar, editIcons;
@@ -87,6 +87,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private LinearLayout pinBar;
     private ScrollView homeScroll;
     private TextView searchTimer;
+    /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
+    private TextView turnTimer;
+    private int timerWarned = Integer.MAX_VALUE, timerWarnRqid = -1;
     private EditText teamNameIn;
     private TextView doneBtn;
     private String searchingFmt;
@@ -146,7 +149,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         setContentView(root);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         showSystemBars();
-        Dex.loadAsync(this, () -> main.post(this::refresh));
+        Dex.loadAsync(this, () -> main.post(() -> { refresh(); autoRefreshUsage(); }));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::onBack);
@@ -294,7 +297,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
         if (battle == null && homeMode != M_HOME) {
-            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS ? M_ACCOUNT : M_HOME);
+            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS || homeMode == M_HISTORY ? M_ACCOUNT : M_HOME);
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -568,8 +571,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         if (!wasEnded && b.ended && player) {
             main.postDelayed(this::fetchRatings, 4000);
+            main.postDelayed(this::fetchRatings, 20000); // the ladder can take a moment: the history's Elo needs the new rating
             if (opt("replayUpload", false)) send(b.room + "|/savereplay");
-            if (opt("replaySave", false)) saveReplay(b);
+            String replayName = opt("replaySave", false) ? ReplayFiles.fileName(b) : "";
+            if (!replayName.isEmpty()) saveReplay(b, replayName);
+            recordHistory(b, replayName);
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
             if (opt("findAgain", false)) {
                 String f = b.formatId();
@@ -771,9 +777,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Writes the finished battle as a Showdown replay file (off the main thread). */
-    private void saveReplay(Battle b) {
+    private void saveReplay(Battle b, String name) {
         String html = ReplayFiles.html(b, new ArrayList<>(battleRaw));
-        String name = ReplayFiles.fileName(b);
         new Thread(() -> {
             String err = null; // saved quietly; only a failure is worth a message
             try { ReplayFiles.save(this, prefs, name, html); }
@@ -793,6 +798,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
         super.onActivityResult(req, res, data);
+        if ((req == REQ_BACKUP || req == REQ_RESTORE) && res == RESULT_OK && data != null && data.getData() != null) {
+            if (req == REQ_BACKUP) writeBackup(data.getData()); else readBackup(data.getData());
+            return;
+        }
         if (req != REQ_REPLAY_FOLDER || res != RESULT_OK || data == null || data.getData() == null) return;
         android.net.Uri tree = data.getData();
         try {
@@ -807,7 +816,32 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void fetchRatings() {
         if (!named || !DEFAULT_SERVER.equals(prefs.getString("server", DEFAULT_SERVER))) return;
-        Ratings.fetch(Login.toId(username), this::refresh);
+        String me = Login.toId(username);
+        Ratings.fetch(me, () -> {
+            if (History.fillElo(prefs, me) && homeMode == M_HISTORY) builtMode = -1;
+            refresh();
+        });
+    }
+
+    /** Adds the battle that just ended to the match history (Account → Match history). */
+    private void recordHistory(Battle b, String replayName) {
+        History.E e = new History.E();
+        e.time = System.currentTimeMillis();
+        e.room = b.room;
+        e.format = b.formatId();
+        e.formatName = b.format.isEmpty() ? "" : b.format.replaceFirst("^\\[Gen 9\\] ", "");
+        e.opp = b.foe().name;
+        e.result = b.winner == null ? 'T' : Login.toId(b.winner).equals(Login.toId(username)) ? 'W' : 'L';
+        Teams.T t = Formats.needsTeam(e.format) ? Teams.current(prefs) : null;
+        e.team = t == null ? "" : t.name;
+        e.mine = History.speciesCsv(b.mine());
+        e.theirs = History.speciesCsv(b.foe());
+        e.turns = b.turn;
+        e.replay = replayName;
+        e.uploaded = opt("replayUpload", false);
+        Ratings.R r = named ? Ratings.get(Login.toId(username), e.format) : null;
+        if (named && b.rated) e.gamesBefore = r == null ? 0 : r.w + r.l;
+        History.add(prefs, e);
     }
 
     private final Runnable tick = new Runnable() {
@@ -816,9 +850,44 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (searching) {
                 if (searchTimer != null) searchTimer.setText(elapsed());
             }
+            timerTick();
             main.postDelayed(this, 1000);
         }
     };
+
+    /** Your turn's countdown, and a vibration at 30 and 10 seconds left (Options → Timer warning). */
+    private void timerTick() {
+        Battle b = battle;
+        int left = b == null ? -1 : b.timeLeft();
+        boolean choosing = left >= 0 && b.request != null && !b.request.optBoolean("wait") && !b.waiting;
+        if (turnTimer != null) {
+            turnTimer.setText(timerText(left));
+            turnTimer.setTextColor(left <= 30 ? 0xFFE5484D : C_TEXT);
+        }
+        if (!choosing) return;
+        if (b.rqid != timerWarnRqid) { timerWarnRqid = b.rqid; timerWarned = Integer.MAX_VALUE; }
+        for (int at : new int[]{30, 10}) {
+            if (left <= at && timerWarned > at && b.timerTurn > at) {
+                timerWarned = at;
+                if (opt("timerBuzz", true)) buzz(at <= 10 ? new long[]{0, 180, 120, 180, 120, 180} : new long[]{0, 250});
+                if (!resumed && opt("notify", false)) Notify.show(this, at + " seconds left", "Turn " + b.turn + " vs " + b.foe().name);
+            }
+        }
+    }
+
+    private static String timerText(int left) {
+        return "⏱ " + (left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60) + " left this turn";
+    }
+
+    @SuppressWarnings("deprecation")
+    private void buzz(long[] pattern) {
+        try {
+            android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
+            if (v == null || !v.hasVibrator()) return;
+            if (Build.VERSION.SDK_INT >= 26) v.vibrate(android.os.VibrationEffect.createWaveform(pattern, -1));
+            else v.vibrate(pattern, -1);
+        } catch (Exception ignored) { }
+    }
 
     private String elapsed() {
         long sec = Math.max(0, (System.currentTimeMillis() - searchStart) / 1000);
@@ -1235,6 +1304,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         sectionHeader("Battle");
         toggleRow("Battle scene", "anim", true, "On", "Off (compact cards)", () -> { if (animOn()) { warmScene(); replayScene(); } });
         toggleRow("Battle speed", "fastAnim", false, "Fast", "Normal", this::sendSceneOpts);
+        toggleRow("Timer warning (vibrate at 30 s and 10 s left)", "timerBuzz", true, "On", "Off", null);
         toggleRow("Battle timer", "timer", false, "On (starts it every battle)", "Off", () -> {
             if (opt("timer", false) && battle != null && !battle.ended && battle.request != null && timerRooms.add(battle.room))
                 send(battle.room + "|/timer on");
@@ -1280,6 +1350,30 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         else overlayList.addView(optionRow("Check for updates", updateStatus != null ? updateStatus : "", null,
                 v -> checkForUpdate(true)), Views.full(52, 6));
         toggleRow("Check on start", "autoUpdate", true, "On (once an hour at most)", "Off", null);
+        String um = Dex.usageMonth();
+        overlayList.addView(optionRow("Usage stats" + (um.isEmpty() ? "" : " (" + um + ")"),
+                usageStatus != null ? usageStatus : "Check for newer", null, v -> {
+                    usageStatus = "Checking…";
+                    renderFormatList();
+                    Dex.refreshUsage(this, m -> main.post(() -> {
+                        usageStatus = m;
+                        prefs.edit().putLong("usageCheckedAt", System.currentTimeMillis()).apply();
+                        if (overlay != OV_NONE) renderFormatList();
+                    }));
+                }), Views.full(52, 6));
+    }
+
+    private String usageStatus;
+
+    /**
+     * Showdown's usage stats come out monthly: check for a newer usage.tsv every 3 days, quietly (the team
+     * editor's defaults and sorting and the battle tooltips use it).
+     */
+    private void autoRefreshUsage() {
+        long last = prefs.getLong("usageCheckedAt", 0), now = System.currentTimeMillis();
+        if (now - last < 3L * 24 * 3600 * 1000) return;
+        prefs.edit().putLong("usageCheckedAt", now).apply();
+        Dex.refreshUsage(this, m -> { if (m.startsWith("Updated")) main.post(() -> notice("Usage stats u" + m.substring(1) + ".")); });
     }
 
     private void toggleRow(String label, String key, boolean def, String on, String off, Runnable after) {
@@ -1440,7 +1534,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderHome() {
         // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
-        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
+        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || homeMode == M_REPLAYS || homeMode == M_HISTORY || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
         if (!keep) {
             homeCol.removeAllViews();
             pinBar.removeAllViews();
@@ -1454,6 +1548,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_ACCOUNT: buildAccount(); break;
                 case M_CARD: buildCard(); break;
                 case M_REPLAYS: buildReplays(); break;
+                case M_HISTORY: buildHistory(); break;
                 default: buildMenu();
             }
             builtMode = homeMode;
@@ -1748,10 +1843,111 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         row.addView(winButton("New team", v -> startEdit(-1, "", "")), Views.weight(1));
         LinearLayout.LayoutParams rp = Views.weight(1);
         rp.leftMargin = dp(12);
-        row.addView(winButton("Paste team", v -> startEdit(-1, "", clipboard())), rp);
+        row.addView(winButton("Paste team", v -> pasteTeam(t -> startEdit(-1, t[0], t[1]))), rp);
         addWin(row, 12);
         homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
+        TextView ph = Views.text(this, "Paste team takes Showdown text or a pokepast.es link.", 13, Emerald.DIM, false);
+        homeCol.addView(ph, Views.full(-1, 6));
+        LinearLayout row2 = Emerald.hrow(this);
+        row2.addView(winButton("Back up teams", v -> {
+            if (Teams.all(prefs).isEmpty()) { notice("No teams to back up yet."); return; }
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
+                    .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite teams " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt");
+            try { startActivityForResult(i, REQ_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
+        }), Views.weight(1));
+        LinearLayout.LayoutParams rp2 = Views.weight(1);
+        rp2.leftMargin = dp(12);
+        row2.addView(winButton("Restore teams", v -> {
+            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+                    .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
+            try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
+        }), rp2);
+        addWin(row2, 12);
+        homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
+        TextView bh = Views.text(this, "Backups are one text file in Showdown's backup format: save it to your phone or Google Drive, and restore it here or in Showdown's teambuilder.", 13, Emerald.DIM, false);
+        homeCol.addView(bh, Views.full(-1, 6));
         addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    /**
+     * The clipboard as a team: {name, text}. A pokepast.es link is downloaded first (its title becomes the
+     * name); anything else is used as Showdown text.
+     */
+    private void pasteTeam(java.util.function.Consumer<String[]> got) {
+        String c = clipboard();
+        String id = Teams.pasteId(c);
+        if (id == null) { got.accept(new String[]{"", c}); return; }
+        notice("Getting the team from pokepast.es…");
+        new Thread(() -> {
+            String[] r = null;
+            String err = null;
+            try { r = Teams.fetchPaste(id); } catch (Exception e) { err = e.getMessage(); }
+            String[] rr = r;
+            String ee = err;
+            main.post(() -> {
+                if (destroyed) return;
+                if (rr == null || rr[1].isEmpty()) { notice("Couldn't get that pokepast.es team" + (ee != null ? ": " + ee : ".")); return; }
+                got.accept(rr);
+            });
+        }, "pokepaste").start();
+    }
+
+    private void writeBackup(android.net.Uri uri) {
+        String text = Teams.backup(Teams.all(prefs));
+        int n = Teams.all(prefs).size();
+        new Thread(() -> {
+            String m;
+            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
+                if (o == null) throw new java.io.IOException("can't write there");
+                o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                m = "Backed up " + n + (n == 1 ? " team." : " teams.");
+            } catch (Exception e) { m = "Couldn't save the backup: " + e.getMessage(); }
+            String mm = m;
+            main.post(() -> notice(mm));
+        }, "backup").start();
+    }
+
+    private void readBackup(android.net.Uri uri) {
+        new Thread(() -> {
+            String text = null, err = null;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("can't read it");
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) { bo.write(buf, 0, n); if (bo.size() > 4_000_000) throw new java.io.IOException("too big for a team backup"); }
+                text = bo.toString("UTF-8");
+            } catch (Exception e) { err = e.getMessage(); }
+            String t = text, e2 = err;
+            main.post(() -> {
+                if (destroyed) return;
+                if (t == null) { notice("Couldn't read that file: " + e2); return; }
+                List<Teams.T> found = Teams.parseBackup(t, "Restored team");
+                List<Teams.T> have = Teams.all(prefs);
+                List<Teams.T> add = new ArrayList<>();
+                int same = 0;
+                for (Teams.T f : found) {
+                    boolean dup = false;
+                    for (Teams.T h : have) if (h.text.trim().equals(f.text.trim()) && h.name.equals(f.name)) dup = true;
+                    if (dup) same++; else add.add(f);
+                }
+                if (found.isEmpty()) { notice("No teams found in that file."); return; }
+                if (add.isEmpty()) { notice("All " + found.size() + " teams in that file are already here."); return; }
+                new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                        .setMessage("Add " + add.size() + (add.size() == 1 ? " team" : " teams") + " from this backup?"
+                                + (same > 0 ? "\n\n" + same + " already here will be skipped." : "") + "\n\nYour current teams stay as they are.")
+                        .setPositiveButton("Add", (d, x) -> {
+                            List<Teams.T> l = Teams.all(prefs);
+                            l.addAll(add);
+                            Teams.save(prefs, l);
+                            notice("Added " + add.size() + (add.size() == 1 ? " team." : " teams."));
+                            builtMode = -1;
+                            refresh();
+                        })
+                        .setNegativeButton("Cancel", null).show();
+            });
+        }, "restore").start();
     }
 
     private String clipboard() {
@@ -1803,12 +1999,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamIn.setMaxLines(Integer.MAX_VALUE); // grows with the team, so the page scrolls through all of it
         tw.addView(teamIn, Views.full(-1, 6));
         LinearLayout row = Emerald.hrow(this);
-        row.addView(winButton("Paste", v -> {
-            String t = clipboard();
+        row.addView(winButton("Paste", v -> pasteTeam(r -> {
+            String t = r[1];
             editSp = Team.looksLikeStatPoints(Team.parse(t));
             teamIn.setText(t);
+            if (!r[0].isEmpty() && editName.trim().isEmpty() && teamNameIn != null) teamNameIn.setText(r[0]);
             if (modeUpd != null) modeUpd.run();
-        }), Views.weight(1));
+        })), Views.weight(1));
         LinearLayout.LayoutParams cp = Views.weight(1);
         cp.leftMargin = dp(10);
         row.addView(winButton("Copy", v -> {
@@ -1827,6 +2024,18 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView save = winButton("Save team", v -> saveTeam());
         save.setTextSize(18);
         addWin(save, 12);
+        if (existing) addWin(winButton("Duplicate team", v -> {
+            if (!persistTeam()) return; // the copy includes unsaved edits, and so does the original
+            List<Teams.T> l = Teams.all(prefs);
+            if (editIndex < 0 || editIndex >= l.size()) return;
+            Teams.T src = l.get(editIndex);
+            l.add(editIndex + 1, new Teams.T(src.name + " (copy)", src.text));
+            Teams.save(prefs, l);
+            notice("Copied: now editing “" + src.name + " (copy)”.");
+            startEdit(editIndex + 1, src.name + " (copy)", src.text);
+            builtMode = -1;
+            refresh();
+        }), 12);
         if (existing) addWin(winButton("Delete team", v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setMessage("Delete “" + list.get(editIndex).name + "”?")
                 .setPositiveButton("Delete", (d, x) -> {
@@ -2028,9 +2237,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         addWin(w, 12);
         addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
+        addWin(menuWindow("Match history", "", v -> go(M_HISTORY)), 12);
         addWin(menuWindow("Replays", "", v -> go(M_REPLAYS)), 12);
         addWin(winButton("Back", v -> go(M_HOME)), 12);
     }
+
+    /** The replays page's filters: the search text and All / Won / Lost (0/1/2). */
+    private String replayQuery = "";
+    private int replayResult = 0;
 
     private void buildReplays() {
         pageHeader("Replays", "");
@@ -2038,6 +2252,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 + (opt("replaySave", false) ? "" : "  ·  saving is off (Options)"), 13);
         where.setSingleLine(false);
         homeCol.addView(where, Views.full(-1, 10));
+        EditText q = field("Search: player, Pokémon or format", false);
+        q.setText(replayQuery);
+        homeCol.addView(q, Views.full(46, 10));
+        LinearLayout chips = new LinearLayout(this);
+        homeCol.addView(chips, Views.full(-2, 8));
+        TextView count = Emerald.dim(this, "", 13);
+        homeCol.addView(count, Views.full(-1, 8));
         LinearLayout list = new LinearLayout(this);
         list.setOrientation(LinearLayout.VERTICAL);
         homeCol.addView(list, Views.full(-1, 0));
@@ -2046,15 +2267,30 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
         new Thread(() -> {
             List<ReplayFiles.Item> items = ReplayFiles.list(this, prefs);
+            org.json.JSONObject cache;
+            try { cache = new org.json.JSONObject(prefs.getString("replayIdx", "{}")); } catch (Exception e) { cache = new org.json.JSONObject(); }
+            int before = cache.length();
+            List<ReplayFiles.Info> infos = new ArrayList<>();
+            for (ReplayFiles.Item it : items) infos.add(ReplayFiles.info(this, prefs, it, cache));
+            // forget files that are gone, save what was read
+            org.json.JSONObject keep = new org.json.JSONObject();
+            for (ReplayFiles.Item it : items) { org.json.JSONObject o = cache.optJSONObject(it.name); if (o != null) try { keep.put(it.name, o); } catch (Exception ignored) { } }
+            if (keep.length() != before || cache.length() != keep.length()) prefs.edit().putString("replayIdx", keep.toString()).apply();
             main.post(() -> {
                 if (homeMode != M_REPLAYS) return;
                 list.removeAllViews();
                 if (items.isEmpty()) {
                     TextView t = Views.text(this, "No replays in this folder yet. Turn on Save replays in Options, then finish a battle.", 15, Emerald.NAVY, false);
                     list.addView(t, Views.full(-1, 12));
+                    q.setVisibility(View.GONE);
+                    return;
                 }
                 java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
-                for (ReplayFiles.Item it : items) {
+                String me = Login.toId(username == null ? "" : username);
+                List<View> rows = new ArrayList<>();
+                for (int k = 0; k < items.size(); k++) {
+                    ReplayFiles.Item it = items.get(k);
+                    ReplayFiles.Info in = infos.get(k);
                     LinearLayout w = new LinearLayout(this);
                     w.setOrientation(LinearLayout.VERTICAL);
                     w.setBackground(Emerald.button(Emerald.WIN));
@@ -2064,7 +2300,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     tt.setSingleLine(false);
                     tt.setMaxLines(2);
                     w.addView(tt);
-                    if (it.time > 0) w.addView(Emerald.dim(this, df.format(new java.util.Date(it.time)), 13), Views.full(-1, 3));
+                    boolean mine = !me.isEmpty() && (Login.toId(in.p1).equals(me) || Login.toId(in.p2).equals(me));
+                    String res = in.winner.isEmpty() || !mine ? "" : Login.toId(in.winner).equals(me) ? "Won" : "Lost";
+                    String sub = (res.isEmpty() ? "" : res + "  ·  ") + (it.time > 0 ? df.format(new java.util.Date(it.time)) : "");
+                    if (!sub.isEmpty()) w.addView(Emerald.dim(this, sub, 13), Views.full(-1, 3));
+                    w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
                     w.setClickable(true);
                     w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
                     w.setOnLongClickListener(v -> {
@@ -2078,11 +2318,223 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                                 .setNegativeButton("Cancel", null).show();
                         return true;
                     });
-                    LinearLayout.LayoutParams lp = Views.full(-1, 12);
-                    list.addView(w, lp);
+                    list.addView(w, Views.full(-1, 12));
+                    rows.add(w);
                 }
+                Runnable filter = () -> {
+                    String[] words = replayQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+                    int n = 0;
+                    for (View r : rows) {
+                        Object[] tag = (Object[]) r.getTag();
+                        String hay = (String) tag[0], res = (String) tag[1];
+                        boolean ok = replayResult == 0 || (replayResult == 1 ? res.equals("Won") : res.equals("Lost"));
+                        for (String wd : words) if (!wd.isEmpty() && !hay.contains(wd) && !hay.replace("-", " ").contains(wd)) ok = false;
+                        r.setVisibility(ok ? View.VISIBLE : View.GONE);
+                        if (ok) n++;
+                    }
+                    count.setText(n == rows.size() ? rows.size() + (rows.size() == 1 ? " replay" : " replays") : n + " of " + rows.size() + " replays");
+                };
+                Runnable[] drawChips = new Runnable[1];
+                drawChips[0] = () -> {
+                    chips.removeAllViews();
+                    chips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost"), replayResult, i -> {
+                        replayResult = i;
+                        drawChips[0].run();
+                        filter.run();
+                    }));
+                };
+                drawChips[0].run();
+                q.addTextChangedListener(new TextWatcher() {
+                    @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
+                    @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
+                    @Override public void afterTextChanged(Editable e) { replayQuery = e.toString(); filter.run(); }
+                });
+                filter.run();
             });
         }, "replay-list").start();
+    }
+
+    /** The match history page's format filter ("" = all formats). */
+    private String histFmt = "";
+
+    /** A row of filter chips (like the pickers' sort chips); onPick gets the chosen index. */
+    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) {
+        LinearLayout row = Emerald.hrow(this);
+        for (int i = 0; i < names.size(); i++) {
+            int ix = i;
+            boolean on = i == sel;
+            TextView t = Views.text(this, names.get(i), 13, on ? 0xFFFFFFFF : Emerald.TTL, true);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(dp(12), 0, dp(12), 0);
+            t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, 16)
+                    : Views.round(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16));
+            t.setOnClickListener(v -> onPick.accept(ix));
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(32));
+            if (i > 0) p.leftMargin = dp(8);
+            row.addView(t, p);
+        }
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.addView(row);
+        return hs;
+    }
+
+    private static String record(int w, int l, int t) {
+        int n = w + l;
+        return w + "–" + l + (t > 0 ? "–" + t : "") + (n > 0 ? "  ·  " + Math.round(100f * w / n) + "% won" : "");
+    }
+
+    /** Account → Match history: your record per format and team, your Elo over time, and every battle. */
+    private void buildHistory() {
+        List<History.E> all = History.all(prefs);
+        pageHeader("Match history", all.size() + (all.size() == 1 ? " battle" : " battles"));
+        if (all.isEmpty()) {
+            TextView t = Views.text(this, "No battles yet. Every battle you finish from now on shows up here, with your Elo after it on rated ladders.", 15, Emerald.NAVY, false);
+            homeCol.addView(t, Views.full(-1, 12));
+            addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
+            return;
+        }
+        // Formats, most played first
+        java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
+        java.util.Map<String, String> names = new java.util.HashMap<>();
+        for (History.E e : all) { count.merge(e.format, 1, Integer::sum); names.putIfAbsent(e.format, e.fmtName()); }
+        List<String> fmts = new ArrayList<>(count.keySet());
+        fmts.sort((a, b) -> count.get(b) - count.get(a));
+        if (!histFmt.isEmpty() && !count.containsKey(histFmt)) histFmt = "";
+        if (fmts.size() == 1) histFmt = fmts.get(0);
+        List<String> chipNames = new ArrayList<>();
+        if (fmts.size() > 1) chipNames.add("All formats");
+        for (String f : fmts) chipNames.add(names.get(f));
+        int sel = fmts.size() > 1 ? (histFmt.isEmpty() ? 0 : fmts.indexOf(histFmt) + 1) : 0;
+        homeCol.addView(chipRow(chipNames, sel, i -> {
+            histFmt = fmts.size() > 1 ? (i == 0 ? "" : fmts.get(i - 1)) : fmts.get(0);
+            builtMode = -1;
+            refresh();
+        }), Views.full(-2, 10));
+
+        List<History.E> list = new ArrayList<>();
+        for (History.E e : all) if (histFmt.isEmpty() || e.format.equals(histFmt)) list.add(e);
+        int w = 0, l = 0, t = 0, w10 = 0, l10 = 0;
+        for (int i = 0; i < list.size(); i++) {
+            char r = list.get(i).result;
+            if (r == 'W') w++; else if (r == 'L') l++; else t++;
+            if (i < 10) { if (r == 'W') w10++; else if (r == 'L') l10++; }
+        }
+        LinearLayout sw = Emerald.win(this);
+        sw.addView(Emerald.label(this, "Record"));
+        sw.addView(Emerald.value(this, record(w, l, t), 20), Views.full(-1, 4));
+        if (list.size() > 10) sw.addView(Emerald.dim(this, "Last 10: " + record(w10, l10, 0), 14), Views.full(-1, 4));
+        addWin(sw, 12);
+
+        // Elo over time (rated battles of one format)
+        boolean anyRated = false;
+        for (History.E e : list) if (e.gamesBefore >= 0 || e.elo >= 0) anyRated = true;
+        if (!histFmt.isEmpty() && anyRated) {
+            List<Integer> elo = new ArrayList<>();
+            for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).elo >= 0) elo.add(list.get(i).elo);
+            LinearLayout ew = Emerald.win(this);
+            ew.addView(Emerald.label(this, "Elo"));
+            if (elo.size() >= 2) {
+                int[] a = new int[elo.size()];
+                for (int i = 0; i < a.length; i++) a[i] = elo.get(i);
+                int d = a[a.length - 1] - a[0];
+                ew.addView(Emerald.value(this, a[a.length - 1] + "  (" + (d >= 0 ? "+" : "") + d + " over " + a.length + " rated battles)", 16), Views.full(-1, 4));
+                ew.addView(new EloChart(this, a), Views.full(150, 8));
+            } else {
+                TextView note = Emerald.dim(this, elo.isEmpty() ? "Your Elo shows here once pokemonshowdown.com has the new rating; the chart appears after two rated battles."
+                        : "Elo " + elo.get(0) + ". The chart appears after one more rated battle.", 14);
+                note.setSingleLine(false);
+                ew.addView(note, Views.full(-1, 4));
+            }
+            addWin(ew, 12);
+        }
+
+        // By team
+        java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
+        for (History.E e : list) {
+            int[] c = byTeam.computeIfAbsent(e.team.isEmpty() ? "(no team: random or other)" : e.team, k -> new int[3]);
+            c[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
+        }
+        if (byTeam.size() > 1 || !byTeam.containsKey("(no team: random or other)")) {
+            LinearLayout tw = Emerald.win(this);
+            tw.addView(Emerald.label(this, "By team"));
+            for (java.util.Map.Entry<String, int[]> en : byTeam.entrySet()) {
+                LinearLayout row = Emerald.hrow(this);
+                TextView n = Emerald.title(this, en.getKey(), 15);
+                n.setSingleLine(true);
+                n.setEllipsize(TextUtils.TruncateAt.END);
+                row.addView(n, textWeight());
+                int[] c = en.getValue();
+                row.addView(Emerald.value(this, record(c[0], c[1], c[2]), 14));
+                tw.addView(row, Views.full(36, 4));
+            }
+            addWin(tw, 12);
+        }
+
+        // Battles, newest first
+        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+        int shown = Math.min(list.size(), 150);
+        for (int i = 0; i < shown; i++) {
+            History.E e = list.get(i);
+            LinearLayout bw = new LinearLayout(this);
+            bw.setOrientation(LinearLayout.VERTICAL);
+            bw.setBackground(Emerald.button(Emerald.WIN));
+            bw.setPadding(dp(14), dp(10), dp(14), dp(8));
+            LinearLayout top = Emerald.hrow(this);
+            TextView res = Views.text(this, e.result == 'W' ? "Won" : e.result == 'L' ? "Lost" : "Tie", 16,
+                    e.result == 'W' ? 0xFF2E9E4F : e.result == 'L' ? 0xFFE5484D : Emerald.DIM, true);
+            top.addView(res, new LinearLayout.LayoutParams(-2, -2));
+            TextView vs = Emerald.title(this, "  vs " + e.opp, 16);
+            vs.setSingleLine(true);
+            vs.setEllipsize(TextUtils.TruncateAt.END);
+            top.addView(vs, textWeight());
+            if (e.elo >= 0) top.addView(Emerald.value(this, e.elo + " Elo", 14));
+            bw.addView(top);
+            String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
+                    + df.format(new java.util.Date(e.time)) + (e.turns > 0 ? "  ·  " + e.turns + (e.turns == 1 ? " turn" : " turns") : "");
+            TextView st = Emerald.dim(this, sub, 13);
+            st.setSingleLine(false);
+            bw.addView(st, Views.full(-1, 2));
+            if (!e.theirs.isEmpty()) {
+                List<Team.Set> foes = new ArrayList<>();
+                for (String sp : e.theirs.split(",")) { Team.Set x = new Team.Set(); x.species = sp; foes.add(x); }
+                bw.addView(iconRow(foes, 6), Views.full(44, 4));
+            }
+            bw.setClickable(true);
+            bw.setOnClickListener(v -> openHistoryReplay(e));
+            addWin(bw, 10);
+        }
+        if (list.size() > shown) homeCol.addView(Emerald.dim(this, "Showing the newest " + shown + " of " + list.size() + ".", 13), Views.full(-1, 8));
+        addWin(winButton("Delete match history", v -> new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
+                .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); builtMode = -1; refresh(); })
+                .setNegativeButton("Cancel", null).show()), 16);
+        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
+    }
+
+    /** A history row's replay: the saved file if there is one, else the uploaded one on replay.pokemonshowdown.com. */
+    private void openHistoryReplay(History.E e) {
+        String online = e.uploaded && e.room.startsWith("battle-") ? "https://replay.pokemonshowdown.com/" + e.room.substring(7) : null;
+        if (e.replay.isEmpty()) {
+            if (online != null) openUrl(online);
+            else notice("No replay of this battle (turn on Save replays or Upload replays in Options).");
+            return;
+        }
+        new Thread(() -> {
+            ReplayFiles.Item found = null;
+            for (ReplayFiles.Item it : ReplayFiles.list(this, prefs)) if (it.name.equals(e.replay)) { found = it; break; }
+            ReplayFiles.Item f = found;
+            main.post(() -> {
+                if (f != null) startActivity(new android.content.Intent(this, ReplayActivity.class).setData(f.uri).putExtra("me", username));
+                else if (online != null) openUrl(online);
+                else notice("The saved replay isn't in the replay folder any more.");
+            });
+        }, "history-replay").start();
+    }
+
+    private void openUrl(String url) {
+        try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
+        catch (Exception ex) { notice("No browser to open " + url); }
     }
 
     private void buildCard() {
@@ -2262,6 +2714,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderControls() {
         controls.removeAllViews();
+        turnTimer = null;
         JSONObject req = battle.request;
         if (battle.ended) {
             String w = battle.winner == null ? "Tie!" : (battle.winner.equals(username) ? "You won!" : battle.winner + " won.");
@@ -2296,6 +2749,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             return;
         }
         resetPicksIfNewRequest();
+        int left = battle.timeLeft();
+        if (left >= 0) {
+            turnTimer = Views.text(this, timerText(left), 14, left <= 30 ? 0xFFE5484D : C_TEXT, true);
+            turnTimer.setGravity(Gravity.CENTER);
+            controls.addView(turnTimer, Views.full(-1, 2));
+        }
         JSONObject side = req.optJSONObject("side");
         JSONArray mons = side == null ? null : side.optJSONArray("pokemon");
 

@@ -30,6 +30,54 @@ final class ReplayFiles {
         long time;
     }
 
+    /** What a replay's search matches: the players, the winner, the format and every Pokémon in it. */
+    static final class Info {
+        String p1 = "", p2 = "", winner = "", format = "";
+        final java.util.LinkedHashSet<String> species = new java.util.LinkedHashSet<>();
+
+        String search() { return (p1 + " " + p2 + " " + format + " " + String.join(" ", species)).toLowerCase(Locale.ROOT); }
+    }
+
+    private static final java.util.regex.Pattern LOG = java.util.regex.Pattern.compile("class=\"battle-log-data\">([\\s\\S]*?)</script>");
+
+    /** Reads a replay file's log for its Info (cached in prefs "replayIdx" by file name, since files don't change). */
+    static Info info(Context c, SharedPreferences p, Item it, org.json.JSONObject cache) {
+        Info in = new Info();
+        org.json.JSONObject o = cache.optJSONObject(it.name);
+        if (o == null) {
+            try {
+                String html = read(c, it.uri);
+                java.util.regex.Matcher m = LOG.matcher(html);
+                String log = m.find() ? m.group(1).replace("\\/", "/") : "";
+                for (String l : log.split("\n")) {
+                    String[] a = l.split("\\|", -1);
+                    if (a.length < 3) continue;
+                    switch (a[1]) {
+                        case "player": if (a.length > 3 && !a[3].isEmpty()) { if (a[2].equals("p1")) in.p1 = a[3]; else if (a[2].equals("p2")) in.p2 = a[3]; } break;
+                        case "tier": in.format = a[2]; break;
+                        case "win": in.winner = a[2]; break;
+                        case "poke": in.species.add(a[3].split(",")[0].replace("-*", "")); break;
+                        case "switch": case "drag": case "replace": if (a.length > 3) in.species.add(a[3].split(",")[0]); break;
+                        case "detailschange": if (a.length > 3) in.species.add(a[3].split(",")[0]); break;
+                        default: break;
+                    }
+                }
+                o = new org.json.JSONObject().put("p1", in.p1).put("p2", in.p2).put("w", in.winner).put("f", in.format)
+                        .put("sp", String.join(",", in.species));
+                cache.put(it.name, o);
+            } catch (Exception e) {
+                return in;
+            }
+        } else {
+            in.p1 = o.optString("p1");
+            in.p2 = o.optString("p2");
+            in.winner = o.optString("w");
+            in.format = o.optString("f");
+            for (String sp : o.optString("sp").split(",")) if (!sp.isEmpty()) in.species.add(sp);
+        }
+        return in;
+    }
+
     private ReplayFiles() { }
 
     static Uri tree(SharedPreferences p) {

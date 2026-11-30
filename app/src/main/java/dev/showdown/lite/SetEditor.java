@@ -76,6 +76,15 @@ final class SetEditor {
         stats(mon);
         moves(mon);
         h.addWin(h.winButton("Done", v -> h.done()), 12);
+        if (h.team().size() < 6) h.addWin(h.winButton("Duplicate (add a copy to the team)", v -> {
+            List<Team.Set> t = h.team();
+            if (index >= t.size() || t.size() >= 6) return;
+            List<Team.Set> copy = Team.parse(Team.export(java.util.Collections.singletonList(t.get(index))));
+            if (copy.isEmpty()) return;
+            t.add(index + 1, copy.get(0));
+            h.commit(t);
+            h.done();
+        }), 12);
         h.addWin(h.winButton("Remove from team", v -> {
             List<Team.Set> t = h.team();
             if (index < t.size()) t.remove(index);

@@ -296,6 +296,15 @@ function psTip(x, y) {
   try {
     if (tt.showTooltip(el) && BattleTooltips.elem) html = BattleTooltips.elem.outerHTML;
   } catch (e) {}
+  try { // an opposing Pokémon: tell the app its species, which adds Showdown's usage stats for it
+    var f = (el.dataset.tooltip || '').split('|');
+    // as in BattleTooltips: an active slot's side index is relative to the viewpoint, a team icon's isn't
+    var fs = f[0] === 'activepokemon' ? B.sides[(+B.viewpointSwitched) ^ (+f[1])] : B.sides[+f[1]];
+    if (html && fs && fs !== B.mySide && (f[0] === 'pokemon' || f[0] === 'activepokemon')) {
+      var fp = f[0] === 'pokemon' ? fs.pokemon[+f[2]] : fs.active[+f[2]];
+      if (fp && f[3] !== 'illusion') html += '<!--foe:' + (fp.speciesForme || fp.species || '').replace(/-->/g, '') + '-->';
+    }
+  } catch (e) {}
   try { BattleTooltips.hideTooltip(); } catch (e) {}
   return html;
 }

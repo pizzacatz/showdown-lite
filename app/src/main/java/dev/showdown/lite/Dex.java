@@ -106,23 +106,13 @@ final class Dex {
             } catch (Exception ignored) { }
             ml.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
             HashMap<String, Usage> us = new HashMap<>(800);
-            try (BufferedReader r = open(app, "usage.tsv")) {
-                for (String l; (l = r.readLine()) != null; ) {
-                    String[] f = l.split("\t", -1);
-                    if (f.length < 6) continue;
-                    Usage u = new Usage();
-                    u.champions = f[0].equals("c");
-                    u.month = f[2];
-                    String[] d = f[3].split("\\|", -1);
-                    u.ability = d[0]; u.item = d[1]; u.nature = d[2];
-                    String[] sp = d[3].split("/");
-                    for (int i = 0; i < 6 && i < sp.length; i++) try { u.spread[i] = Integer.parseInt(sp[i]); } catch (Exception ignored) { }
-                    u.moves = d[4].isEmpty() ? new String[0] : d[4].split(",");
-                    u.tera = d.length > 5 ? d[5] : "";
-                    pct(f[4], u.items);
-                    pct(f[5], u.moveUse);
-                    us.put(f[0] + ":" + f[1], u);
-                }
+            try (BufferedReader r = open(app, "usage.tsv")) { readUsage(r, us); } catch (Exception ignored) { }
+            // A newer month downloaded by the app (refreshUsage) replaces the one the APK shipped with.
+            HashMap<String, Usage> dl = new HashMap<>(800);
+            java.io.File f = new java.io.File(app.getFilesDir(), "usage.tsv");
+            if (f.isFile()) try (BufferedReader r = new BufferedReader(new InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+                readUsage(r, dl);
+                if (month(dl).compareTo(month(us)) > 0) us = dl;
             } catch (Exception ignored) { }
             usage = us;
             megaStoneFor = mega;
@@ -139,6 +129,79 @@ final class Dex {
         }, "dex-load");
         t.setPriority(Thread.MIN_PRIORITY);
         t.start();
+    }
+
+    private static void readUsage(BufferedReader r, HashMap<String, Usage> us) throws java.io.IOException {
+        for (String l; (l = r.readLine()) != null; ) {
+            String[] f = l.split("\t", -1);
+            if (f.length < 6) continue;
+            Usage u = new Usage();
+            u.champions = f[0].equals("c");
+            u.month = f[2];
+            String[] d = f[3].split("\\|", -1);
+            if (d.length < 5) continue;
+            u.ability = d[0]; u.item = d[1]; u.nature = d[2];
+            String[] sp = d[3].split("/");
+            for (int i = 0; i < 6 && i < sp.length; i++) try { u.spread[i] = Integer.parseInt(sp[i]); } catch (Exception ignored) { }
+            u.moves = d[4].isEmpty() ? new String[0] : d[4].split(",");
+            u.tera = d.length > 5 ? d[5] : "";
+            pct(f[4], u.items);
+            pct(f[5], u.moveUse);
+            us.put(f[0] + ":" + f[1], u);
+        }
+    }
+
+    private static String month(HashMap<String, Usage> us) {
+        String m = "";
+        for (Usage u : us.values()) if (u.month != null && u.month.compareTo(m) > 0) m = u.month;
+        return m;
+    }
+
+    /** The month of the usage stats in use ("2026-10"), or "" before the data loads. */
+    static String usageMonth() { HashMap<String, Usage> u = usage; return u == null ? "" : month(u); }
+
+    /** Where the app fetches newer usage stats: the repo's usage.tsv, regenerated monthly by a GitHub Action. */
+    static final String USAGE_URL = "https://raw.githubusercontent.com/pizzacatz/showdown-lite/main/app/src/main/assets/usage.tsv";
+
+    /**
+     * Downloads the latest usage.tsv; if it's a newer month than the one in use, saves it (it's used from
+     * then on, also after a restart) and switches to it. done gets a message for the user (on a background thread).
+     */
+    static void refreshUsage(Context ctx, java.util.function.Consumer<String> done) {
+        Context app = ctx.getApplicationContext();
+        new Thread(() -> {
+            String msg;
+            java.net.HttpURLConnection c = null;
+            try {
+                c = (java.net.HttpURLConnection) new java.net.URL(USAGE_URL).openConnection();
+                c.setConnectTimeout(8000);
+                c.setReadTimeout(20000);
+                if (c.getResponseCode() != 200) throw new java.io.IOException("HTTP " + c.getResponseCode());
+                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                try (java.io.InputStream in = c.getInputStream()) {
+                    byte[] buf = new byte[16384];
+                    for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+                }
+                byte[] data = bo.toByteArray();
+                HashMap<String, Usage> dl = new HashMap<>(800);
+                readUsage(new BufferedReader(new InputStreamReader(new java.io.ByteArrayInputStream(data), StandardCharsets.UTF_8)), dl);
+                String now = usageMonth(), got = month(dl);
+                if (dl.size() < 50) msg = "The download didn't look like usage stats.";
+                else if (got.compareTo(now) <= 0) msg = "Up to date";
+                else {
+                    java.io.File tmp = new java.io.File(app.getFilesDir(), "usage.tsv.part");
+                    try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) { o.write(data); }
+                    if (!tmp.renameTo(new java.io.File(app.getFilesDir(), "usage.tsv"))) throw new java.io.IOException("couldn't save");
+                    usage = dl;
+                    msg = "Updated to " + got;
+                }
+            } catch (Exception e) {
+                msg = "Couldn't check for new usage stats: " + e.getMessage();
+            } finally {
+                if (c != null) c.disconnect();
+            }
+            if (done != null) done.accept(msg);
+        }, "usage-refresh").start();
     }
 
     private static BufferedReader open(Context c, String name) throws java.io.IOException {

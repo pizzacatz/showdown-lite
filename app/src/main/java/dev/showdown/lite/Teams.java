@@ -57,6 +57,72 @@ final class Teams {
         return i < 0 ? null : all.get(i);
     }
 
+    /**
+     * All teams as one text file in the teambuilder's backup format (Showdown's "Backup all teams"):
+     * "=== Name ===", a blank line, the team's export, a blank line.
+     */
+    static String backup(List<T> teams) {
+        StringBuilder b = new StringBuilder();
+        for (T t : teams) b.append("=== ").append(t.name.replace("===", "")).append(" ===\n\n").append(t.text.trim()).append("\n\n\n");
+        return b.toString();
+    }
+
+    private static final java.util.regex.Pattern HEADER = java.util.regex.Pattern.compile("^===\\s*(?:\\[([^\\]]*)\\]\\s*)?(.*?)\\s*===\\s*$");
+
+    /** Teams from a backup file (or Showdown's teambuilder backup); text with no "=== Name ===" lines is one team. */
+    static List<T> parseBackup(String text, String fallbackName) {
+        List<T> out = new ArrayList<>();
+        String name = null;
+        StringBuilder cur = new StringBuilder();
+        for (String line : text.replace("\r", "").split("\n", -1)) {
+            java.util.regex.Matcher m = HEADER.matcher(line.trim());
+            if (m.matches()) {
+                add(out, name, cur, fallbackName);
+                name = m.group(2).trim();
+                if (name.endsWith("/")) name = name.substring(0, name.length() - 1); // folder-only names
+                int slash = name.lastIndexOf('/'); // "Folder/Team" → "Team"
+                if (slash >= 0 && slash < name.length() - 1) name = name.substring(slash + 1);
+                cur.setLength(0);
+            } else cur.append(line).append('\n');
+        }
+        add(out, name, cur, fallbackName);
+        return out;
+    }
+
+    private static void add(List<T> out, String name, StringBuilder text, String fallback) {
+        String t = text.toString().trim();
+        if (t.isEmpty() || Team.parse(t).isEmpty()) return;
+        out.add(new T(name == null || name.isEmpty() ? fallback + (out.isEmpty() ? "" : " " + (out.size() + 1)) : name, t));
+    }
+
+    private static final java.util.regex.Pattern PASTE = java.util.regex.Pattern.compile("pokepast\\.es/([0-9a-fA-F]{6,})");
+
+    /** The pokepast.es paste id in a text ("https://pokepast.es/1a2b3c…"), or null. */
+    static String pasteId(String text) {
+        if (text == null) return null;
+        java.util.regex.Matcher m = PASTE.matcher(text);
+        return m.find() ? m.group(1).toLowerCase(java.util.Locale.ROOT) : null;
+    }
+
+    /** Downloads a pokepast.es paste (network: call off the main thread): {title, team text}. */
+    static String[] fetchPaste(String id) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://pokepast.es/" + id + "/json").openConnection();
+        try {
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(10000);
+            if (c.getResponseCode() != 200) throw new java.io.IOException(c.getResponseCode() == 404 ? "that paste doesn't exist" : "HTTP " + c.getResponseCode());
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            try (java.io.InputStream in = c.getInputStream()) {
+                byte[] buf = new byte[8192];
+                for (int n; (n = in.read(buf)) > 0; ) bo.write(buf, 0, n);
+            }
+            JSONObject o = new JSONObject(bo.toString("UTF-8"));
+            return new String[]{o.optString("title", "").trim(), o.optString("paste", "").replace("\r", "").replaceAll("[ \t]+\n", "\n").trim()};
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** Old builds kept one pasted team per format ("team_<formatid>"): turn each distinct one into a saved team. */
     private static void migrate(SharedPreferences p) {
         if (p.contains("teams")) return;
