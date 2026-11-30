@@ -1806,7 +1806,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
-            col.addView(Emerald.title(this, nick + st.species + (st.item.isEmpty() ? "" : "  @ " + st.item), 15));
+            col.addView(Emerald.title(this, nick + st.species + (st.item.isEmpty() ? "" : " @ " + st.item), 15));
             col.addView(Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 12));
             StringBuilder mv = new StringBuilder();
             for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }

@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.20.3
+
+- Fix: team cards put two spaces before the "@" ("Incineroar  @ Sitrus Berry"); now one, as in
+  Showdown's own text.
+
 ## 0.20.2
 
 - Team cards: stat numbers are right-aligned in their columns, with a fixed slot after each for the
