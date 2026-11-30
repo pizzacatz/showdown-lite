@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.20.1
+
+- Team cards: the stats sit in a grid of four columns, HP · Atk · Def · (blank) over (blank) · SpA ·
+  SpD · Spe, so Atk is directly over SpA and Def directly over SpD, with a gap under HP and over Spe.
+  Labels have a fixed width and the numbers are left-aligned after them, with room for the ▲ / ▼.
+
 ## 0.20.0
 
 - The team page's "Stats are: Stat Points / EVs" switch is gone (Champions teams are Stat Points). A

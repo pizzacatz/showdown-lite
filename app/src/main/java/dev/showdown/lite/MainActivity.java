@@ -1837,30 +1837,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /**
-     * Final stats in two rows of three equal columns, so Atk sits over SpA and Def over SpD:
-     *   HP 202   Atk 168▲  Def 110
-     *   SpA 90▼  SpD 112   Spe 80
-     * The raised stat is green with ▲, the lowered one red with ▼.
+     * Final stats in two rows of four equal columns, Atk directly over SpA and Def over SpD:
+     *   HP 202   Atk 183 ▲  Def 110
+     *            SpA 90 ▼   SpD 112   Spe 80
+     * Each cell is a fixed-width label then the number, left-aligned, with room for the arrow after it
+     * (raised stat green ▲, lowered red ▼).
      */
     private View statGrid(int[] st, int[] nat) {
         LinearLayout g = new LinearLayout(this);
         g.setOrientation(LinearLayout.VERTICAL);
-        for (int r = 0; r < 2; r++) {
+        int[][] rows = {{0, 1, 2, -1}, {-1, 3, 4, 5}};
+        for (int[] cells : rows) {
             LinearLayout row = Emerald.hrow(this);
-            for (int k = 0; k < 3; k++) {
-                int i = r * 3 + k;
-                boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
-                android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
-                b.append(Team.STAT_NAMES[i]).append(' ');
-                b.setSpan(new android.text.style.ForegroundColorSpan(Emerald.DIM), 0, b.length(), 0);
-                int start = b.length();
-                b.append(String.valueOf(st[i])).append(upS ? " ▲" : downS ? " ▼" : "");
-                b.setSpan(new android.text.style.ForegroundColorSpan(upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL),
-                        start, b.length(), 0);
-                b.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, b.length(), 0);
-                TextView t = Views.text(this, b, 13, Emerald.TTL, false);
-                t.setSingleLine();
-                row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            for (int i : cells) {
+                LinearLayout cell = Emerald.hrow(this);
+                if (i >= 0) {
+                    boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
+                    TextView name = Views.text(this, Team.STAT_NAMES[i], 12, Emerald.DIM, false);
+                    name.setSingleLine();
+                    cell.addView(name, new LinearLayout.LayoutParams(dp(26), -2));
+                    TextView val = Views.text(this, st[i] + (upS ? " ▲" : downS ? " ▼" : ""), 12.5f,
+                            upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL, true);
+                    val.setSingleLine();
+                    cell.addView(val, new LinearLayout.LayoutParams(0, -2, 1));
+                }
+                row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
             }
             g.addView(row);
         }
