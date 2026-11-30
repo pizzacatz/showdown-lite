@@ -78,7 +78,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6;
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7;
     private static final int REQ_REPLAY_FOLDER = 42;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
@@ -90,6 +90,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private String searchingFmt;
     private long searchStart;
     private int editIndex = -1;
+    /** Team editor state: the team's name while editing, the set open in the set editor, stats as SP or EVs. */
+    private String editName = "";
+    private SetEditor setEditor;
+    private boolean editSp = true;
+    private Runnable modeUpd;
     private boolean pickingTeam; // Teams opened from the home screen's "Change": choosing one goes straight back
 
     // views
@@ -286,7 +291,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
         if (battle == null && homeMode != M_HOME) {
-            go(homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS ? M_ACCOUNT : M_HOME);
+            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS ? M_ACCOUNT : M_HOME);
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -1424,13 +1429,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderHome() {
         // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
-        boolean keep = (homeMode == M_EDIT || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
+        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
         if (!keep) {
             homeCol.removeAllViews();
             searchTimer = null;
             switch (homeMode) {
                 case M_TEAMS: buildTeams(); break;
                 case M_EDIT: buildTeamEdit(); break;
+                case M_SET: buildSetEdit(); break;
                 case M_ACCOUNT: buildAccount(); break;
                 case M_CARD: buildCard(); break;
                 case M_REPLAYS: buildReplays(); break;
@@ -1660,9 +1666,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             edit.setPadding(dp(14), 0, dp(8), 0);
             edit.setBackground(Emerald.rowRipple());
             edit.setOnClickListener(v -> {
-                editIndex = idx;
-                teamIn.setText(t.text);
-                go(M_EDIT);
+                startEdit(idx, t.name, t.text);
             });
             top.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
             w.addView(top, Views.full(40, 0));
@@ -1686,10 +1690,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             homeCol.addView(t, Views.full(-1, 14));
         }
         LinearLayout row = Emerald.hrow(this);
-        row.addView(winButton("New team", v -> { editIndex = -1; teamIn.setText(""); go(M_EDIT); }), Views.weight(1));
+        row.addView(winButton("New team", v -> startEdit(-1, "", "")), Views.weight(1));
         LinearLayout.LayoutParams rp = Views.weight(1);
         rp.leftMargin = dp(12);
-        row.addView(winButton("Paste team", v -> { editIndex = -1; teamIn.setText(clipboard()); go(M_EDIT); }), rp);
+        row.addView(winButton("Paste team", v -> startEdit(-1, "", clipboard())), rp);
         addWin(row, 12);
         homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
         addWin(winButton("Back", v -> go(M_HOME)), 12);
@@ -1704,6 +1708,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return "";
     }
 
+    private void startEdit(int idx, String name, String text) {
+        editIndex = idx;
+        editName = name;
+        teamIn.setText(text);
+        editSp = Team.looksLikeStatPoints(Team.parse(text));
+        go(M_EDIT);
+    }
+
+    /** The team page: a card per Pokémon (tap to edit it), the stats mode, and the Showdown text. */
     private void buildTeamEdit() {
         List<Teams.T> list = Teams.all(prefs);
         boolean existing = editIndex >= 0 && editIndex < list.size();
@@ -1711,32 +1724,83 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout w = Emerald.win(this);
         w.addView(Emerald.label(this, "Name"));
         teamNameIn = field("Team name", false);
-        teamNameIn.setText(existing ? list.get(editIndex).name : "");
+        teamNameIn.setText(editName);
+        teamNameIn.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable e) { editName = e.toString(); }
+        });
         w.addView(teamNameIn, Views.full(46, 6));
-        w.addView(Emerald.label(this, "Showdown text"), Views.full(-1, 12));
+        addWin(w, 12);
+
+        // Pokémon: one card each, plus Add
+        LinearLayout mons = Emerald.win(this);
+        addWin(mons, 12);
+
+        // Stats mode
+        LinearLayout mode = Emerald.win(this);
+        mode.addView(Emerald.label(this, "Stats are"));
+        LinearLayout mr = Emerald.hrow(this);
+        mode.addView(mr, Views.full(44, 6));
+        Runnable drawMode = new Runnable() {
+            @Override public void run() {
+                mr.removeAllViews();
+                String[] names = {"Stat Points (Champions)", "EVs"};
+                for (int i = 0; i < 2; i++) {
+                    boolean on = (i == 0) == editSp;
+                    TextView t = Views.text(MainActivity.this, names[i], 14, on ? 0xFFFFFFFF : Emerald.TTL, on);
+                    t.setGravity(Gravity.CENTER);
+                    t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, 20)
+                            : Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
+                    boolean toSp = i == 0;
+                    Runnable self = this;
+                    t.setOnClickListener(v -> {
+                        if (editSp == toSp) return;
+                        editSp = toSp;
+                        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
+                        if (!sets.isEmpty()) { Team.convert(sets, toSp); teamIn.setText(Team.export(sets)); }
+                        self.run();
+                    });
+                    LinearLayout.LayoutParams p = Views.weight(1);
+                    if (i == 1) p.leftMargin = dp(8);
+                    p.height = dp(40);
+                    mr.addView(t, p);
+                }
+            }
+        };
+        drawMode.run();
+        modeUpd = drawMode;
+        mode.addView(Views.text(this, "Champions formats read the EVs line as Stat Points (32 per stat, 66 in all). "
+                + "Switching converts the numbers (1 point = 8 EVs).", 12, Emerald.DIM, false), Views.full(-1, 8));
+        addWin(mode, 12);
+
+        LinearLayout tw = Emerald.win(this);
+        tw.addView(Emerald.label(this, "Showdown text"));
         if (teamIn.getParent() != null) ((android.view.ViewGroup) teamIn.getParent()).removeView(teamIn);
         teamIn.setMinLines(10);
-        teamIn.setMaxLines(18);
-        w.addView(teamIn, Views.full(-1, 6));
-        TextView info = Views.text(this, "", 13, Emerald.DIM, false);
-        w.addView(info, Views.full(-1, 10));
-        editIcons = Emerald.hrow(this);
-        w.addView(editIcons, Views.full(52, 4));
-        teamInfoUpd = () -> {
-            List<Team.Set> t = Team.parse(teamIn.getText().toString());
-            info.setText(t.isEmpty() ? "No Pokémon found yet." : "Found " + t.size() + ": " + Team.summary(t));
-            editIcons.removeAllViews();
-            LinearLayout r = iconRow(t, 6);
-            while (r.getChildCount() > 0) { View c = r.getChildAt(0); r.removeViewAt(0); editIcons.addView(c, c.getLayoutParams()); }
-        };
-        teamInfoUpd.run();
+        teamIn.setMaxLines(Integer.MAX_VALUE); // grows with the team, so the page scrolls through all of it
+        tw.addView(teamIn, Views.full(-1, 6));
         LinearLayout row = Emerald.hrow(this);
-        row.addView(winButton("Paste", v -> teamIn.setText(clipboard())), Views.weight(1));
+        row.addView(winButton("Paste", v -> {
+            String t = clipboard();
+            editSp = Team.looksLikeStatPoints(Team.parse(t));
+            teamIn.setText(t);
+            if (modeUpd != null) modeUpd.run();
+        }), Views.weight(1));
         LinearLayout.LayoutParams cp = Views.weight(1);
         cp.leftMargin = dp(10);
-        row.addView(winButton("Clear", v -> teamIn.setText("")), cp);
-        w.addView(row, Views.full(50, 12));
-        addWin(w, 12);
+        row.addView(winButton("Copy", v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("team", teamIn.getText().toString()));
+        }), cp);
+        LinearLayout.LayoutParams cp2 = Views.weight(1);
+        cp2.leftMargin = dp(10);
+        row.addView(winButton("Clear", v -> teamIn.setText("")), cp2);
+        tw.addView(row, Views.full(50, 12));
+        addWin(tw, 12);
+
+        teamInfoUpd = () -> drawMembers(mons);
+        teamInfoUpd.run();
 
         TextView save = winButton("Save team", v -> saveTeam());
         save.setTextSize(18);
@@ -1755,11 +1819,101 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(winButton("Back", v -> go(M_TEAMS)), 12);
     }
 
+    /** The team page's Pokémon cards: icon, name, item, ability, moves and final stats; tap to edit. */
+    private void drawMembers(LinearLayout box) {
+        box.removeAllViews();
+        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
+        // Text that can't be Stat Points (a stat over 32, or over 66 in all) is EVs.
+        if (editSp && !Team.looksLikeStatPoints(sets)) { editSp = false; if (modeUpd != null) modeUpd.run(); }
+        box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6 · tap one to edit"));
+        for (int i = 0; i < sets.size(); i++) {
+            Team.Set st = sets.get(i);
+            int idx = i;
+            LinearLayout card = Emerald.hrow(this);
+            card.setBackground(Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
+            card.setPadding(dp(6), dp(8), dp(12), dp(8));
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Icons.load(iv, st.species);
+            card.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(48)));
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
+            col.addView(Emerald.title(this, nick + st.species + (st.item.isEmpty() ? "" : "  @ " + st.item), 15));
+            col.addView(Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 12));
+            StringBuilder mv = new StringBuilder();
+            for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }
+            if (mv.length() > 0) col.addView(Emerald.dim(this, mv.toString(), 12));
+            Dex.Mon mon = Dex.mon(st.species);
+            if (mon != null) col.addView(statLine(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature)), Views.full(-1, 2));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.leftMargin = dp(8);
+            card.addView(col, lp);
+            card.addView(Views.text(this, "›", 22, Emerald.DIM, false));
+            card.setClickable(true);
+            card.setOnClickListener(v -> openSet(idx));
+            box.addView(card, Views.full(-1, 8));
+        }
+        if (sets.size() < 6) {
+            TextView add = winButton("+ Add Pokémon", v -> SetEditor.pickSpecies(this, editSp, name -> {
+                List<Team.Set> t = Team.parse(teamIn.getText().toString());
+                Team.Set ns = new Team.Set();
+                ns.species = name;
+                if (!t.isEmpty()) ns.level = t.get(0).level;
+                SetEditor.changeSpecies(ns, name);
+                t.add(ns);
+                teamIn.setText(Team.export(t));
+                openSet(t.size() - 1);
+            }));
+            add.setTextColor(Emerald.VAL);
+            box.addView(add, Views.full(-1, 8));
+        }
+    }
+
+    /** "HP 202 · Atk 135 ▲ · …": raised stat green with ▲, lowered red with ▼. */
+    private TextView statLine(int[] st, int[] nat) {
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+        for (int i = 0; i < 6; i++) {
+            if (i > 0) b.append(" ");
+            int start = b.length();
+            boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
+            b.append(Team.STAT_NAMES[i]).append(' ').append(String.valueOf(st[i]));
+            if (upS) b.append("▲"); else if (downS) b.append("▼");
+            int col = upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
+            b.setSpan(new android.text.style.ForegroundColorSpan(col), start, b.length(), 0);
+        }
+        return Views.text(this, b, 12, Emerald.TTL, false); // wraps to a second line when it must
+    }
+
+    private void openSet(int idx) {
+        setEditor = new SetEditor(new SetEditor.Host() {
+            @Override public android.content.Context ctx() { return MainActivity.this; }
+            @Override public List<Team.Set> team() { return Team.parse(teamIn.getText().toString()); }
+            @Override public void commit(List<Team.Set> t) { teamIn.setText(Team.export(t)); }
+            @Override public boolean statPoints() { return editSp; }
+            @Override public void addWin(View v, int top) { MainActivity.this.addWin(v, top); }
+            @Override public TextView winButton(String l, View.OnClickListener c) { return MainActivity.this.winButton(l, c); }
+            @Override public void rebuild() {
+                int y = homeScroll.getScrollY();
+                homeCol.removeAllViews();
+                buildSetEdit();
+                homeScroll.post(() -> homeScroll.scrollTo(0, y));
+            }
+            @Override public void done() { go(M_EDIT); }
+        }, idx);
+        go(M_SET);
+    }
+
+    private void buildSetEdit() {
+        pageHeader("Edit Pokémon", editName);
+        if (setEditor != null) setEditor.build();
+    }
+
     private void saveTeam() {
         String text = teamIn.getText().toString().trim();
         if (Team.parse(text).isEmpty()) { notice("No Pokémon found in that text. Export from Showdown's teambuilder and paste it."); return; }
         List<Teams.T> list = Teams.all(prefs);
-        String name = teamNameIn.getText().toString().trim();
+        String name = editName.trim();
         if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
         int idx;
         if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; idx = editIndex; }

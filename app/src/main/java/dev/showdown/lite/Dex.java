@@ -11,16 +11,38 @@ import java.util.HashMap;
 final class Dex {
     static final class Move { String type; char cat; int bp; String acc; int prio; }
     static final class Species { String[] types; String sprite; }
+    /** Team editor data (species.tsv): base stats, abilities, Champions legality and the learnset. */
+    static final class Mon {
+        String id, name; int[] base = new int[6]; String[] abilities; boolean champ; String learn;
+        /** Move ids this species can learn (Gen 9 and Champions move pools, prevolutions included). */
+        java.util.List<String> moves() {
+            java.util.List<String> out = new java.util.ArrayList<>();
+            String[] ids = moveIds;
+            if (ids == null || learn == null) return out;
+            for (int i = 0; i + 1 < learn.length(); i += 2) {
+                int n = Integer.parseInt(learn.substring(i, i + 2), 36);
+                if (n < ids.length) out.add(ids[n]);
+            }
+            return out;
+        }
+    }
 
     private static volatile HashMap<String, Move> moves;
     private static volatile HashMap<String, Species> species;
     private static volatile HashMap<String, String> items;
+    private static volatile HashMap<String, String> moveNames;
+    private static volatile String[] moveIds;
+    private static volatile java.util.List<String> usableItems, champItems;
+    private static volatile java.util.List<Mon> mons;
+    private static volatile HashMap<String, Mon> monById;
 
     static void loadAsync(Context ctx, Runnable done) {
         Context app = ctx.getApplicationContext();
         Thread t = new Thread(() -> {
             HashMap<String, Move> m = new HashMap<>(1400);
             HashMap<String, Species> s = new HashMap<>(2000);
+            HashMap<String, String> mn = new HashMap<>(1400);
+            java.util.List<String> mid = new java.util.ArrayList<>(1000);
             try (BufferedReader r = open(app, "moves.tsv")) {
                 for (String l; (l = r.readLine()) != null; ) {
                     String[] f = l.split("\t");
@@ -28,6 +50,8 @@ final class Dex {
                     mv.type = f[1]; mv.cat = f[2].charAt(0); mv.bp = Integer.parseInt(f[3]); mv.acc = f[4];
                     mv.prio = Integer.parseInt(f[5]);
                     m.put(f[0], mv);
+                    mid.add(f[0]);
+                    if (f.length > 6) mn.put(f[0], f[6]);
                 }
             } catch (Exception ignored) { }
             try (BufferedReader r = open(app, "dex.tsv")) {
@@ -40,12 +64,40 @@ final class Dex {
                 }
             } catch (Exception ignored) { }
             HashMap<String, String> it = new HashMap<>(700);
+            java.util.List<String> ui = new java.util.ArrayList<>(400), ci = new java.util.ArrayList<>(200);
             try (BufferedReader r = open(app, "items.tsv")) {
                 for (String l; (l = r.readLine()) != null; ) {
-                    int tab = l.indexOf('\t');
-                    if (tab > 0) it.put(l.substring(0, tab), l.substring(tab + 1));
+                    String[] f = l.split("\t");
+                    if (f.length < 2) continue;
+                    it.put(f[0], f[1]);
+                    if (f.length > 2 && !f[2].isEmpty()) ui.add(f[0]);
+                    if (f.length > 2 && f[2].contains("c")) ci.add(f[0]);
                 }
             } catch (Exception ignored) { }
+            java.util.List<Mon> ml = new java.util.ArrayList<>(1100);
+            HashMap<String, Mon> mb = new HashMap<>(1500);
+            try (BufferedReader r = open(app, "species.tsv")) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    String[] f = l.split("\t", -1);
+                    if (f.length < 6) continue;
+                    Mon mo = new Mon();
+                    mo.id = f[0]; mo.name = f[1];
+                    String[] b = f[2].split(",");
+                    for (int i = 0; i < 6 && i < b.length; i++) mo.base[i] = Integer.parseInt(b[i]);
+                    mo.abilities = f[3].isEmpty() ? new String[0] : f[3].split("\\|");
+                    mo.champ = f[4].contains("c");
+                    mo.learn = f[5];
+                    ml.add(mo);
+                    mb.put(mo.id, mo);
+                }
+            } catch (Exception ignored) { }
+            ml.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+            moveNames = mn;
+            moveIds = mid.toArray(new String[0]);
+            usableItems = ui;
+            champItems = ci;
+            mons = ml;
+            monById = mb;
             moves = m;
             species = s;
             items = it;
@@ -57,6 +109,22 @@ final class Dex {
 
     private static BufferedReader open(Context c, String name) throws java.io.IOException {
         return new BufferedReader(new InputStreamReader(c.getAssets().open(name), StandardCharsets.UTF_8), 1 << 15);
+    }
+
+    static boolean loaded() { return mons != null; }
+    static java.util.List<Mon> mons() { java.util.List<Mon> l = mons; return l == null ? new java.util.ArrayList<>() : l; }
+    static Mon mon(String name) { HashMap<String, Mon> m = monById; return m == null ? null : m.get(Login.toId(name)); }
+    static String[] moveIds() { String[] a = moveIds; return a == null ? new String[0] : a; }
+    /** Items usable in Gen 9 or Champions; only Champions' when champions is set. */
+    static java.util.List<String> usableItems(boolean champions) {
+        java.util.List<String> l = champions ? champItems : usableItems;
+        return l == null ? new java.util.ArrayList<>() : l;
+    }
+    /** Move display name from an id ("fakeout" -> "Fake Out"). */
+    static String moveName(String id) {
+        HashMap<String, String> m = moveNames;
+        String n = m == null ? null : m.get(Login.toId(id));
+        return n != null ? n : id;
     }
 
     static Move move(String id) { HashMap<String, Move> m = moves; return m == null ? null : m.get(id); }

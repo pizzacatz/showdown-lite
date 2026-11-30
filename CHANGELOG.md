@@ -18,6 +18,33 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.18.0
+
+- **Team editor with controls**, laid out like VGC Dex's build editor. The team page shows a card per
+  Pokémon (icon, item, ability, nature, moves and final stats); tap one to edit it, or **+ Add
+  Pokémon**. The set editor has:
+  - the Pokémon (tap **Change** to pick another; Champions-legal ones in Stat Points mode);
+  - **held item** (searchable; Champions items only in Stat Points mode), **ability** chips, and
+    **Tera type** for EV teams;
+  - **Stat Alignment** (nature) as Raise / Lower;
+  - a slider per stat with **Min** / **Max**, the points used and left, and the **final stat**. The
+    stat the alignment raises is **green with ▲**, the one it lowers is **red with ▼** (also on the
+    team page's cards);
+  - **moves** picked from the Pokémon's learnset, shown in their type's colour with type, category,
+    power, accuracy and priority.
+  Every change is written into the team's Showdown text, which still works as before (lines the
+  editor doesn't know, such as "Gigantamax: Yes", are kept).
+- **Stat Points or EVs:** Showdown's Champions formats read the EVs line as Stat Points (32 per stat,
+  66 in all; stat = base + points + 20, HP + 75, then the alignment's ×1.1 / ×0.9). The team page
+  says which the team uses, picks it from the text (a stat over 32 or a total over 66 means EVs),
+  and can convert between them (1 point = 8 EVs). Final stats were checked against Showdown's own
+  calculation.
+- Fix: the team text box can be scrolled through. It used to stop at 18 lines and scroll inside
+  itself, which the page's own scrolling kept taking over; it now grows with the team and the page
+  scrolls. A **Copy** button sits next to Paste and Clear.
+- The app now carries base stats, abilities and learnsets for 1,052 Pokémon (Gen 9 and Champions),
+  made by `tools/gen_editor_data.js` from a Showdown server checkout.
+
 ## 0.17.0
 
 - **Pokémon info on tap-and-hold.** Long-press anything in the battle scene to get the web client's

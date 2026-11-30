@@ -1,954 +1,954 @@
-10000000voltthunderbolt	Electric	S	195	-	0
-absorb	Grass	S	20	100	0
-accelerock	Rock	P	40	100	1
-acid	Poison	S	40	100	0
-acidarmor	Poison	-	0	-	0
-aciddownpour	Poison	P	1	-	0
-acidspray	Poison	S	40	100	0
-acrobatics	Flying	P	55	100	0
-acupressure	Normal	-	0	-	0
-aerialace	Flying	P	60	-	0
-aeroblast	Flying	S	100	95	0
-afteryou	Normal	-	0	-	0
-agility	Psychic	-	0	-	0
-aircutter	Flying	S	60	95	0
-airslash	Flying	S	75	95	0
-alloutpummeling	Fighting	P	1	-	0
-alluringvoice	Fairy	S	80	100	0
-allyswitch	Psychic	-	0	-	2
-amnesia	Psychic	-	0	-	0
-anchorshot	Steel	P	80	100	0
-ancientpower	Rock	S	60	100	0
-appleacid	Grass	S	80	100	0
-aquacutter	Water	P	70	100	0
-aquajet	Water	P	40	100	1
-aquaring	Water	-	0	-	0
-aquastep	Water	P	80	100	0
-aquatail	Water	P	90	90	0
-armorcannon	Fire	S	120	100	0
-armthrust	Fighting	P	15	100	0
-aromatherapy	Grass	-	0	-	0
-aromaticmist	Fairy	-	0	-	0
-assist	Normal	-	0	-	0
-assurance	Dark	P	60	100	0
-astonish	Ghost	P	30	100	0
-astralbarrage	Ghost	S	120	100	0
-attackorder	Bug	P	90	100	0
-attract	Normal	-	0	100	0
-aurasphere	Fighting	S	80	-	0
-aurawheel	Electric	P	110	100	0
-aurorabeam	Ice	S	65	100	0
-auroraveil	Ice	-	0	-	0
-autotomize	Steel	-	0	-	0
-avalanche	Ice	P	60	100	-4
-axekick	Fighting	P	120	90	0
-babydolleyes	Fairy	-	0	100	1
-baddybad	Dark	S	80	95	0
-banefulbunker	Poison	-	0	-	4
-barbbarrage	Poison	P	60	100	0
-barrage	Normal	P	15	85	0
-barrier	Psychic	-	0	-	0
-batonpass	Normal	-	0	-	0
-beakblast	Flying	P	100	100	-3
-beatup	Dark	P	0	100	0
-behemothbash	Steel	P	100	100	0
-behemothblade	Steel	P	100	100	0
-belch	Poison	S	120	90	0
-bellydrum	Normal	-	0	-	0
-bestow	Normal	-	0	-	0
-bide	Normal	P	0	-	1
-bind	Normal	P	15	85	0
-bite	Dark	P	60	100	0
-bitterblade	Fire	P	90	100	0
-bittermalice	Ghost	S	75	100	0
-blackholeeclipse	Dark	P	1	-	0
-blastburn	Fire	S	150	90	0
-blazekick	Fire	P	85	90	0
-blazingtorque	Fire	P	80	100	0
-bleakwindstorm	Flying	S	100	80	0
-blizzard	Ice	S	110	70	0
-block	Normal	-	0	-	0
-bloodmoon	Normal	S	140	100	0
-bloomdoom	Grass	P	1	-	0
-blueflare	Fire	S	130	85	0
-bodypress	Fighting	P	80	100	0
-bodyslam	Normal	P	85	100	0
-boltbeak	Electric	P	85	100	0
-boltstrike	Electric	P	130	85	0
-boneclub	Ground	P	65	85	0
-bonemerang	Ground	P	50	90	0
-bonerush	Ground	P	25	90	0
-boomburst	Normal	S	140	100	0
-bounce	Flying	P	85	85	0
-bouncybubble	Water	S	60	100	0
-branchpoke	Grass	P	40	100	0
-bravebird	Flying	P	120	100	0
-breakingswipe	Dragon	P	60	100	0
-breakneckblitz	Normal	P	1	-	0
-brickbreak	Fighting	P	75	100	0
-brine	Water	S	65	100	0
-brutalswing	Dark	P	60	100	0
-bubble	Water	S	40	100	0
-bubblebeam	Water	S	65	100	0
-bugbite	Bug	P	60	100	0
-bugbuzz	Bug	S	90	100	0
-bulkup	Fighting	-	0	-	0
-bulldoze	Ground	P	60	100	0
-bulletpunch	Steel	P	40	100	1
-bulletseed	Grass	P	25	100	0
-burningbulwark	Fire	-	0	-	4
-burningjealousy	Fire	S	70	100	0
-burnup	Fire	S	130	100	0
-buzzybuzz	Electric	S	60	100	0
-calmmind	Psychic	-	0	-	0
-camouflage	Normal	-	0	-	0
-captivate	Normal	-	0	100	0
-catastropika	Electric	P	210	-	0
-ceaselessedge	Dark	P	65	90	0
-celebrate	Normal	-	0	-	0
-charge	Electric	-	0	-	0
-chargebeam	Electric	S	50	90	0
-charm	Fairy	-	0	100	0
-chatter	Flying	S	65	100	0
-chillingwater	Water	S	50	100	0
-chillyreception	Ice	-	0	-	0
-chipaway	Normal	P	70	100	0
-chloroblast	Grass	S	150	95	0
-circlethrow	Fighting	P	60	90	-6
-clamp	Water	P	35	85	0
-clangingscales	Dragon	S	110	100	0
-clangoroussoul	Dragon	-	0	100	0
-clangoroussoulblaze	Dragon	S	185	-	0
-clearsmog	Poison	S	50	-	0
-closecombat	Fighting	P	120	100	0
-coaching	Fighting	-	0	-	0
-coil	Poison	-	0	-	0
-collisioncourse	Fighting	P	100	100	0
-combattorque	Fighting	P	100	100	0
-cometpunch	Normal	P	18	85	0
-comeuppance	Dark	P	0	100	0
-confide	Normal	-	0	-	0
-confuseray	Ghost	-	0	100	0
-confusion	Psychic	S	50	100	0
-constrict	Normal	P	10	100	0
-continentalcrush	Rock	P	1	-	0
-conversion	Normal	-	0	-	0
-conversion2	Normal	-	0	-	0
-copycat	Normal	-	0	-	0
-coreenforcer	Dragon	S	100	100	0
-corkscrewcrash	Steel	P	1	-	0
-corrosivegas	Poison	-	0	100	0
-cosmicpower	Psychic	-	0	-	0
-cottonguard	Grass	-	0	-	0
-cottonspore	Grass	-	0	100	0
-counter	Fighting	P	0	100	-5
-courtchange	Normal	-	0	100	0
-covet	Normal	P	60	100	0
-crabhammer	Water	P	100	90	0
-craftyshield	Fairy	-	0	-	3
-crosschop	Fighting	P	100	80	0
-crosspoison	Poison	P	70	100	0
-crunch	Dark	P	80	100	0
-crushclaw	Normal	P	75	95	0
-crushgrip	Normal	P	0	100	0
-curse	Ghost	-	0	-	0
-cut	Normal	P	50	95	0
-darkestlariat	Dark	P	85	100	0
-darkpulse	Dark	S	80	100	0
-darkvoid	Dark	-	0	50	0
-dazzlinggleam	Fairy	S	80	100	0
-decorate	Fairy	-	0	-	0
-defendorder	Bug	-	0	-	0
-defensecurl	Normal	-	0	-	0
-defog	Flying	-	0	-	0
-destinybond	Ghost	-	0	-	0
-detect	Fighting	-	0	-	4
-devastatingdrake	Dragon	P	1	-	0
-diamondstorm	Rock	P	100	95	0
-dig	Ground	P	80	100	0
-direclaw	Poison	P	80	100	0
-disable	Normal	-	0	100	0
-disarmingvoice	Fairy	S	40	-	0
-discharge	Electric	S	80	100	0
-dive	Water	P	80	100	0
-dizzypunch	Normal	P	70	100	0
-doodle	Normal	-	0	100	0
-doomdesire	Steel	S	140	100	0
-doubleedge	Normal	P	120	100	0
-doublehit	Normal	P	35	90	0
-doubleironbash	Steel	P	60	100	0
-doublekick	Fighting	P	30	100	0
-doubleshock	Electric	P	120	100	0
-doubleslap	Normal	P	15	85	0
-doubleteam	Normal	-	0	-	0
-dracometeor	Dragon	S	130	90	0
-dragonascent	Flying	P	120	100	0
-dragonbreath	Dragon	S	60	100	0
-dragoncheer	Dragon	-	0	-	0
-dragonclaw	Dragon	P	80	100	0
-dragondance	Dragon	-	0	-	0
-dragondarts	Dragon	P	50	100	0
-dragonenergy	Dragon	S	150	100	0
-dragonhammer	Dragon	P	90	100	0
-dragonpulse	Dragon	S	85	100	0
-dragonrage	Dragon	S	0	100	0
-dragonrush	Dragon	P	100	75	0
-dragontail	Dragon	P	60	90	-6
-drainingkiss	Fairy	S	50	100	0
-drainpunch	Fighting	P	75	100	0
-dreameater	Psychic	S	100	100	0
-drillpeck	Flying	P	80	100	0
-drillrun	Ground	P	80	95	0
-drumbeating	Grass	P	80	100	0
-dualchop	Dragon	P	40	90	0
-dualwingbeat	Flying	P	40	90	0
-dynamaxcannon	Dragon	S	100	100	0
-dynamicpunch	Fighting	P	100	50	0
-earthpower	Ground	S	90	100	0
-earthquake	Ground	P	100	100	0
-echoedvoice	Normal	S	40	100	0
-eerieimpulse	Electric	-	0	100	0
-eeriespell	Psychic	S	80	100	0
-eggbomb	Normal	P	100	75	0
-electricterrain	Electric	-	0	-	0
-electrify	Electric	-	0	-	0
-electroball	Electric	S	0	100	0
-electrodrift	Electric	S	100	100	0
-electroshot	Electric	S	130	100	0
-electroweb	Electric	S	55	95	0
-embargo	Dark	-	0	100	0
-ember	Fire	S	40	100	0
-encore	Normal	-	0	100	0
-endeavor	Normal	P	0	100	0
-endure	Normal	-	0	-	4
-energyball	Grass	S	90	100	0
-entrainment	Normal	-	0	100	0
-eruption	Fire	S	150	100	0
-esperwing	Psychic	S	80	100	0
-eternabeam	Dragon	S	160	90	0
-expandingforce	Psychic	S	80	100	0
-explosion	Normal	P	250	100	0
-extrasensory	Psychic	S	80	100	0
-extremeevoboost	Normal	-	0	-	0
-extremespeed	Normal	P	80	100	2
-facade	Normal	P	70	100	0
-fairylock	Fairy	-	0	-	0
-fairywind	Fairy	S	40	100	0
-fakeout	Normal	P	40	100	3
-faketears	Dark	-	0	100	0
-falsesurrender	Dark	P	80	-	0
-falseswipe	Normal	P	40	100	0
-featherdance	Flying	-	0	100	0
-feint	Normal	P	30	100	2
-feintattack	Dark	P	60	-	0
-fellstinger	Bug	P	50	100	0
-ficklebeam	Dragon	S	80	100	0
-fierydance	Fire	S	80	100	0
-fierywrath	Dark	S	90	100	0
-filletaway	Normal	-	0	-	0
-finalgambit	Fighting	S	0	100	0
-fireblast	Fire	S	110	85	0
-firefang	Fire	P	65	95	0
-firelash	Fire	P	80	100	0
-firepledge	Fire	S	80	100	0
-firepunch	Fire	P	75	100	0
-firespin	Fire	S	35	85	0
-firstimpression	Bug	P	90	100	2
-fishiousrend	Water	P	85	100	0
-fissure	Ground	P	0	30	0
-flail	Normal	P	0	100	0
-flameburst	Fire	S	70	100	0
-flamecharge	Fire	P	50	100	0
-flamethrower	Fire	S	90	100	0
-flamewheel	Fire	P	60	100	0
-flareblitz	Fire	P	120	100	0
-flash	Normal	-	0	100	0
-flashcannon	Steel	S	80	100	0
-flatter	Dark	-	0	100	0
-fleurcannon	Fairy	S	130	90	0
-fling	Dark	P	0	100	0
-flipturn	Water	P	60	100	0
-floatyfall	Flying	P	90	95	0
-floralhealing	Fairy	-	0	-	0
-flowershield	Fairy	-	0	-	0
-flowertrick	Grass	P	70	-	0
-fly	Flying	P	90	95	0
-flyingpress	Fighting	P	100	95	0
-focusblast	Fighting	S	120	70	0
-focusenergy	Normal	-	0	-	0
-focuspunch	Fighting	P	150	100	-3
-followme	Normal	-	0	-	2
-forcepalm	Fighting	P	60	100	0
-foresight	Normal	-	0	-	0
-forestscurse	Grass	-	0	100	0
-foulplay	Dark	P	95	100	0
-freezedry	Ice	S	70	100	0
-freezeshock	Ice	P	140	90	0
-freezingglare	Psychic	S	90	100	0
-freezyfrost	Ice	S	100	90	0
-frenzyplant	Grass	S	150	90	0
-frostbreath	Ice	S	60	90	0
-frustration	Normal	P	0	100	0
-furyattack	Normal	P	15	85	0
-furycutter	Bug	P	40	95	0
-furyswipes	Normal	P	18	80	0
-fusionbolt	Electric	P	100	100	0
-fusionflare	Fire	S	100	100	0
-futuresight	Psychic	S	120	100	0
-gastroacid	Poison	-	0	100	0
-geargrind	Steel	P	50	85	0
-gearup	Steel	-	0	-	0
-genesissupernova	Psychic	S	185	-	0
-geomancy	Fairy	-	0	-	0
-gigadrain	Grass	S	75	100	0
-gigaimpact	Normal	P	150	90	0
-gigatonhammer	Steel	P	160	100	0
-gigavolthavoc	Electric	P	1	-	0
-glaciallance	Ice	P	120	100	0
-glaciate	Ice	S	65	95	0
-glaiverush	Dragon	P	120	100	0
-glare	Normal	-	0	100	0
-glitzyglow	Psychic	S	80	95	0
-gmaxbefuddle	Bug	P	10	-	0
-gmaxcannonade	Water	P	10	-	0
-gmaxcentiferno	Fire	P	10	-	0
-gmaxchistrike	Fighting	P	10	-	0
-gmaxcuddle	Normal	P	10	-	0
-gmaxdepletion	Dragon	P	10	-	0
-gmaxdrumsolo	Grass	P	160	-	0
-gmaxfinale	Fairy	P	10	-	0
-gmaxfireball	Fire	P	160	-	0
-gmaxfoamburst	Water	P	10	-	0
-gmaxgoldrush	Normal	P	10	-	0
-gmaxgravitas	Psychic	P	10	-	0
-gmaxhydrosnipe	Water	P	160	-	0
-gmaxmalodor	Poison	P	10	-	0
-gmaxmeltdown	Steel	P	10	-	0
-gmaxoneblow	Dark	P	10	-	0
-gmaxrapidflow	Water	P	10	-	0
-gmaxreplenish	Normal	P	10	-	0
-gmaxresonance	Ice	P	10	-	0
-gmaxsandblast	Ground	P	10	-	0
-gmaxsmite	Fairy	P	10	-	0
-gmaxsnooze	Dark	P	10	-	0
-gmaxsteelsurge	Steel	P	10	-	0
-gmaxstonesurge	Water	P	10	-	0
-gmaxstunshock	Electric	P	10	-	0
-gmaxsweetness	Grass	P	10	-	0
-gmaxtartness	Grass	P	10	-	0
-gmaxterror	Ghost	P	10	-	0
-gmaxvinelash	Grass	P	10	-	0
-gmaxvolcalith	Rock	P	10	-	0
-gmaxvoltcrash	Electric	P	10	-	0
-gmaxwildfire	Fire	P	10	-	0
-gmaxwindrage	Flying	P	10	-	0
-grassknot	Grass	S	0	100	0
-grasspledge	Grass	S	80	100	0
-grasswhistle	Grass	-	0	55	0
-grassyglide	Grass	P	55	100	0
-grassyterrain	Grass	-	0	-	0
-gravapple	Grass	P	80	100	0
-gravity	Psychic	-	0	-	0
-growl	Normal	-	0	100	0
-growth	Normal	-	0	-	0
-grudge	Ghost	-	0	-	0
-guardianofalola	Fairy	S	0	-	0
-guardsplit	Psychic	-	0	-	0
-guardswap	Psychic	-	0	-	0
-guillotine	Normal	P	0	30	0
-gunkshot	Poison	P	120	80	0
-gust	Flying	S	40	100	0
-gyroball	Steel	P	0	100	0
-hail	Ice	-	0	-	0
-hammerarm	Fighting	P	100	90	0
-happyhour	Normal	-	0	-	0
-harden	Normal	-	0	-	0
-hardpress	Steel	P	0	100	0
-haze	Ice	-	0	-	0
-headbutt	Normal	P	70	100	0
-headcharge	Normal	P	120	100	0
-headlongrush	Ground	P	120	100	0
-headsmash	Rock	P	150	80	0
-healbell	Normal	-	0	-	0
-healblock	Psychic	-	0	100	0
-healingwish	Psychic	-	0	-	0
-healorder	Bug	-	0	-	0
-healpulse	Psychic	-	0	-	0
-heartstamp	Psychic	P	60	100	0
-heartswap	Psychic	-	0	-	0
-heatcrash	Fire	P	0	100	0
-heatwave	Fire	S	95	90	0
-heavyslam	Steel	P	0	100	0
-helpinghand	Normal	-	0	-	5
-hex	Ghost	S	65	100	0
-hiddenpower	Normal	S	60	100	0
-hiddenpowerbug	Bug	S	60	100	0
-hiddenpowerdark	Dark	S	60	100	0
-hiddenpowerdragon	Dragon	S	60	100	0
-hiddenpowerelectric	Electric	S	60	100	0
-hiddenpowerfighting	Fighting	S	60	100	0
-hiddenpowerfire	Fire	S	60	100	0
-hiddenpowerflying	Flying	S	60	100	0
-hiddenpowerghost	Ghost	S	60	100	0
-hiddenpowergrass	Grass	S	60	100	0
-hiddenpowerground	Ground	S	60	100	0
-hiddenpowerice	Ice	S	60	100	0
-hiddenpowerpoison	Poison	S	60	100	0
-hiddenpowerpsychic	Psychic	S	60	100	0
-hiddenpowerrock	Rock	S	60	100	0
-hiddenpowersteel	Steel	S	60	100	0
-hiddenpowerwater	Water	S	60	100	0
-highhorsepower	Ground	P	95	95	0
-highjumpkick	Fighting	P	130	90	0
-holdback	Normal	P	40	100	0
-holdhands	Normal	-	0	-	0
-honeclaws	Dark	-	0	-	0
-hornattack	Normal	P	65	100	0
-horndrill	Normal	P	0	30	0
-hornleech	Grass	P	75	100	0
-howl	Normal	-	0	-	0
-hurricane	Flying	S	110	70	0
-hydrocannon	Water	S	150	90	0
-hydropump	Water	S	110	80	0
-hydrosteam	Water	S	80	100	0
-hydrovortex	Water	P	1	-	0
-hyperbeam	Normal	S	150	90	0
-hyperdrill	Normal	P	100	100	0
-hyperfang	Normal	P	80	90	0
-hyperspacefury	Dark	P	100	-	0
-hyperspacehole	Psychic	S	80	-	0
-hypervoice	Normal	S	90	100	0
-hypnosis	Psychic	-	0	60	0
-iceball	Ice	P	30	90	0
-icebeam	Ice	S	90	100	0
-iceburn	Ice	S	140	90	0
-icefang	Ice	P	65	95	0
-icehammer	Ice	P	100	90	0
-icepunch	Ice	P	75	100	0
-iceshard	Ice	P	40	100	1
-icespinner	Ice	P	80	100	0
-iciclecrash	Ice	P	85	90	0
-iciclespear	Ice	P	25	100	0
-icywind	Ice	S	55	95	0
-imprison	Psychic	-	0	-	0
-incinerate	Fire	S	60	100	0
-infernalparade	Ghost	S	60	100	0
-inferno	Fire	S	100	50	0
-infernooverdrive	Fire	P	1	-	0
-infestation	Bug	S	20	100	0
-ingrain	Grass	-	0	-	0
-instruct	Psychic	-	0	-	0
-iondeluge	Electric	-	0	-	1
-irondefense	Steel	-	0	-	0
-ironhead	Steel	P	80	100	0
-irontail	Steel	P	100	75	0
-ivycudgel	Grass	P	100	100	0
-jawlock	Dark	P	80	100	0
-jetpunch	Water	P	60	100	1
-judgment	Normal	S	100	100	0
-jumpkick	Fighting	P	100	95	0
-junglehealing	Grass	-	0	-	0
-karatechop	Fighting	P	50	100	0
-kinesis	Psychic	-	0	80	0
-kingsshield	Steel	-	0	-	4
-knockoff	Dark	P	65	100	0
-kowtowcleave	Dark	P	85	-	0
-landswrath	Ground	P	90	100	0
-laserfocus	Normal	-	0	-	0
-lashout	Dark	P	75	100	0
-lastresort	Normal	P	140	100	0
-lastrespects	Ghost	P	50	100	0
-lavaplume	Fire	S	80	100	0
-leafage	Grass	P	40	100	0
-leafblade	Grass	P	90	100	0
-leafstorm	Grass	S	130	90	0
-leaftornado	Grass	S	65	90	0
-leechlife	Bug	P	80	100	0
-leechseed	Grass	-	0	90	0
-leer	Normal	-	0	100	0
-letssnuggleforever	Fairy	P	190	-	0
-lick	Ghost	P	30	100	0
-lifedew	Water	-	0	-	0
-lightofruin	Fairy	S	140	90	0
-lightscreen	Psychic	-	0	-	0
-lightthatburnsthesky	Psychic	S	200	-	0
-liquidation	Water	P	85	100	0
-lockon	Normal	-	0	-	0
-lovelykiss	Normal	-	0	75	0
-lowkick	Fighting	P	0	100	0
-lowsweep	Fighting	P	65	100	0
-luckychant	Normal	-	0	-	0
-luminacrash	Psychic	S	80	100	0
-lunarblessing	Psychic	-	0	-	0
-lunardance	Psychic	-	0	-	0
-lunge	Bug	P	80	100	0
-lusterpurge	Psychic	S	95	100	0
-machpunch	Fighting	P	40	100	1
-magicalleaf	Grass	S	60	-	0
-magicaltorque	Fairy	P	100	100	0
-magiccoat	Psychic	-	0	-	4
-magicpowder	Psychic	-	0	100	0
-magicroom	Psychic	-	0	-	0
-magmastorm	Fire	S	100	75	0
-magnetbomb	Steel	P	60	-	0
-magneticflux	Electric	-	0	-	0
-magnetrise	Electric	-	0	-	0
-magnitude	Ground	P	0	100	0
-makeitrain	Steel	S	120	100	0
-maliciousmoonsault	Dark	P	180	-	0
-malignantchain	Poison	S	100	100	0
-matblock	Fighting	-	0	-	0
-matchagotcha	Grass	S	80	90	0
-maxairstream	Flying	P	10	-	0
-maxdarkness	Dark	P	10	-	0
-maxflare	Fire	P	100	-	0
-maxflutterby	Bug	P	10	-	0
-maxgeyser	Water	P	10	-	0
-maxguard	Normal	-	0	-	4
-maxhailstorm	Ice	P	10	-	0
-maxknuckle	Fighting	P	10	-	0
-maxlightning	Electric	P	10	-	0
-maxmindstorm	Psychic	P	10	-	0
-maxooze	Poison	P	10	-	0
-maxovergrowth	Grass	P	10	-	0
-maxphantasm	Ghost	P	10	-	0
-maxquake	Ground	P	10	-	0
-maxrockfall	Rock	P	10	-	0
-maxstarfall	Fairy	P	10	-	0
-maxsteelspike	Steel	P	10	-	0
-maxstrike	Normal	P	10	-	0
-maxwyrmwind	Dragon	P	10	-	0
-meanlook	Normal	-	0	-	0
-meditate	Psychic	-	0	-	0
-mefirst	Normal	-	0	-	0
-megadrain	Grass	S	40	100	0
-megahorn	Bug	P	120	85	0
-megakick	Normal	P	120	75	0
-megapunch	Normal	P	80	85	0
-memento	Dark	-	0	100	0
-menacingmoonrazemaelstrom	Ghost	S	200	-	0
-metalburst	Steel	P	0	100	0
-metalclaw	Steel	P	50	95	0
-metalsound	Steel	-	0	85	0
-meteorassault	Fighting	P	150	100	0
-meteorbeam	Rock	S	120	90	0
-meteormash	Steel	P	90	90	0
-metronome	Normal	-	0	-	0
-mightycleave	Rock	P	95	100	0
-milkdrink	Normal	-	0	-	0
-mimic	Normal	-	0	-	0
-mindblown	Fire	S	150	100	0
-mindreader	Normal	-	0	-	0
-minimize	Normal	-	0	-	0
-miracleeye	Psychic	-	0	-	0
-mirrorcoat	Psychic	S	0	100	-5
-mirrormove	Flying	-	0	-	0
-mirrorshot	Steel	S	65	85	0
-mist	Ice	-	0	-	0
-mistball	Psychic	S	95	100	0
-mistyexplosion	Fairy	S	100	100	0
-mistyterrain	Fairy	-	0	-	0
-moonblast	Fairy	S	95	100	0
-moongeistbeam	Ghost	S	100	100	0
-moonlight	Fairy	-	0	-	0
-morningsun	Normal	-	0	-	0
-mortalspin	Poison	P	30	100	0
-mountaingale	Ice	P	100	85	0
-mudbomb	Ground	S	65	85	0
-muddywater	Water	S	90	85	0
-mudshot	Ground	S	55	95	0
-mudslap	Ground	S	20	100	0
-mudsport	Ground	-	0	-	0
-multiattack	Normal	P	120	100	0
-mysticalfire	Fire	S	75	100	0
-mysticalpower	Psychic	S	70	90	0
-nastyplot	Dark	-	0	-	0
-naturalgift	Normal	P	0	100	0
-naturepower	Normal	-	0	-	0
-naturesmadness	Fairy	S	0	90	0
-needlearm	Grass	P	60	100	0
-neverendingnightmare	Ghost	P	1	-	0
-nightdaze	Dark	S	85	95	0
-nightmare	Ghost	-	0	100	0
-nightshade	Ghost	S	0	100	0
-nightslash	Dark	P	70	100	0
-nihillight	Dragon	S	100	100	0
-nobleroar	Normal	-	0	100	0
-noretreat	Fighting	-	0	-	0
-noxioustorque	Poison	P	100	100	0
-nuzzle	Electric	P	20	100	0
-oblivionwing	Flying	S	80	100	0
-obstruct	Dark	-	0	100	4
-oceanicoperetta	Water	S	195	-	0
-octazooka	Water	S	65	85	0
-octolock	Fighting	-	0	100	0
-odorsleuth	Normal	-	0	-	0
-ominouswind	Ghost	S	60	100	0
-orderup	Dragon	P	80	100	0
-originpulse	Water	S	110	85	0
-outrage	Dragon	P	120	100	0
-overdrive	Electric	S	80	100	0
-overheat	Fire	S	130	90	0
-painsplit	Normal	-	0	-	0
-paleowave	Rock	S	85	100	0
-paraboliccharge	Electric	S	65	100	0
-partingshot	Dark	-	0	100	0
-payback	Dark	P	50	100	0
-payday	Normal	P	40	100	0
-peck	Flying	P	35	100	0
-perishsong	Normal	-	0	-	0
-petalblizzard	Grass	P	90	100	0
-petaldance	Grass	S	120	100	0
-phantomforce	Ghost	P	90	100	0
-photongeyser	Psychic	S	100	100	0
-pikapapow	Electric	S	0	-	0
-pinmissile	Bug	P	25	95	0
-plasmafists	Electric	P	100	100	0
-playnice	Normal	-	0	-	0
-playrough	Fairy	P	90	90	0
-pluck	Flying	P	60	100	0
-poisonfang	Poison	P	50	100	0
-poisongas	Poison	-	0	90	0
-poisonjab	Poison	P	80	100	0
-poisonpowder	Poison	-	0	75	0
-poisonsting	Poison	P	15	100	0
-poisontail	Poison	P	50	100	0
-polarflare	Fire	S	75	100	0
-pollenpuff	Bug	S	90	100	0
-poltergeist	Ghost	P	110	90	0
-populationbomb	Normal	P	20	90	0
-pounce	Bug	P	50	100	0
-pound	Normal	P	40	100	0
-powder	Bug	-	0	100	1
-powdersnow	Ice	S	40	100	0
-powergem	Rock	S	80	100	0
-powershift	Normal	-	0	-	0
-powersplit	Psychic	-	0	-	0
-powerswap	Psychic	-	0	-	0
-powertrick	Psychic	-	0	-	0
-powertrip	Dark	P	20	100	0
-poweruppunch	Fighting	P	40	100	0
-powerwhip	Grass	P	120	85	0
-precipiceblades	Ground	P	120	85	0
-present	Normal	P	0	90	0
-prismaticlaser	Psychic	S	160	100	0
-protect	Normal	-	0	-	4
-psybeam	Psychic	S	65	100	0
-psyblade	Psychic	P	80	100	0
-psychic	Psychic	S	90	100	0
-psychicfangs	Psychic	P	85	100	0
-psychicnoise	Psychic	S	75	100	0
-psychicterrain	Psychic	-	0	-	0
-psychoboost	Psychic	S	140	90	0
-psychocut	Psychic	P	70	100	0
-psychoshift	Psychic	-	0	100	0
-psychup	Normal	-	0	-	0
-psyshieldbash	Psychic	P	70	90	0
-psyshock	Psychic	S	80	100	0
-psystrike	Psychic	S	100	100	0
-psywave	Psychic	S	0	100	0
-pulverizingpancake	Normal	P	210	-	0
-punishment	Dark	P	0	100	0
-purify	Poison	-	0	-	0
-pursuit	Dark	P	40	100	0
-pyroball	Fire	P	120	90	0
-quash	Dark	-	0	100	0
-quickattack	Normal	P	40	100	1
-quickguard	Fighting	-	0	-	3
-quiverdance	Bug	-	0	-	0
-rage	Normal	P	20	100	0
-ragefist	Ghost	P	50	100	0
-ragepowder	Bug	-	0	-	2
-ragingbull	Normal	P	90	100	0
-ragingfury	Fire	P	120	100	0
-raindance	Water	-	0	-	0
-rapidspin	Normal	P	50	100	0
-razorleaf	Grass	P	55	95	0
-razorshell	Water	P	75	95	0
-razorwind	Normal	S	80	100	0
-recover	Normal	-	0	-	0
-recycle	Normal	-	0	-	0
-reflect	Psychic	-	0	-	0
-reflecttype	Normal	-	0	-	0
-refresh	Normal	-	0	-	0
-relicsong	Normal	S	75	100	0
-rest	Psychic	-	0	-	0
-retaliate	Normal	P	70	100	0
-return	Normal	P	0	100	0
-revelationdance	Normal	S	90	100	0
-revenge	Fighting	P	60	100	-4
-reversal	Fighting	P	0	100	0
-revivalblessing	Normal	-	0	-	0
-risingvoltage	Electric	S	70	100	0
-roar	Normal	-	0	-	-6
-roaroftime	Dragon	S	150	90	0
-rockblast	Rock	P	25	90	0
-rockclimb	Normal	P	90	85	0
-rockpolish	Rock	-	0	-	0
-rockslide	Rock	P	75	90	0
-rocksmash	Fighting	P	40	100	0
-rockthrow	Rock	P	50	90	0
-rocktomb	Rock	P	60	95	0
-rockwrecker	Rock	P	150	90	0
-roleplay	Psychic	-	0	-	0
-rollingkick	Fighting	P	60	85	0
-rollout	Rock	P	30	90	0
-roost	Flying	-	0	-	0
-rototiller	Ground	-	0	-	0
-round	Normal	S	60	100	0
-ruination	Dark	S	0	90	0
-sacredfire	Fire	P	100	95	0
-sacredsword	Fighting	P	90	100	0
-safeguard	Normal	-	0	-	0
-saltcure	Rock	P	40	100	0
-sandattack	Ground	-	0	100	0
-sandsearstorm	Ground	S	100	80	0
-sandstorm	Rock	-	0	-	0
-sandtomb	Ground	P	35	85	0
-sappyseed	Grass	P	100	90	0
-savagespinout	Bug	P	1	-	0
-scald	Water	S	80	100	0
-scaleshot	Dragon	P	25	90	0
-scaryface	Normal	-	0	100	0
-scorchingsands	Ground	S	70	100	0
-scratch	Normal	P	40	100	0
-screech	Normal	-	0	85	0
-searingshot	Fire	S	100	100	0
-searingsunrazesmash	Steel	P	200	-	0
-secretpower	Normal	P	70	100	0
-secretsword	Fighting	S	85	100	0
-seedbomb	Grass	P	80	100	0
-seedflare	Grass	S	120	85	0
-seismictoss	Fighting	P	0	100	0
-selfdestruct	Normal	P	200	100	0
-shadowball	Ghost	S	80	100	0
-shadowbone	Ghost	P	85	100	0
-shadowclaw	Ghost	P	70	100	0
-shadowforce	Ghost	P	120	100	0
-shadowpunch	Ghost	P	60	-	0
-shadowsneak	Ghost	P	40	100	1
-shadowstrike	Ghost	P	80	95	0
-sharpen	Normal	-	0	-	0
-shatteredpsyche	Psychic	P	1	-	0
-shedtail	Normal	-	0	-	0
-sheercold	Ice	S	0	30	0
-shellsidearm	Poison	S	90	100	0
-shellsmash	Normal	-	0	-	0
-shelltrap	Fire	S	150	100	-3
-shelter	Steel	-	0	-	0
-shiftgear	Steel	-	0	-	0
-shockwave	Electric	S	60	-	0
-shoreup	Ground	-	0	-	0
-signalbeam	Bug	S	75	100	0
-silktrap	Bug	-	0	-	4
-silverwind	Bug	S	60	100	0
-simplebeam	Normal	-	0	100	0
-sing	Normal	-	0	55	0
-sinisterarrowraid	Ghost	P	180	-	0
-sizzlyslide	Fire	P	60	100	0
-sketch	Normal	-	0	-	0
-skillswap	Psychic	-	0	-	0
-skittersmack	Bug	P	70	90	0
-skullbash	Normal	P	130	100	0
-skyattack	Flying	P	140	90	0
-skydrop	Flying	P	60	100	0
-skyuppercut	Fighting	P	85	90	0
-slackoff	Normal	-	0	-	0
-slam	Normal	P	80	75	0
-slash	Normal	P	70	100	0
-sleeppowder	Grass	-	0	75	0
-sleeptalk	Normal	-	0	-	0
-sludge	Poison	S	65	100	0
-sludgebomb	Poison	S	90	100	0
-sludgewave	Poison	S	95	100	0
-smackdown	Rock	P	50	100	0
-smartstrike	Steel	P	70	-	0
-smellingsalts	Normal	P	70	100	0
-smog	Poison	S	30	70	0
-smokescreen	Normal	-	0	100	0
-snaptrap	Grass	P	35	100	0
-snarl	Dark	S	55	95	0
-snatch	Dark	-	0	-	4
-snipeshot	Water	S	80	100	0
-snore	Normal	S	50	100	0
-snowscape	Ice	-	0	-	0
-soak	Water	-	0	100	0
-softboiled	Normal	-	0	-	0
-solarbeam	Grass	S	120	100	0
-solarblade	Grass	P	125	100	0
-sonicboom	Normal	S	0	90	0
-soulstealing7starstrike	Ghost	P	195	-	0
-spacialrend	Dragon	S	100	95	0
-spark	Electric	P	65	100	0
-sparklingaria	Water	S	90	100	0
-sparklyswirl	Fairy	S	120	85	0
-spectralthief	Ghost	P	90	100	0
-speedswap	Psychic	-	0	-	0
-spicyextract	Grass	-	0	-	0
-spiderweb	Bug	-	0	-	0
-spikecannon	Normal	P	20	100	0
-spikes	Ground	-	0	-	0
-spikyshield	Grass	-	0	-	4
-spinout	Steel	P	100	100	0
-spiritbreak	Fairy	P	75	100	0
-spiritshackle	Ghost	P	80	100	0
-spite	Ghost	-	0	100	0
-spitup	Normal	S	0	100	0
-splash	Normal	-	0	-	0
-splinteredstormshards	Rock	P	190	-	0
-splishysplash	Water	S	90	100	0
-spore	Grass	-	0	100	0
-spotlight	Normal	-	0	-	3
-springtidestorm	Fairy	S	100	80	0
-stealthrock	Rock	-	0	-	0
-steameruption	Water	S	110	95	0
-steamroller	Bug	P	65	100	0
-steelbeam	Steel	S	140	95	0
-steelroller	Steel	P	130	100	0
-steelwing	Steel	P	70	90	0
-stickyweb	Bug	-	0	-	0
-stockpile	Normal	-	0	-	0
-stokedsparksurfer	Electric	S	175	-	0
-stomp	Normal	P	65	100	0
-stompingtantrum	Ground	P	75	100	0
-stoneaxe	Rock	P	65	90	0
-stoneedge	Rock	P	100	80	0
-storedpower	Psychic	S	20	100	0
-stormthrow	Fighting	P	60	100	0
-strangesteam	Fairy	S	90	95	0
-strength	Normal	P	80	100	0
-strengthsap	Grass	-	0	100	0
-stringshot	Bug	-	0	95	0
-struggle	Normal	P	50	-	0
-strugglebug	Bug	S	50	100	0
-stuffcheeks	Normal	-	0	-	0
-stunspore	Grass	-	0	75	0
-submission	Fighting	P	80	80	0
-substitute	Normal	-	0	-	0
-subzeroslammer	Ice	P	1	-	0
-suckerpunch	Dark	P	70	100	1
-sunnyday	Fire	-	0	-	0
-sunsteelstrike	Steel	P	100	100	0
-supercellslam	Electric	P	100	95	0
-superfang	Normal	P	0	90	0
-superpower	Fighting	P	120	100	0
-supersonic	Normal	-	0	55	0
-supersonicskystrike	Flying	P	1	-	0
-surf	Water	S	90	100	0
-surgingstrikes	Water	P	25	100	0
-swagger	Normal	-	0	85	0
-swallow	Normal	-	0	-	0
-sweetkiss	Fairy	-	0	75	0
-sweetscent	Normal	-	0	100	0
-swift	Normal	S	60	-	0
-switcheroo	Dark	-	0	100	0
-swordsdance	Normal	-	0	-	0
-synchronoise	Psychic	S	120	100	0
-synthesis	Grass	-	0	-	0
-syrupbomb	Grass	S	60	85	0
-tachyoncutter	Steel	S	50	-	0
-tackle	Normal	P	40	100	0
-tailglow	Bug	-	0	-	0
-tailslap	Normal	P	25	85	0
-tailwhip	Normal	-	0	100	0
-tailwind	Flying	-	0	-	0
-takedown	Normal	P	90	85	0
-takeheart	Psychic	-	0	-	0
-tarshot	Rock	-	0	100	0
-taunt	Dark	-	0	100	0
-tearfullook	Normal	-	0	-	0
-teatime	Normal	-	0	-	0
-technoblast	Normal	S	120	100	0
-tectonicrage	Ground	P	1	-	0
-teeterdance	Normal	-	0	100	0
-telekinesis	Psychic	-	0	-	0
-teleport	Psychic	-	0	-	-6
-temperflare	Fire	P	75	100	0
-terablast	Normal	S	80	100	0
-terastarstorm	Normal	S	120	100	0
-terrainpulse	Normal	S	50	100	0
-thief	Dark	P	60	100	0
-thousandarrows	Ground	P	90	100	0
-thousandwaves	Ground	P	90	100	0
-thrash	Normal	P	120	100	0
-throatchop	Dark	P	80	100	0
-thunder	Electric	S	110	70	0
-thunderbolt	Electric	S	90	100	0
-thundercage	Electric	S	80	90	0
-thunderclap	Electric	S	70	100	1
-thunderfang	Electric	P	65	95	0
-thunderouskick	Fighting	P	90	100	0
-thunderpunch	Electric	P	75	100	0
-thundershock	Electric	S	40	100	0
-thunderwave	Electric	-	0	90	0
-tickle	Normal	-	0	100	0
-tidyup	Normal	-	0	-	0
-topsyturvy	Dark	-	0	-	0
-torchsong	Fire	S	80	100	0
-torment	Dark	-	0	100	0
-toxic	Poison	-	0	90	0
-toxicspikes	Poison	-	0	-	0
-toxicthread	Poison	-	0	100	0
-trailblaze	Grass	P	50	100	0
-transform	Normal	-	0	-	0
-triattack	Normal	S	80	100	0
-trick	Psychic	-	0	100	0
-trickortreat	Ghost	-	0	100	0
-trickroom	Psychic	-	0	-	-7
-triplearrows	Fighting	P	90	100	0
-tripleaxel	Ice	P	20	90	0
-tripledive	Water	P	30	95	0
-triplekick	Fighting	P	10	90	0
-tropkick	Grass	P	70	100	0
-trumpcard	Normal	S	0	-	0
-twinbeam	Psychic	S	40	100	0
-twineedle	Bug	P	25	100	0
-twinkletackle	Fairy	P	1	-	0
-twister	Dragon	S	40	100	0
-upperhand	Fighting	P	65	100	3
-uproar	Normal	S	90	100	0
-uturn	Bug	P	70	100	0
-vacuumwave	Fighting	S	40	100	1
-vcreate	Fire	P	180	95	0
-veeveevolley	Normal	P	0	-	0
-venomdrench	Poison	-	0	100	0
-venoshock	Poison	S	65	100	0
-victorydance	Fighting	-	0	-	0
-vinewhip	Grass	P	45	100	0
-visegrip	Normal	P	55	100	0
-vitalthrow	Fighting	P	70	-	-1
-voltswitch	Electric	S	70	100	0
-volttackle	Electric	P	120	100	0
-wakeupslap	Fighting	P	70	100	0
-waterfall	Water	P	80	100	0
-watergun	Water	S	40	100	0
-waterpledge	Water	S	80	100	0
-waterpulse	Water	S	60	100	0
-watershuriken	Water	S	15	100	1
-watersport	Water	-	0	-	0
-waterspout	Water	S	150	100	0
-wavecrash	Water	P	120	100	0
-weatherball	Normal	S	50	100	0
-whirlpool	Water	S	35	85	0
-whirlwind	Normal	-	0	-	-6
-wickedblow	Dark	P	75	100	0
-wickedtorque	Dark	P	80	100	0
-wideguard	Rock	-	0	-	3
-wildboltstorm	Electric	S	100	80	0
-wildcharge	Electric	P	90	100	0
-willowisp	Fire	-	0	85	0
-wingattack	Flying	P	60	100	0
-wish	Normal	-	0	-	0
-withdraw	Water	-	0	-	0
-wonderroom	Psychic	-	0	-	0
-woodhammer	Grass	P	120	100	0
-workup	Normal	-	0	-	0
-worryseed	Grass	-	0	100	0
-wrap	Normal	P	15	90	0
-wringout	Normal	S	0	100	0
-xscissor	Bug	P	80	100	0
-yawn	Normal	-	0	-	0
-zapcannon	Electric	S	120	50	0
-zenheadbutt	Psychic	P	80	90	0
-zingzap	Electric	P	80	100	0
-zippyzap	Electric	P	80	100	2
+10000000voltthunderbolt	Electric	S	195	-	0	10,000,000 Volt Thunderbolt
+absorb	Grass	S	20	100	0	Absorb
+accelerock	Rock	P	40	100	1	Accelerock
+acid	Poison	S	40	100	0	Acid
+acidarmor	Poison	-	0	-	0	Acid Armor
+aciddownpour	Poison	P	1	-	0	Acid Downpour
+acidspray	Poison	S	40	100	0	Acid Spray
+acrobatics	Flying	P	55	100	0	Acrobatics
+acupressure	Normal	-	0	-	0	Acupressure
+aerialace	Flying	P	60	-	0	Aerial Ace
+aeroblast	Flying	S	100	95	0	Aeroblast
+afteryou	Normal	-	0	-	0	After You
+agility	Psychic	-	0	-	0	Agility
+aircutter	Flying	S	60	95	0	Air Cutter
+airslash	Flying	S	75	95	0	Air Slash
+alloutpummeling	Fighting	P	1	-	0	All-Out Pummeling
+alluringvoice	Fairy	S	80	100	0	Alluring Voice
+allyswitch	Psychic	-	0	-	2	Ally Switch
+amnesia	Psychic	-	0	-	0	Amnesia
+anchorshot	Steel	P	80	100	0	Anchor Shot
+ancientpower	Rock	S	60	100	0	Ancient Power
+appleacid	Grass	S	80	100	0	Apple Acid
+aquacutter	Water	P	70	100	0	Aqua Cutter
+aquajet	Water	P	40	100	1	Aqua Jet
+aquaring	Water	-	0	-	0	Aqua Ring
+aquastep	Water	P	80	100	0	Aqua Step
+aquatail	Water	P	90	90	0	Aqua Tail
+armorcannon	Fire	S	120	100	0	Armor Cannon
+armthrust	Fighting	P	15	100	0	Arm Thrust
+aromatherapy	Grass	-	0	-	0	Aromatherapy
+aromaticmist	Fairy	-	0	-	0	Aromatic Mist
+assist	Normal	-	0	-	0	Assist
+assurance	Dark	P	60	100	0	Assurance
+astonish	Ghost	P	30	100	0	Astonish
+astralbarrage	Ghost	S	120	100	0	Astral Barrage
+attackorder	Bug	P	90	100	0	Attack Order
+attract	Normal	-	0	100	0	Attract
+aurasphere	Fighting	S	80	-	0	Aura Sphere
+aurawheel	Electric	P	110	100	0	Aura Wheel
+aurorabeam	Ice	S	65	100	0	Aurora Beam
+auroraveil	Ice	-	0	-	0	Aurora Veil
+autotomize	Steel	-	0	-	0	Autotomize
+avalanche	Ice	P	60	100	-4	Avalanche
+axekick	Fighting	P	120	90	0	Axe Kick
+babydolleyes	Fairy	-	0	100	1	Baby-Doll Eyes
+baddybad	Dark	S	80	95	0	Baddy Bad
+banefulbunker	Poison	-	0	-	4	Baneful Bunker
+barbbarrage	Poison	P	60	100	0	Barb Barrage
+barrage	Normal	P	15	85	0	Barrage
+barrier	Psychic	-	0	-	0	Barrier
+batonpass	Normal	-	0	-	0	Baton Pass
+beakblast	Flying	P	100	100	-3	Beak Blast
+beatup	Dark	P	0	100	0	Beat Up
+behemothbash	Steel	P	100	100	0	Behemoth Bash
+behemothblade	Steel	P	100	100	0	Behemoth Blade
+belch	Poison	S	120	90	0	Belch
+bellydrum	Normal	-	0	-	0	Belly Drum
+bestow	Normal	-	0	-	0	Bestow
+bide	Normal	P	0	-	1	Bide
+bind	Normal	P	15	85	0	Bind
+bite	Dark	P	60	100	0	Bite
+bitterblade	Fire	P	90	100	0	Bitter Blade
+bittermalice	Ghost	S	75	100	0	Bitter Malice
+blackholeeclipse	Dark	P	1	-	0	Black Hole Eclipse
+blastburn	Fire	S	150	90	0	Blast Burn
+blazekick	Fire	P	85	90	0	Blaze Kick
+blazingtorque	Fire	P	80	100	0	Blazing Torque
+bleakwindstorm	Flying	S	100	80	0	Bleakwind Storm
+blizzard	Ice	S	110	70	0	Blizzard
+block	Normal	-	0	-	0	Block
+bloodmoon	Normal	S	140	100	0	Blood Moon
+bloomdoom	Grass	P	1	-	0	Bloom Doom
+blueflare	Fire	S	130	85	0	Blue Flare
+bodypress	Fighting	P	80	100	0	Body Press
+bodyslam	Normal	P	85	100	0	Body Slam
+boltbeak	Electric	P	85	100	0	Bolt Beak
+boltstrike	Electric	P	130	85	0	Bolt Strike
+boneclub	Ground	P	65	85	0	Bone Club
+bonemerang	Ground	P	50	90	0	Bonemerang
+bonerush	Ground	P	25	90	0	Bone Rush
+boomburst	Normal	S	140	100	0	Boomburst
+bounce	Flying	P	85	85	0	Bounce
+bouncybubble	Water	S	60	100	0	Bouncy Bubble
+branchpoke	Grass	P	40	100	0	Branch Poke
+bravebird	Flying	P	120	100	0	Brave Bird
+breakingswipe	Dragon	P	60	100	0	Breaking Swipe
+breakneckblitz	Normal	P	1	-	0	Breakneck Blitz
+brickbreak	Fighting	P	75	100	0	Brick Break
+brine	Water	S	65	100	0	Brine
+brutalswing	Dark	P	60	100	0	Brutal Swing
+bubble	Water	S	40	100	0	Bubble
+bubblebeam	Water	S	65	100	0	Bubble Beam
+bugbite	Bug	P	60	100	0	Bug Bite
+bugbuzz	Bug	S	90	100	0	Bug Buzz
+bulkup	Fighting	-	0	-	0	Bulk Up
+bulldoze	Ground	P	60	100	0	Bulldoze
+bulletpunch	Steel	P	40	100	1	Bullet Punch
+bulletseed	Grass	P	25	100	0	Bullet Seed
+burningbulwark	Fire	-	0	-	4	Burning Bulwark
+burningjealousy	Fire	S	70	100	0	Burning Jealousy
+burnup	Fire	S	130	100	0	Burn Up
+buzzybuzz	Electric	S	60	100	0	Buzzy Buzz
+calmmind	Psychic	-	0	-	0	Calm Mind
+camouflage	Normal	-	0	-	0	Camouflage
+captivate	Normal	-	0	100	0	Captivate
+catastropika	Electric	P	210	-	0	Catastropika
+ceaselessedge	Dark	P	65	90	0	Ceaseless Edge
+celebrate	Normal	-	0	-	0	Celebrate
+charge	Electric	-	0	-	0	Charge
+chargebeam	Electric	S	50	90	0	Charge Beam
+charm	Fairy	-	0	100	0	Charm
+chatter	Flying	S	65	100	0	Chatter
+chillingwater	Water	S	50	100	0	Chilling Water
+chillyreception	Ice	-	0	-	0	Chilly Reception
+chipaway	Normal	P	70	100	0	Chip Away
+chloroblast	Grass	S	150	95	0	Chloroblast
+circlethrow	Fighting	P	60	90	-6	Circle Throw
+clamp	Water	P	35	85	0	Clamp
+clangingscales	Dragon	S	110	100	0	Clanging Scales
+clangoroussoul	Dragon	-	0	100	0	Clangorous Soul
+clangoroussoulblaze	Dragon	S	185	-	0	Clangorous Soulblaze
+clearsmog	Poison	S	50	-	0	Clear Smog
+closecombat	Fighting	P	120	100	0	Close Combat
+coaching	Fighting	-	0	-	0	Coaching
+coil	Poison	-	0	-	0	Coil
+collisioncourse	Fighting	P	100	100	0	Collision Course
+combattorque	Fighting	P	100	100	0	Combat Torque
+cometpunch	Normal	P	18	85	0	Comet Punch
+comeuppance	Dark	P	0	100	0	Comeuppance
+confide	Normal	-	0	-	0	Confide
+confuseray	Ghost	-	0	100	0	Confuse Ray
+confusion	Psychic	S	50	100	0	Confusion
+constrict	Normal	P	10	100	0	Constrict
+continentalcrush	Rock	P	1	-	0	Continental Crush
+conversion	Normal	-	0	-	0	Conversion
+conversion2	Normal	-	0	-	0	Conversion 2
+copycat	Normal	-	0	-	0	Copycat
+coreenforcer	Dragon	S	100	100	0	Core Enforcer
+corkscrewcrash	Steel	P	1	-	0	Corkscrew Crash
+corrosivegas	Poison	-	0	100	0	Corrosive Gas
+cosmicpower	Psychic	-	0	-	0	Cosmic Power
+cottonguard	Grass	-	0	-	0	Cotton Guard
+cottonspore	Grass	-	0	100	0	Cotton Spore
+counter	Fighting	P	0	100	-5	Counter
+courtchange	Normal	-	0	100	0	Court Change
+covet	Normal	P	60	100	0	Covet
+crabhammer	Water	P	100	90	0	Crabhammer
+craftyshield	Fairy	-	0	-	3	Crafty Shield
+crosschop	Fighting	P	100	80	0	Cross Chop
+crosspoison	Poison	P	70	100	0	Cross Poison
+crunch	Dark	P	80	100	0	Crunch
+crushclaw	Normal	P	75	95	0	Crush Claw
+crushgrip	Normal	P	0	100	0	Crush Grip
+curse	Ghost	-	0	-	0	Curse
+cut	Normal	P	50	95	0	Cut
+darkestlariat	Dark	P	85	100	0	Darkest Lariat
+darkpulse	Dark	S	80	100	0	Dark Pulse
+darkvoid	Dark	-	0	50	0	Dark Void
+dazzlinggleam	Fairy	S	80	100	0	Dazzling Gleam
+decorate	Fairy	-	0	-	0	Decorate
+defendorder	Bug	-	0	-	0	Defend Order
+defensecurl	Normal	-	0	-	0	Defense Curl
+defog	Flying	-	0	-	0	Defog
+destinybond	Ghost	-	0	-	0	Destiny Bond
+detect	Fighting	-	0	-	4	Detect
+devastatingdrake	Dragon	P	1	-	0	Devastating Drake
+diamondstorm	Rock	P	100	95	0	Diamond Storm
+dig	Ground	P	80	100	0	Dig
+direclaw	Poison	P	80	100	0	Dire Claw
+disable	Normal	-	0	100	0	Disable
+disarmingvoice	Fairy	S	40	-	0	Disarming Voice
+discharge	Electric	S	80	100	0	Discharge
+dive	Water	P	80	100	0	Dive
+dizzypunch	Normal	P	70	100	0	Dizzy Punch
+doodle	Normal	-	0	100	0	Doodle
+doomdesire	Steel	S	140	100	0	Doom Desire
+doubleedge	Normal	P	120	100	0	Double-Edge
+doublehit	Normal	P	35	90	0	Double Hit
+doubleironbash	Steel	P	60	100	0	Double Iron Bash
+doublekick	Fighting	P	30	100	0	Double Kick
+doubleshock	Electric	P	120	100	0	Double Shock
+doubleslap	Normal	P	15	85	0	Double Slap
+doubleteam	Normal	-	0	-	0	Double Team
+dracometeor	Dragon	S	130	90	0	Draco Meteor
+dragonascent	Flying	P	120	100	0	Dragon Ascent
+dragonbreath	Dragon	S	60	100	0	Dragon Breath
+dragoncheer	Dragon	-	0	-	0	Dragon Cheer
+dragonclaw	Dragon	P	80	100	0	Dragon Claw
+dragondance	Dragon	-	0	-	0	Dragon Dance
+dragondarts	Dragon	P	50	100	0	Dragon Darts
+dragonenergy	Dragon	S	150	100	0	Dragon Energy
+dragonhammer	Dragon	P	90	100	0	Dragon Hammer
+dragonpulse	Dragon	S	85	100	0	Dragon Pulse
+dragonrage	Dragon	S	0	100	0	Dragon Rage
+dragonrush	Dragon	P	100	75	0	Dragon Rush
+dragontail	Dragon	P	60	90	-6	Dragon Tail
+drainingkiss	Fairy	S	50	100	0	Draining Kiss
+drainpunch	Fighting	P	75	100	0	Drain Punch
+dreameater	Psychic	S	100	100	0	Dream Eater
+drillpeck	Flying	P	80	100	0	Drill Peck
+drillrun	Ground	P	80	95	0	Drill Run
+drumbeating	Grass	P	80	100	0	Drum Beating
+dualchop	Dragon	P	40	90	0	Dual Chop
+dualwingbeat	Flying	P	40	90	0	Dual Wingbeat
+dynamaxcannon	Dragon	S	100	100	0	Dynamax Cannon
+dynamicpunch	Fighting	P	100	50	0	Dynamic Punch
+earthpower	Ground	S	90	100	0	Earth Power
+earthquake	Ground	P	100	100	0	Earthquake
+echoedvoice	Normal	S	40	100	0	Echoed Voice
+eerieimpulse	Electric	-	0	100	0	Eerie Impulse
+eeriespell	Psychic	S	80	100	0	Eerie Spell
+eggbomb	Normal	P	100	75	0	Egg Bomb
+electricterrain	Electric	-	0	-	0	Electric Terrain
+electrify	Electric	-	0	-	0	Electrify
+electroball	Electric	S	0	100	0	Electro Ball
+electrodrift	Electric	S	100	100	0	Electro Drift
+electroshot	Electric	S	130	100	0	Electro Shot
+electroweb	Electric	S	55	95	0	Electroweb
+embargo	Dark	-	0	100	0	Embargo
+ember	Fire	S	40	100	0	Ember
+encore	Normal	-	0	100	0	Encore
+endeavor	Normal	P	0	100	0	Endeavor
+endure	Normal	-	0	-	4	Endure
+energyball	Grass	S	90	100	0	Energy Ball
+entrainment	Normal	-	0	100	0	Entrainment
+eruption	Fire	S	150	100	0	Eruption
+esperwing	Psychic	S	80	100	0	Esper Wing
+eternabeam	Dragon	S	160	90	0	Eternabeam
+expandingforce	Psychic	S	80	100	0	Expanding Force
+explosion	Normal	P	250	100	0	Explosion
+extrasensory	Psychic	S	80	100	0	Extrasensory
+extremeevoboost	Normal	-	0	-	0	Extreme Evoboost
+extremespeed	Normal	P	80	100	2	Extreme Speed
+facade	Normal	P	70	100	0	Facade
+fairylock	Fairy	-	0	-	0	Fairy Lock
+fairywind	Fairy	S	40	100	0	Fairy Wind
+fakeout	Normal	P	40	100	3	Fake Out
+faketears	Dark	-	0	100	0	Fake Tears
+falsesurrender	Dark	P	80	-	0	False Surrender
+falseswipe	Normal	P	40	100	0	False Swipe
+featherdance	Flying	-	0	100	0	Feather Dance
+feint	Normal	P	30	100	2	Feint
+feintattack	Dark	P	60	-	0	Feint Attack
+fellstinger	Bug	P	50	100	0	Fell Stinger
+ficklebeam	Dragon	S	80	100	0	Fickle Beam
+fierydance	Fire	S	80	100	0	Fiery Dance
+fierywrath	Dark	S	90	100	0	Fiery Wrath
+filletaway	Normal	-	0	-	0	Fillet Away
+finalgambit	Fighting	S	0	100	0	Final Gambit
+fireblast	Fire	S	110	85	0	Fire Blast
+firefang	Fire	P	65	95	0	Fire Fang
+firelash	Fire	P	80	100	0	Fire Lash
+firepledge	Fire	S	80	100	0	Fire Pledge
+firepunch	Fire	P	75	100	0	Fire Punch
+firespin	Fire	S	35	85	0	Fire Spin
+firstimpression	Bug	P	90	100	2	First Impression
+fishiousrend	Water	P	85	100	0	Fishious Rend
+fissure	Ground	P	0	30	0	Fissure
+flail	Normal	P	0	100	0	Flail
+flameburst	Fire	S	70	100	0	Flame Burst
+flamecharge	Fire	P	50	100	0	Flame Charge
+flamethrower	Fire	S	90	100	0	Flamethrower
+flamewheel	Fire	P	60	100	0	Flame Wheel
+flareblitz	Fire	P	120	100	0	Flare Blitz
+flash	Normal	-	0	100	0	Flash
+flashcannon	Steel	S	80	100	0	Flash Cannon
+flatter	Dark	-	0	100	0	Flatter
+fleurcannon	Fairy	S	130	90	0	Fleur Cannon
+fling	Dark	P	0	100	0	Fling
+flipturn	Water	P	60	100	0	Flip Turn
+floatyfall	Flying	P	90	95	0	Floaty Fall
+floralhealing	Fairy	-	0	-	0	Floral Healing
+flowershield	Fairy	-	0	-	0	Flower Shield
+flowertrick	Grass	P	70	-	0	Flower Trick
+fly	Flying	P	90	95	0	Fly
+flyingpress	Fighting	P	100	95	0	Flying Press
+focusblast	Fighting	S	120	70	0	Focus Blast
+focusenergy	Normal	-	0	-	0	Focus Energy
+focuspunch	Fighting	P	150	100	-3	Focus Punch
+followme	Normal	-	0	-	2	Follow Me
+forcepalm	Fighting	P	60	100	0	Force Palm
+foresight	Normal	-	0	-	0	Foresight
+forestscurse	Grass	-	0	100	0	Forest's Curse
+foulplay	Dark	P	95	100	0	Foul Play
+freezedry	Ice	S	70	100	0	Freeze-Dry
+freezeshock	Ice	P	140	90	0	Freeze Shock
+freezingglare	Psychic	S	90	100	0	Freezing Glare
+freezyfrost	Ice	S	100	90	0	Freezy Frost
+frenzyplant	Grass	S	150	90	0	Frenzy Plant
+frostbreath	Ice	S	60	90	0	Frost Breath
+frustration	Normal	P	0	100	0	Frustration
+furyattack	Normal	P	15	85	0	Fury Attack
+furycutter	Bug	P	40	95	0	Fury Cutter
+furyswipes	Normal	P	18	80	0	Fury Swipes
+fusionbolt	Electric	P	100	100	0	Fusion Bolt
+fusionflare	Fire	S	100	100	0	Fusion Flare
+futuresight	Psychic	S	120	100	0	Future Sight
+gastroacid	Poison	-	0	100	0	Gastro Acid
+geargrind	Steel	P	50	85	0	Gear Grind
+gearup	Steel	-	0	-	0	Gear Up
+genesissupernova	Psychic	S	185	-	0	Genesis Supernova
+geomancy	Fairy	-	0	-	0	Geomancy
+gigadrain	Grass	S	75	100	0	Giga Drain
+gigaimpact	Normal	P	150	90	0	Giga Impact
+gigatonhammer	Steel	P	160	100	0	Gigaton Hammer
+gigavolthavoc	Electric	P	1	-	0	Gigavolt Havoc
+glaciallance	Ice	P	120	100	0	Glacial Lance
+glaciate	Ice	S	65	95	0	Glaciate
+glaiverush	Dragon	P	120	100	0	Glaive Rush
+glare	Normal	-	0	100	0	Glare
+glitzyglow	Psychic	S	80	95	0	Glitzy Glow
+gmaxbefuddle	Bug	P	10	-	0	G-Max Befuddle
+gmaxcannonade	Water	P	10	-	0	G-Max Cannonade
+gmaxcentiferno	Fire	P	10	-	0	G-Max Centiferno
+gmaxchistrike	Fighting	P	10	-	0	G-Max Chi Strike
+gmaxcuddle	Normal	P	10	-	0	G-Max Cuddle
+gmaxdepletion	Dragon	P	10	-	0	G-Max Depletion
+gmaxdrumsolo	Grass	P	160	-	0	G-Max Drum Solo
+gmaxfinale	Fairy	P	10	-	0	G-Max Finale
+gmaxfireball	Fire	P	160	-	0	G-Max Fireball
+gmaxfoamburst	Water	P	10	-	0	G-Max Foam Burst
+gmaxgoldrush	Normal	P	10	-	0	G-Max Gold Rush
+gmaxgravitas	Psychic	P	10	-	0	G-Max Gravitas
+gmaxhydrosnipe	Water	P	160	-	0	G-Max Hydrosnipe
+gmaxmalodor	Poison	P	10	-	0	G-Max Malodor
+gmaxmeltdown	Steel	P	10	-	0	G-Max Meltdown
+gmaxoneblow	Dark	P	10	-	0	G-Max One Blow
+gmaxrapidflow	Water	P	10	-	0	G-Max Rapid Flow
+gmaxreplenish	Normal	P	10	-	0	G-Max Replenish
+gmaxresonance	Ice	P	10	-	0	G-Max Resonance
+gmaxsandblast	Ground	P	10	-	0	G-Max Sandblast
+gmaxsmite	Fairy	P	10	-	0	G-Max Smite
+gmaxsnooze	Dark	P	10	-	0	G-Max Snooze
+gmaxsteelsurge	Steel	P	10	-	0	G-Max Steelsurge
+gmaxstonesurge	Water	P	10	-	0	G-Max Stonesurge
+gmaxstunshock	Electric	P	10	-	0	G-Max Stun Shock
+gmaxsweetness	Grass	P	10	-	0	G-Max Sweetness
+gmaxtartness	Grass	P	10	-	0	G-Max Tartness
+gmaxterror	Ghost	P	10	-	0	G-Max Terror
+gmaxvinelash	Grass	P	10	-	0	G-Max Vine Lash
+gmaxvolcalith	Rock	P	10	-	0	G-Max Volcalith
+gmaxvoltcrash	Electric	P	10	-	0	G-Max Volt Crash
+gmaxwildfire	Fire	P	10	-	0	G-Max Wildfire
+gmaxwindrage	Flying	P	10	-	0	G-Max Wind Rage
+grassknot	Grass	S	0	100	0	Grass Knot
+grasspledge	Grass	S	80	100	0	Grass Pledge
+grasswhistle	Grass	-	0	55	0	Grass Whistle
+grassyglide	Grass	P	55	100	0	Grassy Glide
+grassyterrain	Grass	-	0	-	0	Grassy Terrain
+gravapple	Grass	P	80	100	0	Grav Apple
+gravity	Psychic	-	0	-	0	Gravity
+growl	Normal	-	0	100	0	Growl
+growth	Normal	-	0	-	0	Growth
+grudge	Ghost	-	0	-	0	Grudge
+guardianofalola	Fairy	S	0	-	0	Guardian of Alola
+guardsplit	Psychic	-	0	-	0	Guard Split
+guardswap	Psychic	-	0	-	0	Guard Swap
+guillotine	Normal	P	0	30	0	Guillotine
+gunkshot	Poison	P	120	80	0	Gunk Shot
+gust	Flying	S	40	100	0	Gust
+gyroball	Steel	P	0	100	0	Gyro Ball
+hail	Ice	-	0	-	0	Hail
+hammerarm	Fighting	P	100	90	0	Hammer Arm
+happyhour	Normal	-	0	-	0	Happy Hour
+harden	Normal	-	0	-	0	Harden
+hardpress	Steel	P	0	100	0	Hard Press
+haze	Ice	-	0	-	0	Haze
+headbutt	Normal	P	70	100	0	Headbutt
+headcharge	Normal	P	120	100	0	Head Charge
+headlongrush	Ground	P	120	100	0	Headlong Rush
+headsmash	Rock	P	150	80	0	Head Smash
+healbell	Normal	-	0	-	0	Heal Bell
+healblock	Psychic	-	0	100	0	Heal Block
+healingwish	Psychic	-	0	-	0	Healing Wish
+healorder	Bug	-	0	-	0	Heal Order
+healpulse	Psychic	-	0	-	0	Heal Pulse
+heartstamp	Psychic	P	60	100	0	Heart Stamp
+heartswap	Psychic	-	0	-	0	Heart Swap
+heatcrash	Fire	P	0	100	0	Heat Crash
+heatwave	Fire	S	95	90	0	Heat Wave
+heavyslam	Steel	P	0	100	0	Heavy Slam
+helpinghand	Normal	-	0	-	5	Helping Hand
+hex	Ghost	S	65	100	0	Hex
+hiddenpower	Normal	S	60	100	0	Hidden Power
+hiddenpowerbug	Bug	S	60	100	0	Hidden Power Bug
+hiddenpowerdark	Dark	S	60	100	0	Hidden Power Dark
+hiddenpowerdragon	Dragon	S	60	100	0	Hidden Power Dragon
+hiddenpowerelectric	Electric	S	60	100	0	Hidden Power Electric
+hiddenpowerfighting	Fighting	S	60	100	0	Hidden Power Fighting
+hiddenpowerfire	Fire	S	60	100	0	Hidden Power Fire
+hiddenpowerflying	Flying	S	60	100	0	Hidden Power Flying
+hiddenpowerghost	Ghost	S	60	100	0	Hidden Power Ghost
+hiddenpowergrass	Grass	S	60	100	0	Hidden Power Grass
+hiddenpowerground	Ground	S	60	100	0	Hidden Power Ground
+hiddenpowerice	Ice	S	60	100	0	Hidden Power Ice
+hiddenpowerpoison	Poison	S	60	100	0	Hidden Power Poison
+hiddenpowerpsychic	Psychic	S	60	100	0	Hidden Power Psychic
+hiddenpowerrock	Rock	S	60	100	0	Hidden Power Rock
+hiddenpowersteel	Steel	S	60	100	0	Hidden Power Steel
+hiddenpowerwater	Water	S	60	100	0	Hidden Power Water
+highhorsepower	Ground	P	95	95	0	High Horsepower
+highjumpkick	Fighting	P	130	90	0	High Jump Kick
+holdback	Normal	P	40	100	0	Hold Back
+holdhands	Normal	-	0	-	0	Hold Hands
+honeclaws	Dark	-	0	-	0	Hone Claws
+hornattack	Normal	P	65	100	0	Horn Attack
+horndrill	Normal	P	0	30	0	Horn Drill
+hornleech	Grass	P	75	100	0	Horn Leech
+howl	Normal	-	0	-	0	Howl
+hurricane	Flying	S	110	70	0	Hurricane
+hydrocannon	Water	S	150	90	0	Hydro Cannon
+hydropump	Water	S	110	80	0	Hydro Pump
+hydrosteam	Water	S	80	100	0	Hydro Steam
+hydrovortex	Water	P	1	-	0	Hydro Vortex
+hyperbeam	Normal	S	150	90	0	Hyper Beam
+hyperdrill	Normal	P	100	100	0	Hyper Drill
+hyperfang	Normal	P	80	90	0	Hyper Fang
+hyperspacefury	Dark	P	100	-	0	Hyperspace Fury
+hyperspacehole	Psychic	S	80	-	0	Hyperspace Hole
+hypervoice	Normal	S	90	100	0	Hyper Voice
+hypnosis	Psychic	-	0	60	0	Hypnosis
+iceball	Ice	P	30	90	0	Ice Ball
+icebeam	Ice	S	90	100	0	Ice Beam
+iceburn	Ice	S	140	90	0	Ice Burn
+icefang	Ice	P	65	95	0	Ice Fang
+icehammer	Ice	P	100	90	0	Ice Hammer
+icepunch	Ice	P	75	100	0	Ice Punch
+iceshard	Ice	P	40	100	1	Ice Shard
+icespinner	Ice	P	80	100	0	Ice Spinner
+iciclecrash	Ice	P	85	90	0	Icicle Crash
+iciclespear	Ice	P	25	100	0	Icicle Spear
+icywind	Ice	S	55	95	0	Icy Wind
+imprison	Psychic	-	0	-	0	Imprison
+incinerate	Fire	S	60	100	0	Incinerate
+infernalparade	Ghost	S	60	100	0	Infernal Parade
+inferno	Fire	S	100	50	0	Inferno
+infernooverdrive	Fire	P	1	-	0	Inferno Overdrive
+infestation	Bug	S	20	100	0	Infestation
+ingrain	Grass	-	0	-	0	Ingrain
+instruct	Psychic	-	0	-	0	Instruct
+iondeluge	Electric	-	0	-	1	Ion Deluge
+irondefense	Steel	-	0	-	0	Iron Defense
+ironhead	Steel	P	80	100	0	Iron Head
+irontail	Steel	P	100	75	0	Iron Tail
+ivycudgel	Grass	P	100	100	0	Ivy Cudgel
+jawlock	Dark	P	80	100	0	Jaw Lock
+jetpunch	Water	P	60	100	1	Jet Punch
+judgment	Normal	S	100	100	0	Judgment
+jumpkick	Fighting	P	100	95	0	Jump Kick
+junglehealing	Grass	-	0	-	0	Jungle Healing
+karatechop	Fighting	P	50	100	0	Karate Chop
+kinesis	Psychic	-	0	80	0	Kinesis
+kingsshield	Steel	-	0	-	4	King's Shield
+knockoff	Dark	P	65	100	0	Knock Off
+kowtowcleave	Dark	P	85	-	0	Kowtow Cleave
+landswrath	Ground	P	90	100	0	Land's Wrath
+laserfocus	Normal	-	0	-	0	Laser Focus
+lashout	Dark	P	75	100	0	Lash Out
+lastresort	Normal	P	140	100	0	Last Resort
+lastrespects	Ghost	P	50	100	0	Last Respects
+lavaplume	Fire	S	80	100	0	Lava Plume
+leafage	Grass	P	40	100	0	Leafage
+leafblade	Grass	P	90	100	0	Leaf Blade
+leafstorm	Grass	S	130	90	0	Leaf Storm
+leaftornado	Grass	S	65	90	0	Leaf Tornado
+leechlife	Bug	P	80	100	0	Leech Life
+leechseed	Grass	-	0	90	0	Leech Seed
+leer	Normal	-	0	100	0	Leer
+letssnuggleforever	Fairy	P	190	-	0	Let's Snuggle Forever
+lick	Ghost	P	30	100	0	Lick
+lifedew	Water	-	0	-	0	Life Dew
+lightofruin	Fairy	S	140	90	0	Light of Ruin
+lightscreen	Psychic	-	0	-	0	Light Screen
+lightthatburnsthesky	Psychic	S	200	-	0	Light That Burns the Sky
+liquidation	Water	P	85	100	0	Liquidation
+lockon	Normal	-	0	-	0	Lock-On
+lovelykiss	Normal	-	0	75	0	Lovely Kiss
+lowkick	Fighting	P	0	100	0	Low Kick
+lowsweep	Fighting	P	65	100	0	Low Sweep
+luckychant	Normal	-	0	-	0	Lucky Chant
+luminacrash	Psychic	S	80	100	0	Lumina Crash
+lunarblessing	Psychic	-	0	-	0	Lunar Blessing
+lunardance	Psychic	-	0	-	0	Lunar Dance
+lunge	Bug	P	80	100	0	Lunge
+lusterpurge	Psychic	S	95	100	0	Luster Purge
+machpunch	Fighting	P	40	100	1	Mach Punch
+magicalleaf	Grass	S	60	-	0	Magical Leaf
+magicaltorque	Fairy	P	100	100	0	Magical Torque
+magiccoat	Psychic	-	0	-	4	Magic Coat
+magicpowder	Psychic	-	0	100	0	Magic Powder
+magicroom	Psychic	-	0	-	0	Magic Room
+magmastorm	Fire	S	100	75	0	Magma Storm
+magnetbomb	Steel	P	60	-	0	Magnet Bomb
+magneticflux	Electric	-	0	-	0	Magnetic Flux
+magnetrise	Electric	-	0	-	0	Magnet Rise
+magnitude	Ground	P	0	100	0	Magnitude
+makeitrain	Steel	S	120	100	0	Make It Rain
+maliciousmoonsault	Dark	P	180	-	0	Malicious Moonsault
+malignantchain	Poison	S	100	100	0	Malignant Chain
+matblock	Fighting	-	0	-	0	Mat Block
+matchagotcha	Grass	S	80	90	0	Matcha Gotcha
+maxairstream	Flying	P	10	-	0	Max Airstream
+maxdarkness	Dark	P	10	-	0	Max Darkness
+maxflare	Fire	P	100	-	0	Max Flare
+maxflutterby	Bug	P	10	-	0	Max Flutterby
+maxgeyser	Water	P	10	-	0	Max Geyser
+maxguard	Normal	-	0	-	4	Max Guard
+maxhailstorm	Ice	P	10	-	0	Max Hailstorm
+maxknuckle	Fighting	P	10	-	0	Max Knuckle
+maxlightning	Electric	P	10	-	0	Max Lightning
+maxmindstorm	Psychic	P	10	-	0	Max Mindstorm
+maxooze	Poison	P	10	-	0	Max Ooze
+maxovergrowth	Grass	P	10	-	0	Max Overgrowth
+maxphantasm	Ghost	P	10	-	0	Max Phantasm
+maxquake	Ground	P	10	-	0	Max Quake
+maxrockfall	Rock	P	10	-	0	Max Rockfall
+maxstarfall	Fairy	P	10	-	0	Max Starfall
+maxsteelspike	Steel	P	10	-	0	Max Steelspike
+maxstrike	Normal	P	10	-	0	Max Strike
+maxwyrmwind	Dragon	P	10	-	0	Max Wyrmwind
+meanlook	Normal	-	0	-	0	Mean Look
+meditate	Psychic	-	0	-	0	Meditate
+mefirst	Normal	-	0	-	0	Me First
+megadrain	Grass	S	40	100	0	Mega Drain
+megahorn	Bug	P	120	85	0	Megahorn
+megakick	Normal	P	120	75	0	Mega Kick
+megapunch	Normal	P	80	85	0	Mega Punch
+memento	Dark	-	0	100	0	Memento
+menacingmoonrazemaelstrom	Ghost	S	200	-	0	Menacing Moonraze Maelstrom
+metalburst	Steel	P	0	100	0	Metal Burst
+metalclaw	Steel	P	50	95	0	Metal Claw
+metalsound	Steel	-	0	85	0	Metal Sound
+meteorassault	Fighting	P	150	100	0	Meteor Assault
+meteorbeam	Rock	S	120	90	0	Meteor Beam
+meteormash	Steel	P	90	90	0	Meteor Mash
+metronome	Normal	-	0	-	0	Metronome
+mightycleave	Rock	P	95	100	0	Mighty Cleave
+milkdrink	Normal	-	0	-	0	Milk Drink
+mimic	Normal	-	0	-	0	Mimic
+mindblown	Fire	S	150	100	0	Mind Blown
+mindreader	Normal	-	0	-	0	Mind Reader
+minimize	Normal	-	0	-	0	Minimize
+miracleeye	Psychic	-	0	-	0	Miracle Eye
+mirrorcoat	Psychic	S	0	100	-5	Mirror Coat
+mirrormove	Flying	-	0	-	0	Mirror Move
+mirrorshot	Steel	S	65	85	0	Mirror Shot
+mist	Ice	-	0	-	0	Mist
+mistball	Psychic	S	95	100	0	Mist Ball
+mistyexplosion	Fairy	S	100	100	0	Misty Explosion
+mistyterrain	Fairy	-	0	-	0	Misty Terrain
+moonblast	Fairy	S	95	100	0	Moonblast
+moongeistbeam	Ghost	S	100	100	0	Moongeist Beam
+moonlight	Fairy	-	0	-	0	Moonlight
+morningsun	Normal	-	0	-	0	Morning Sun
+mortalspin	Poison	P	30	100	0	Mortal Spin
+mountaingale	Ice	P	100	85	0	Mountain Gale
+mudbomb	Ground	S	65	85	0	Mud Bomb
+muddywater	Water	S	90	85	0	Muddy Water
+mudshot	Ground	S	55	95	0	Mud Shot
+mudslap	Ground	S	20	100	0	Mud-Slap
+mudsport	Ground	-	0	-	0	Mud Sport
+multiattack	Normal	P	120	100	0	Multi-Attack
+mysticalfire	Fire	S	75	100	0	Mystical Fire
+mysticalpower	Psychic	S	70	90	0	Mystical Power
+nastyplot	Dark	-	0	-	0	Nasty Plot
+naturalgift	Normal	P	0	100	0	Natural Gift
+naturepower	Normal	-	0	-	0	Nature Power
+naturesmadness	Fairy	S	0	90	0	Nature's Madness
+needlearm	Grass	P	60	100	0	Needle Arm
+neverendingnightmare	Ghost	P	1	-	0	Never-Ending Nightmare
+nightdaze	Dark	S	85	95	0	Night Daze
+nightmare	Ghost	-	0	100	0	Nightmare
+nightshade	Ghost	S	0	100	0	Night Shade
+nightslash	Dark	P	70	100	0	Night Slash
+nihillight	Dragon	S	100	100	0	Nihil Light
+nobleroar	Normal	-	0	100	0	Noble Roar
+noretreat	Fighting	-	0	-	0	No Retreat
+noxioustorque	Poison	P	100	100	0	Noxious Torque
+nuzzle	Electric	P	20	100	0	Nuzzle
+oblivionwing	Flying	S	80	100	0	Oblivion Wing
+obstruct	Dark	-	0	100	4	Obstruct
+oceanicoperetta	Water	S	195	-	0	Oceanic Operetta
+octazooka	Water	S	65	85	0	Octazooka
+octolock	Fighting	-	0	100	0	Octolock
+odorsleuth	Normal	-	0	-	0	Odor Sleuth
+ominouswind	Ghost	S	60	100	0	Ominous Wind
+orderup	Dragon	P	80	100	0	Order Up
+originpulse	Water	S	110	85	0	Origin Pulse
+outrage	Dragon	P	120	100	0	Outrage
+overdrive	Electric	S	80	100	0	Overdrive
+overheat	Fire	S	130	90	0	Overheat
+painsplit	Normal	-	0	-	0	Pain Split
+paleowave	Rock	S	85	100	0	Paleo Wave
+paraboliccharge	Electric	S	65	100	0	Parabolic Charge
+partingshot	Dark	-	0	100	0	Parting Shot
+payback	Dark	P	50	100	0	Payback
+payday	Normal	P	40	100	0	Pay Day
+peck	Flying	P	35	100	0	Peck
+perishsong	Normal	-	0	-	0	Perish Song
+petalblizzard	Grass	P	90	100	0	Petal Blizzard
+petaldance	Grass	S	120	100	0	Petal Dance
+phantomforce	Ghost	P	90	100	0	Phantom Force
+photongeyser	Psychic	S	100	100	0	Photon Geyser
+pikapapow	Electric	S	0	-	0	Pika Papow
+pinmissile	Bug	P	25	95	0	Pin Missile
+plasmafists	Electric	P	100	100	0	Plasma Fists
+playnice	Normal	-	0	-	0	Play Nice
+playrough	Fairy	P	90	90	0	Play Rough
+pluck	Flying	P	60	100	0	Pluck
+poisonfang	Poison	P	50	100	0	Poison Fang
+poisongas	Poison	-	0	90	0	Poison Gas
+poisonjab	Poison	P	80	100	0	Poison Jab
+poisonpowder	Poison	-	0	75	0	Poison Powder
+poisonsting	Poison	P	15	100	0	Poison Sting
+poisontail	Poison	P	50	100	0	Poison Tail
+polarflare	Fire	S	75	100	0	Polar Flare
+pollenpuff	Bug	S	90	100	0	Pollen Puff
+poltergeist	Ghost	P	110	90	0	Poltergeist
+populationbomb	Normal	P	20	90	0	Population Bomb
+pounce	Bug	P	50	100	0	Pounce
+pound	Normal	P	40	100	0	Pound
+powder	Bug	-	0	100	1	Powder
+powdersnow	Ice	S	40	100	0	Powder Snow
+powergem	Rock	S	80	100	0	Power Gem
+powershift	Normal	-	0	-	0	Power Shift
+powersplit	Psychic	-	0	-	0	Power Split
+powerswap	Psychic	-	0	-	0	Power Swap
+powertrick	Psychic	-	0	-	0	Power Trick
+powertrip	Dark	P	20	100	0	Power Trip
+poweruppunch	Fighting	P	40	100	0	Power-Up Punch
+powerwhip	Grass	P	120	85	0	Power Whip
+precipiceblades	Ground	P	120	85	0	Precipice Blades
+present	Normal	P	0	90	0	Present
+prismaticlaser	Psychic	S	160	100	0	Prismatic Laser
+protect	Normal	-	0	-	4	Protect
+psybeam	Psychic	S	65	100	0	Psybeam
+psyblade	Psychic	P	80	100	0	Psyblade
+psychic	Psychic	S	90	100	0	Psychic
+psychicfangs	Psychic	P	85	100	0	Psychic Fangs
+psychicnoise	Psychic	S	75	100	0	Psychic Noise
+psychicterrain	Psychic	-	0	-	0	Psychic Terrain
+psychoboost	Psychic	S	140	90	0	Psycho Boost
+psychocut	Psychic	P	70	100	0	Psycho Cut
+psychoshift	Psychic	-	0	100	0	Psycho Shift
+psychup	Normal	-	0	-	0	Psych Up
+psyshieldbash	Psychic	P	70	90	0	Psyshield Bash
+psyshock	Psychic	S	80	100	0	Psyshock
+psystrike	Psychic	S	100	100	0	Psystrike
+psywave	Psychic	S	0	100	0	Psywave
+pulverizingpancake	Normal	P	210	-	0	Pulverizing Pancake
+punishment	Dark	P	0	100	0	Punishment
+purify	Poison	-	0	-	0	Purify
+pursuit	Dark	P	40	100	0	Pursuit
+pyroball	Fire	P	120	90	0	Pyro Ball
+quash	Dark	-	0	100	0	Quash
+quickattack	Normal	P	40	100	1	Quick Attack
+quickguard	Fighting	-	0	-	3	Quick Guard
+quiverdance	Bug	-	0	-	0	Quiver Dance
+rage	Normal	P	20	100	0	Rage
+ragefist	Ghost	P	50	100	0	Rage Fist
+ragepowder	Bug	-	0	-	2	Rage Powder
+ragingbull	Normal	P	90	100	0	Raging Bull
+ragingfury	Fire	P	120	100	0	Raging Fury
+raindance	Water	-	0	-	0	Rain Dance
+rapidspin	Normal	P	50	100	0	Rapid Spin
+razorleaf	Grass	P	55	95	0	Razor Leaf
+razorshell	Water	P	75	95	0	Razor Shell
+razorwind	Normal	S	80	100	0	Razor Wind
+recover	Normal	-	0	-	0	Recover
+recycle	Normal	-	0	-	0	Recycle
+reflect	Psychic	-	0	-	0	Reflect
+reflecttype	Normal	-	0	-	0	Reflect Type
+refresh	Normal	-	0	-	0	Refresh
+relicsong	Normal	S	75	100	0	Relic Song
+rest	Psychic	-	0	-	0	Rest
+retaliate	Normal	P	70	100	0	Retaliate
+return	Normal	P	0	100	0	Return
+revelationdance	Normal	S	90	100	0	Revelation Dance
+revenge	Fighting	P	60	100	-4	Revenge
+reversal	Fighting	P	0	100	0	Reversal
+revivalblessing	Normal	-	0	-	0	Revival Blessing
+risingvoltage	Electric	S	70	100	0	Rising Voltage
+roar	Normal	-	0	-	-6	Roar
+roaroftime	Dragon	S	150	90	0	Roar of Time
+rockblast	Rock	P	25	90	0	Rock Blast
+rockclimb	Normal	P	90	85	0	Rock Climb
+rockpolish	Rock	-	0	-	0	Rock Polish
+rockslide	Rock	P	75	90	0	Rock Slide
+rocksmash	Fighting	P	40	100	0	Rock Smash
+rockthrow	Rock	P	50	90	0	Rock Throw
+rocktomb	Rock	P	60	95	0	Rock Tomb
+rockwrecker	Rock	P	150	90	0	Rock Wrecker
+roleplay	Psychic	-	0	-	0	Role Play
+rollingkick	Fighting	P	60	85	0	Rolling Kick
+rollout	Rock	P	30	90	0	Rollout
+roost	Flying	-	0	-	0	Roost
+rototiller	Ground	-	0	-	0	Rototiller
+round	Normal	S	60	100	0	Round
+ruination	Dark	S	0	90	0	Ruination
+sacredfire	Fire	P	100	95	0	Sacred Fire
+sacredsword	Fighting	P	90	100	0	Sacred Sword
+safeguard	Normal	-	0	-	0	Safeguard
+saltcure	Rock	P	40	100	0	Salt Cure
+sandattack	Ground	-	0	100	0	Sand Attack
+sandsearstorm	Ground	S	100	80	0	Sandsear Storm
+sandstorm	Rock	-	0	-	0	Sandstorm
+sandtomb	Ground	P	35	85	0	Sand Tomb
+sappyseed	Grass	P	100	90	0	Sappy Seed
+savagespinout	Bug	P	1	-	0	Savage Spin-Out
+scald	Water	S	80	100	0	Scald
+scaleshot	Dragon	P	25	90	0	Scale Shot
+scaryface	Normal	-	0	100	0	Scary Face
+scorchingsands	Ground	S	70	100	0	Scorching Sands
+scratch	Normal	P	40	100	0	Scratch
+screech	Normal	-	0	85	0	Screech
+searingshot	Fire	S	100	100	0	Searing Shot
+searingsunrazesmash	Steel	P	200	-	0	Searing Sunraze Smash
+secretpower	Normal	P	70	100	0	Secret Power
+secretsword	Fighting	S	85	100	0	Secret Sword
+seedbomb	Grass	P	80	100	0	Seed Bomb
+seedflare	Grass	S	120	85	0	Seed Flare
+seismictoss	Fighting	P	0	100	0	Seismic Toss
+selfdestruct	Normal	P	200	100	0	Self-Destruct
+shadowball	Ghost	S	80	100	0	Shadow Ball
+shadowbone	Ghost	P	85	100	0	Shadow Bone
+shadowclaw	Ghost	P	70	100	0	Shadow Claw
+shadowforce	Ghost	P	120	100	0	Shadow Force
+shadowpunch	Ghost	P	60	-	0	Shadow Punch
+shadowsneak	Ghost	P	40	100	1	Shadow Sneak
+shadowstrike	Ghost	P	80	95	0	Shadow Strike
+sharpen	Normal	-	0	-	0	Sharpen
+shatteredpsyche	Psychic	P	1	-	0	Shattered Psyche
+shedtail	Normal	-	0	-	0	Shed Tail
+sheercold	Ice	S	0	30	0	Sheer Cold
+shellsidearm	Poison	S	90	100	0	Shell Side Arm
+shellsmash	Normal	-	0	-	0	Shell Smash
+shelltrap	Fire	S	150	100	-3	Shell Trap
+shelter	Steel	-	0	-	0	Shelter
+shiftgear	Steel	-	0	-	0	Shift Gear
+shockwave	Electric	S	60	-	0	Shock Wave
+shoreup	Ground	-	0	-	0	Shore Up
+signalbeam	Bug	S	75	100	0	Signal Beam
+silktrap	Bug	-	0	-	4	Silk Trap
+silverwind	Bug	S	60	100	0	Silver Wind
+simplebeam	Normal	-	0	100	0	Simple Beam
+sing	Normal	-	0	55	0	Sing
+sinisterarrowraid	Ghost	P	180	-	0	Sinister Arrow Raid
+sizzlyslide	Fire	P	60	100	0	Sizzly Slide
+sketch	Normal	-	0	-	0	Sketch
+skillswap	Psychic	-	0	-	0	Skill Swap
+skittersmack	Bug	P	70	90	0	Skitter Smack
+skullbash	Normal	P	130	100	0	Skull Bash
+skyattack	Flying	P	140	90	0	Sky Attack
+skydrop	Flying	P	60	100	0	Sky Drop
+skyuppercut	Fighting	P	85	90	0	Sky Uppercut
+slackoff	Normal	-	0	-	0	Slack Off
+slam	Normal	P	80	75	0	Slam
+slash	Normal	P	70	100	0	Slash
+sleeppowder	Grass	-	0	75	0	Sleep Powder
+sleeptalk	Normal	-	0	-	0	Sleep Talk
+sludge	Poison	S	65	100	0	Sludge
+sludgebomb	Poison	S	90	100	0	Sludge Bomb
+sludgewave	Poison	S	95	100	0	Sludge Wave
+smackdown	Rock	P	50	100	0	Smack Down
+smartstrike	Steel	P	70	-	0	Smart Strike
+smellingsalts	Normal	P	70	100	0	Smelling Salts
+smog	Poison	S	30	70	0	Smog
+smokescreen	Normal	-	0	100	0	Smokescreen
+snaptrap	Grass	P	35	100	0	Snap Trap
+snarl	Dark	S	55	95	0	Snarl
+snatch	Dark	-	0	-	4	Snatch
+snipeshot	Water	S	80	100	0	Snipe Shot
+snore	Normal	S	50	100	0	Snore
+snowscape	Ice	-	0	-	0	Snowscape
+soak	Water	-	0	100	0	Soak
+softboiled	Normal	-	0	-	0	Soft-Boiled
+solarbeam	Grass	S	120	100	0	Solar Beam
+solarblade	Grass	P	125	100	0	Solar Blade
+sonicboom	Normal	S	0	90	0	Sonic Boom
+soulstealing7starstrike	Ghost	P	195	-	0	Soul-Stealing 7-Star Strike
+spacialrend	Dragon	S	100	95	0	Spacial Rend
+spark	Electric	P	65	100	0	Spark
+sparklingaria	Water	S	90	100	0	Sparkling Aria
+sparklyswirl	Fairy	S	120	85	0	Sparkly Swirl
+spectralthief	Ghost	P	90	100	0	Spectral Thief
+speedswap	Psychic	-	0	-	0	Speed Swap
+spicyextract	Grass	-	0	-	0	Spicy Extract
+spiderweb	Bug	-	0	-	0	Spider Web
+spikecannon	Normal	P	20	100	0	Spike Cannon
+spikes	Ground	-	0	-	0	Spikes
+spikyshield	Grass	-	0	-	4	Spiky Shield
+spinout	Steel	P	100	100	0	Spin Out
+spiritbreak	Fairy	P	75	100	0	Spirit Break
+spiritshackle	Ghost	P	80	100	0	Spirit Shackle
+spite	Ghost	-	0	100	0	Spite
+spitup	Normal	S	0	100	0	Spit Up
+splash	Normal	-	0	-	0	Splash
+splinteredstormshards	Rock	P	190	-	0	Splintered Stormshards
+splishysplash	Water	S	90	100	0	Splishy Splash
+spore	Grass	-	0	100	0	Spore
+spotlight	Normal	-	0	-	3	Spotlight
+springtidestorm	Fairy	S	100	80	0	Springtide Storm
+stealthrock	Rock	-	0	-	0	Stealth Rock
+steameruption	Water	S	110	95	0	Steam Eruption
+steamroller	Bug	P	65	100	0	Steamroller
+steelbeam	Steel	S	140	95	0	Steel Beam
+steelroller	Steel	P	130	100	0	Steel Roller
+steelwing	Steel	P	70	90	0	Steel Wing
+stickyweb	Bug	-	0	-	0	Sticky Web
+stockpile	Normal	-	0	-	0	Stockpile
+stokedsparksurfer	Electric	S	175	-	0	Stoked Sparksurfer
+stomp	Normal	P	65	100	0	Stomp
+stompingtantrum	Ground	P	75	100	0	Stomping Tantrum
+stoneaxe	Rock	P	65	90	0	Stone Axe
+stoneedge	Rock	P	100	80	0	Stone Edge
+storedpower	Psychic	S	20	100	0	Stored Power
+stormthrow	Fighting	P	60	100	0	Storm Throw
+strangesteam	Fairy	S	90	95	0	Strange Steam
+strength	Normal	P	80	100	0	Strength
+strengthsap	Grass	-	0	100	0	Strength Sap
+stringshot	Bug	-	0	95	0	String Shot
+struggle	Normal	P	50	-	0	Struggle
+strugglebug	Bug	S	50	100	0	Struggle Bug
+stuffcheeks	Normal	-	0	-	0	Stuff Cheeks
+stunspore	Grass	-	0	75	0	Stun Spore
+submission	Fighting	P	80	80	0	Submission
+substitute	Normal	-	0	-	0	Substitute
+subzeroslammer	Ice	P	1	-	0	Subzero Slammer
+suckerpunch	Dark	P	70	100	1	Sucker Punch
+sunnyday	Fire	-	0	-	0	Sunny Day
+sunsteelstrike	Steel	P	100	100	0	Sunsteel Strike
+supercellslam	Electric	P	100	95	0	Supercell Slam
+superfang	Normal	P	0	90	0	Super Fang
+superpower	Fighting	P	120	100	0	Superpower
+supersonic	Normal	-	0	55	0	Supersonic
+supersonicskystrike	Flying	P	1	-	0	Supersonic Skystrike
+surf	Water	S	90	100	0	Surf
+surgingstrikes	Water	P	25	100	0	Surging Strikes
+swagger	Normal	-	0	85	0	Swagger
+swallow	Normal	-	0	-	0	Swallow
+sweetkiss	Fairy	-	0	75	0	Sweet Kiss
+sweetscent	Normal	-	0	100	0	Sweet Scent
+swift	Normal	S	60	-	0	Swift
+switcheroo	Dark	-	0	100	0	Switcheroo
+swordsdance	Normal	-	0	-	0	Swords Dance
+synchronoise	Psychic	S	120	100	0	Synchronoise
+synthesis	Grass	-	0	-	0	Synthesis
+syrupbomb	Grass	S	60	85	0	Syrup Bomb
+tachyoncutter	Steel	S	50	-	0	Tachyon Cutter
+tackle	Normal	P	40	100	0	Tackle
+tailglow	Bug	-	0	-	0	Tail Glow
+tailslap	Normal	P	25	85	0	Tail Slap
+tailwhip	Normal	-	0	100	0	Tail Whip
+tailwind	Flying	-	0	-	0	Tailwind
+takedown	Normal	P	90	85	0	Take Down
+takeheart	Psychic	-	0	-	0	Take Heart
+tarshot	Rock	-	0	100	0	Tar Shot
+taunt	Dark	-	0	100	0	Taunt
+tearfullook	Normal	-	0	-	0	Tearful Look
+teatime	Normal	-	0	-	0	Teatime
+technoblast	Normal	S	120	100	0	Techno Blast
+tectonicrage	Ground	P	1	-	0	Tectonic Rage
+teeterdance	Normal	-	0	100	0	Teeter Dance
+telekinesis	Psychic	-	0	-	0	Telekinesis
+teleport	Psychic	-	0	-	-6	Teleport
+temperflare	Fire	P	75	100	0	Temper Flare
+terablast	Normal	S	80	100	0	Tera Blast
+terastarstorm	Normal	S	120	100	0	Tera Starstorm
+terrainpulse	Normal	S	50	100	0	Terrain Pulse
+thief	Dark	P	60	100	0	Thief
+thousandarrows	Ground	P	90	100	0	Thousand Arrows
+thousandwaves	Ground	P	90	100	0	Thousand Waves
+thrash	Normal	P	120	100	0	Thrash
+throatchop	Dark	P	80	100	0	Throat Chop
+thunder	Electric	S	110	70	0	Thunder
+thunderbolt	Electric	S	90	100	0	Thunderbolt
+thundercage	Electric	S	80	90	0	Thunder Cage
+thunderclap	Electric	S	70	100	1	Thunderclap
+thunderfang	Electric	P	65	95	0	Thunder Fang
+thunderouskick	Fighting	P	90	100	0	Thunderous Kick
+thunderpunch	Electric	P	75	100	0	Thunder Punch
+thundershock	Electric	S	40	100	0	Thunder Shock
+thunderwave	Electric	-	0	90	0	Thunder Wave
+tickle	Normal	-	0	100	0	Tickle
+tidyup	Normal	-	0	-	0	Tidy Up
+topsyturvy	Dark	-	0	-	0	Topsy-Turvy
+torchsong	Fire	S	80	100	0	Torch Song
+torment	Dark	-	0	100	0	Torment
+toxic	Poison	-	0	90	0	Toxic
+toxicspikes	Poison	-	0	-	0	Toxic Spikes
+toxicthread	Poison	-	0	100	0	Toxic Thread
+trailblaze	Grass	P	50	100	0	Trailblaze
+transform	Normal	-	0	-	0	Transform
+triattack	Normal	S	80	100	0	Tri Attack
+trick	Psychic	-	0	100	0	Trick
+trickortreat	Ghost	-	0	100	0	Trick-or-Treat
+trickroom	Psychic	-	0	-	-7	Trick Room
+triplearrows	Fighting	P	90	100	0	Triple Arrows
+tripleaxel	Ice	P	20	90	0	Triple Axel
+tripledive	Water	P	30	95	0	Triple Dive
+triplekick	Fighting	P	10	90	0	Triple Kick
+tropkick	Grass	P	70	100	0	Trop Kick
+trumpcard	Normal	S	0	-	0	Trump Card
+twinbeam	Psychic	S	40	100	0	Twin Beam
+twineedle	Bug	P	25	100	0	Twineedle
+twinkletackle	Fairy	P	1	-	0	Twinkle Tackle
+twister	Dragon	S	40	100	0	Twister
+upperhand	Fighting	P	65	100	3	Upper Hand
+uproar	Normal	S	90	100	0	Uproar
+uturn	Bug	P	70	100	0	U-turn
+vacuumwave	Fighting	S	40	100	1	Vacuum Wave
+vcreate	Fire	P	180	95	0	V-create
+veeveevolley	Normal	P	0	-	0	Veevee Volley
+venomdrench	Poison	-	0	100	0	Venom Drench
+venoshock	Poison	S	65	100	0	Venoshock
+victorydance	Fighting	-	0	-	0	Victory Dance
+vinewhip	Grass	P	45	100	0	Vine Whip
+visegrip	Normal	P	55	100	0	Vise Grip
+vitalthrow	Fighting	P	70	-	-1	Vital Throw
+voltswitch	Electric	S	70	100	0	Volt Switch
+volttackle	Electric	P	120	100	0	Volt Tackle
+wakeupslap	Fighting	P	70	100	0	Wake-Up Slap
+waterfall	Water	P	80	100	0	Waterfall
+watergun	Water	S	40	100	0	Water Gun
+waterpledge	Water	S	80	100	0	Water Pledge
+waterpulse	Water	S	60	100	0	Water Pulse
+watershuriken	Water	S	15	100	1	Water Shuriken
+watersport	Water	-	0	-	0	Water Sport
+waterspout	Water	S	150	100	0	Water Spout
+wavecrash	Water	P	120	100	0	Wave Crash
+weatherball	Normal	S	50	100	0	Weather Ball
+whirlpool	Water	S	35	85	0	Whirlpool
+whirlwind	Normal	-	0	-	-6	Whirlwind
+wickedblow	Dark	P	75	100	0	Wicked Blow
+wickedtorque	Dark	P	80	100	0	Wicked Torque
+wideguard	Rock	-	0	-	3	Wide Guard
+wildboltstorm	Electric	S	100	80	0	Wildbolt Storm
+wildcharge	Electric	P	90	100	0	Wild Charge
+willowisp	Fire	-	0	85	0	Will-O-Wisp
+wingattack	Flying	P	60	100	0	Wing Attack
+wish	Normal	-	0	-	0	Wish
+withdraw	Water	-	0	-	0	Withdraw
+wonderroom	Psychic	-	0	-	0	Wonder Room
+woodhammer	Grass	P	120	100	0	Wood Hammer
+workup	Normal	-	0	-	0	Work Up
+worryseed	Grass	-	0	100	0	Worry Seed
+wrap	Normal	P	15	90	0	Wrap
+wringout	Normal	S	0	100	0	Wring Out
+xscissor	Bug	P	80	100	0	X-Scissor
+yawn	Normal	-	0	-	0	Yawn
+zapcannon	Electric	S	120	50	0	Zap Cannon
+zenheadbutt	Psychic	P	80	90	0	Zen Headbutt
+zingzap	Electric	P	80	100	0	Zing Zap
+zippyzap	Electric	P	80	100	2	Zippy Zap
