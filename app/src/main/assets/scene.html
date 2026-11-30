@@ -10,6 +10,7 @@ body{margin:0;padding:0;background:#16202c}
 .battle{position:relative;top:0;left:0;width:640px;height:360px;margin:0;border:0;overflow:hidden;background:#16202c}
 .battle-log{display:none}
 .battle .turn{top:4px}
+#tooltipwrapper{visibility:hidden}
 </style>
 <script>window.exports=window;</script>
 <script src="https://play.pokemonshowdown.com/js/lib/ps-polyfill.js"></script>
@@ -250,6 +251,53 @@ function psTextEach(lines, me) {
   var out = [];
   for (var i = 0; i < lines.length; i++) out.push(psText([lines[i]], me) || []);
   return out;
+}
+// ---- Tooltips: Showdown's own (battle-tooltips.js), shown natively on a long press (Scene.java). ----
+/** The live battle's request: your own Pokémon's exact stats, item, ability and moves in tooltips. */
+function psRequest(r) {
+  if (!B || !r || !r.side || !r.side.pokemon) return;
+  // As the web client's updateSide(): parse each Pokémon's details and HP the way tooltips expect.
+  var ps = r.side.pokemon;
+  for (var i = 0; i < ps.length; i++) {
+    var p = ps[i];
+    try {
+      if (r.active && r.active[i]) p.canGmax = r.active[i].gigantamax || false;
+      B.parseDetails(p.ident.substr(4), p.ident, p.details, p);
+      B.parseHealth(p.condition, p);
+      p.hpDisplay = Pokemon.prototype.hpDisplay;
+      p.getPixelRange = Pokemon.prototype.getPixelRange;
+      p.getFormattedRange = Pokemon.prototype.getFormattedRange;
+      p.getHPColorClass = Pokemon.prototype.getHPColorClass;
+      p.getHPColor = Pokemon.prototype.getHPColor;
+    } catch (e) {}
+  }
+  B.myPokemon = ps;
+}
+/** Tooltip HTML for the element under (x, y) in page pixels, or null. */
+function psTip(x, y) {
+  if (!B || !B.scene || !B.scene.tooltips) return null;
+  var el = document.elementFromPoint(x, y);
+  el = el && el.closest ? el.closest('.has-tooltip') : null;
+  if (!el) return null;
+  var tt = B.scene.tooltips, html = null;
+  try { // your own team's icons at the side: the exact set from the request (the web client only guesses)
+    var a = (el.dataset.tooltip || '').split('|');
+    var sd = a[0] === 'pokemon' && a[3] !== 'illusion' ? B.sides[+a[1]] : null;
+    var poke = sd && sd === B.mySide && B.myPokemon ? sd.pokemon[+a[2]] : null;
+    if (poke) {
+      for (var i = 0; i < B.myPokemon.length; i++) {
+        var sp = B.myPokemon[i];
+        if (sp.ident === poke.ident || (sp.speciesForme && sp.speciesForme === poke.speciesForme)) {
+          return '<div class="tooltip tooltip-pokemon">' + tt.showPokemonTooltip(poke, sp) + '</div>';
+        }
+      }
+    }
+  } catch (e) {}
+  try {
+    if (tt.showTooltip(el) && BattleTooltips.elem) html = BattleTooltips.elem.outerHTML;
+  } catch (e) {}
+  try { BattleTooltips.hideTooltip(); } catch (e) {}
+  return html;
 }
 window.psReady = typeof Battle === 'function';
 </script>

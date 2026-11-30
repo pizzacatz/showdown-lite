@@ -39,6 +39,7 @@ final class Scene extends WebView {
     }
     private String startedRoom, viewpoint;
     private final Failure failure;
+    private Tip tip;
 
     @SuppressLint("SetJavaScriptEnabled")
     Scene(Context ctx, Failure failure) {
@@ -68,8 +69,16 @@ final class Scene extends WebView {
                 return true; // the scene never navigates
             }
         });
-        // Swallow touches: the scene is display-only and must not steal scrolls/taps.
-        setOnTouchListener((v, e) -> true);
+        // The scene takes no taps or scrolls; a long press shows the web client's hover tooltip
+        // for what's under the finger (Pokémon, the team icons at the sides, the turn counter).
+        android.view.GestureDetector gd = new android.view.GestureDetector(ctx, new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(android.view.MotionEvent e) {
+                if (tip != null) tip.dismiss();
+                return true;
+            }
+            @Override public void onLongPress(android.view.MotionEvent e) { tipAt(e.getX(), e.getY()); }
+        });
+        setOnTouchListener((v, e) -> { gd.onTouchEvent(e); return true; });
     }
 
     void warm() {
@@ -125,7 +134,8 @@ final class Scene extends WebView {
                 i += 2;
                 continue;
             }
-            if (l.startsWith("|request|") || l.startsWith("|init|") || l.startsWith("|title|")
+            if (l.startsWith("|request|")) { request(l.substring(9)); continue; }
+            if (l.startsWith("|init|") || l.startsWith("|title|")
                     || l.startsWith("|deinit") || l.startsWith("|noinit|") || l.isEmpty()) continue;
             out.put(l);
         }
@@ -190,6 +200,37 @@ final class Scene extends WebView {
             if (o instanceof TextReq) evalText(((TextReq) o).code, ((TextReq) o).cb);
             else evaluateJavascript((String) o, null);
         }
+    }
+
+    private void tipAt(float x, float y) {
+        if (!ready || failed || startedRoom == null) return;
+        float d = getResources().getDisplayMetrics().density;
+        int px = Math.round(x), py = Math.round(y);
+        call("psTip(" + (x / d) + "," + (y / d) + ")", json -> {
+            String html = null; // call() hands back the JSON of the result: a quoted string
+            try { if (json != null) html = new JSONArray("[" + json + "]").optString(0, null); } catch (Exception ignored) { }
+            if (html == null || html.isEmpty() || !isAttachedToWindow()) return;
+            if (tip == null) tip = new Tip(this);
+            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            tip.show(html, px, py);
+        });
+    }
+
+    /** The live battle's request, so tooltips show your own Pokémon's exact stats and moves. */
+    private void request(String json) {
+        if (json.isEmpty()) return;
+        try { new org.json.JSONObject(json); } catch (Exception e) { return; }
+        js("psRequest(" + json + ")");
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        if (tip != null) tip.dismiss();
+        super.onDetachedFromWindow();
+    }
+
+    @Override public void destroy() {
+        if (tip != null) { tip.destroy(); tip = null; }
+        super.destroy();
     }
 
     @Override protected void onMeasure(int w, int h) {

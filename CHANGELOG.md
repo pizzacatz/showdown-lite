@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.17.0
+
+- **Pokémon info on tap-and-hold.** Long-press anything in the battle scene to get the web client's
+  hover tooltip (Showdown's own tooltip code and styling): a Pokémon on the field, a team icon at
+  either side, or the turn counter (weather, terrain and side conditions). Works in live battles and
+  in the replay viewer. Tap anywhere to close it.
+  - In live battles your own Pokémon show their exact HP, stats (with Choice Scarf and boosts
+    applied), item and ability, like on the website. Your own bench icons also show the exact set
+    with its moves; the website only shows its guesses there.
+  - Opponents show what Showdown knows or can infer: revealed item and moves, possible abilities, and
+    the speed range.
+
 ## 0.16.1
 
 - Fix: the team's Pokémon icons flickered a few times on startup. Home is rebuilt several times while
