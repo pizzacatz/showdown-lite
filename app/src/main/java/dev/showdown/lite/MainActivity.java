@@ -1840,8 +1840,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * Final stats in two rows of four equal columns, Atk directly over SpA and Def over SpD:
      *   HP 202   Atk 183 ▲  Def 110
      *            SpA 90 ▼   SpD 112   Spe 80
-     * Each cell is a fixed-width label then the number, left-aligned, with room for the arrow after it
-     * (raised stat green ▲, lowered red ▼).
+     * Each cell is a fixed-width label, the number right-aligned, then a fixed slot for the arrow (raised
+     * stat green ▲, lowered red ▼; empty when neutral), so numbers line up with or without an arrow.
      */
     private View statGrid(int[] st, int[] nat) {
         LinearLayout g = new LinearLayout(this);
@@ -1851,15 +1851,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout row = Emerald.hrow(this);
             for (int i : cells) {
                 LinearLayout cell = Emerald.hrow(this);
+                cell.setPadding(0, 0, dp(8), 0); // a gap between one stat's arrow and the next label
                 if (i >= 0) {
                     boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
                     TextView name = Views.text(this, Team.STAT_NAMES[i], 12, Emerald.DIM, false);
                     name.setSingleLine();
                     cell.addView(name, new LinearLayout.LayoutParams(dp(26), -2));
-                    TextView val = Views.text(this, st[i] + (upS ? " ▲" : downS ? " ▼" : ""), 12.5f,
-                            upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL, true);
+                    int col = upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
+                    TextView val = Views.text(this, String.valueOf(st[i]), 12.5f, col, true);
                     val.setSingleLine();
+                    val.setGravity(Gravity.END);
                     cell.addView(val, new LinearLayout.LayoutParams(0, -2, 1));
+                    TextView arrow = Views.text(this, upS ? "▲" : downS ? "▼" : "", 11, col, false);
+                    arrow.setGravity(Gravity.CENTER);
+                    cell.addView(arrow, new LinearLayout.LayoutParams(dp(14), -2)); // kept empty when neutral
                 }
                 row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
             }

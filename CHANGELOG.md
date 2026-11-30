@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.20.2
+
+- Team cards: stat numbers are right-aligned in their columns, with a fixed slot after each for the
+  ▲ / ▼ (empty when neutral), so the digits line up whether or not a stat has an arrow; a small gap
+  separates each column from the next.
+
 ## 0.20.1
 
 - Team cards: the stats sit in a grid of four columns, HP · Atk · Def · (blank) over (blank) · SpA ·
