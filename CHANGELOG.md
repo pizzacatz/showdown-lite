@@ -18,6 +18,25 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.19.0
+
+- **Most used first.** The held item and move lists are sorted by how often Showdown players use them on
+  that Pokémon, with the percentage shown ("Used by 65% of Incineroar"; "95% · Fire · Special …"). A
+  **Sort** row switches to A–Z, and for moves also to Type or Power.
+- **New Pokémon come with their most used set.** Adding a Pokémon to a team, or swapping one in with
+  Change, fills in its most used ability, item, Stat Alignment / nature, spread and four moves (and Tera
+  type on EV teams). If the most used item is already held by a teammate, it takes the next most used
+  one (Item Clause). When the Mega form is used more, that's the set, with its Mega Stone (Charizard
+  comes as Charizardite Y with Solar Power, Timid, 2/0/0/32/0/32).
+- **Only the Pokémon's own Mega Stones** are listed; the others are behind "Show other Pokémon's Mega
+  Stones" at the bottom of the list. Mega formes are no longer offered as separate Pokémon (they come
+  from holding the stone).
+- Usage data: Smogon's monthly Showdown ladder stats, rating 1500+, October 2026 (the latest published).
+  Stat Points teams use Champions VGC 2026 Reg M-C (Bo1 and Bo3 ladders together); EV teams use the
+  latest main-series VGC format in that month's stats (Reg G). A Pokémon with no data in one falls back
+  to the other. Megas are counted with their base species. It is bundled with the app (250 KB) and
+  refreshed by `node tools/gen_editor_data.js <showdown> app/src/main/assets --usage`.
+
 ## 0.18.0
 
 - **Team editor with controls**, laid out like VGC Dex's build editor. The team page shows a card per

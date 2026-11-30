@@ -1858,10 +1858,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             TextView add = winButton("+ Add Pokémon", v -> SetEditor.pickSpecies(this, editSp, name -> {
                 List<Team.Set> t = Team.parse(teamIn.getText().toString());
                 Team.Set ns = new Team.Set();
-                ns.species = name;
                 if (!t.isEmpty()) ns.level = t.get(0).level;
-                SetEditor.changeSpecies(ns, name);
                 t.add(ns);
+                SetEditor.newPokemon(ns, name, editSp, t); // its most used set on Showdown
                 teamIn.setText(Team.export(t));
                 openSet(t.size() - 1);
             }));

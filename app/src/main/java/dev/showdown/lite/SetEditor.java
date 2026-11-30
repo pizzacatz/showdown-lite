@@ -106,7 +106,7 @@ final class SetEditor {
         w.addView(Emerald.value(c, "Change", 15));
         w.setClickable(true);
         w.setOnClickListener(v -> pickSpecies(c, sp, name -> {
-            changeSpecies(set, name);
+            newPokemon(set, name, sp, team);
             save();
             h.rebuild();
         }));
@@ -132,23 +132,71 @@ final class SetEditor {
         return r;
     }
 
-    static void changeSpecies(Team.Set s, String name) {
-        if (s.name.equals(s.species)) s.name = "";
+    /**
+     * A Pokémon that's new to the team (added, or swapped in with Change): its most used set on Showdown's
+     * ladder (usage.tsv: Champions VGC for Stat Points teams, main-series VGC for EV teams). The item is the
+     * most used one no teammate holds (Item Clause). Without usage data: its first ability and no moves it
+     * can't learn.
+     */
+    static void newPokemon(Team.Set s, String name, boolean sp, List<Team.Set> team) {
+        s.name = "";
         s.species = name;
+        s.extra.clear();
         Dex.Mon m = Dex.mon(name);
-        if (m != null) {
-            boolean keep = false;
-            for (String a : m.abilities) if (a.equalsIgnoreCase(s.ability)) keep = true;
-            if (!keep) s.ability = m.abilities.length > 0 ? m.abilities[0] : "";
-            List<String> learn = m.moves();
+        Dex.Usage u = Dex.usage(name, sp);
+        List<String> learn = m == null ? new ArrayList<>() : m.moves();
+        if (u == null) {
+            if (m != null) s.ability = m.abilities.length > 0 ? m.abilities[0] : "";
             if (!learn.isEmpty()) s.moves.removeIf(mv -> !learn.contains(Login.toId(mv)));
+            return;
         }
+        s.ability = u.ability;
+        if (m != null) {
+            boolean ok = false;
+            for (String a : m.abilities) if (a.equalsIgnoreCase(u.ability)) ok = true;
+            if (!ok) s.ability = m.abilities.length > 0 ? m.abilities[0] : "";
+        }
+        // Item: the most used set's, else the next most used, skipping ones a teammate holds.
+        List<String> held = new ArrayList<>();
+        for (Team.Set t : team) if (t != s && !t.item.isEmpty()) held.add(Login.toId(t.item));
+        List<String> cands = new ArrayList<>();
+        if (!u.item.isEmpty()) cands.add(u.item);
+        cands.addAll(u.items.keySet());
+        s.item = "";
+        String baseId = baseId(name);
+        for (String id : cands) {
+            if (held.contains(id)) continue;
+            String mega = Dex.megaStoneFor(id);
+            if (mega != null && !(("," + mega + ",").contains("," + baseId + ","))) continue;
+            s.item = Dex.itemName(id);
+            break;
+        }
+        s.moves.clear();
+        for (String mv : u.moves) if (learn.isEmpty() || learn.contains(mv)) s.moves.add(Dex.moveName(mv));
+        s.nature = u.nature;
+        s.evs = u.spread.clone();
+        if (u.champions != sp) {
+            List<Team.Set> one = new ArrayList<>();
+            one.add(s);
+            Team.convert(one, sp);
+        }
+        s.tera = sp ? "" : u.tera;
+        if (!sp && s.level == 0) s.level = 50;
+    }
+
+    /** "Charizard-Mega-Y" -> "charizard"; other species -> their id. */
+    static String baseId(String species) {
+        String low = species.toLowerCase(java.util.Locale.ROOT);
+        int mg = low.indexOf("-mega");
+        if (mg < 0) mg = low.indexOf("-primal");
+        return Login.toId(mg > 0 ? species.substring(0, mg) : species);
     }
 
     static void pickSpecies(Context c, boolean champions, java.util.function.Consumer<String> done) {
         List<Picker.Entry> list = new ArrayList<>();
         for (Dex.Mon m : Dex.mons()) {
             if (champions && !m.champ) continue;
+            if (m.name.contains("-Mega") || m.name.contains("-Primal")) continue; // chosen by holding the stone
             Dex.Species s = Dex.species(m.id);
             int bst = 0;
             for (int b : m.base) bst += b;
@@ -240,14 +288,35 @@ final class SetEditor {
         return r;
     }
 
+    /** Held items: most used by this Pokémon first; other Pokémon's Mega Stones hidden until asked for. */
     private void pickItem() {
-        List<Picker.Entry> list = new ArrayList<>();
+        Dex.Usage u = Dex.usage(set.species, sp);
+        String baseId = baseId(set.species);
+        List<Picker.Entry> list = new ArrayList<>(), hidden = new ArrayList<>();
         list.add(new Picker.Entry("", "No item", null));
-        List<Picker.Entry> rest = new ArrayList<>();
-        for (String id : Dex.usableItems(sp)) rest.add(new Picker.Entry(Dex.itemName(id), Dex.itemName(id), null));
-        rest.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
-        list.addAll(rest);
-        Picker.show(c, sp ? "Held item (Champions)" : "Held item", list, true, name -> { set.item = name; save(); h.rebuild(); });
+        for (String id : Dex.usableItems(sp)) {
+            Integer pct = u == null ? null : u.items.get(id);
+            String name = Dex.itemName(id);
+            Picker.Entry e = new Picker.Entry(name, name, pct == null ? null : "Used by " + pct + "% of " + set.species);
+            e.pct = pct == null ? -1 : pct;
+            String mega = Dex.megaStoneFor(id);
+            boolean other = mega != null && !(("," + mega + ",").contains("," + baseId + ","));
+            (other ? hidden : list).add(e);
+        }
+        Picker.show(c, sp ? "Held item (Champions)" : "Held item", list, true, usageSorts(false),
+                hidden, "Show other Pokémon's Mega Stones", name -> { set.item = name; save(); h.rebuild(); });
+    }
+
+    /** Most used (from Showdown's usage stats) first, then A–Z; moves also by type and by power. */
+    private static List<Picker.Sort> usageSorts(boolean moves) {
+        List<Picker.Sort> l = new ArrayList<>();
+        l.add(new Picker.Sort("Most used", Picker.BY_USAGE));
+        l.add(new Picker.Sort("A–Z", Picker.BY_NAME));
+        if (moves) {
+            l.add(new Picker.Sort("Type", (a, b) -> a.type.equals(b.type) ? Picker.BY_NAME.compare(a, b) : a.type.compareTo(b.type)));
+            l.add(new Picker.Sort("Power", (a, b) -> a.power != b.power ? Integer.compare(b.power, a.power) : Picker.BY_NAME.compare(a, b)));
+        }
+        return l;
     }
 
     private void pickTera() {
@@ -454,6 +523,7 @@ final class SetEditor {
     }
 
     private void pickMove(int slot, Dex.Mon mon) {
+        Dex.Usage u = Dex.usage(set.species, sp);
         List<String> ids = mon == null ? new ArrayList<>() : mon.moves();
         boolean all = ids.isEmpty();
         if (all) for (String id : Dex.moveIds()) ids.add(id);
@@ -464,13 +534,16 @@ final class SetEditor {
             if (have.contains(id)) continue;
             Dex.Move m = Dex.move(id);
             if (m == null) continue;
-            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), moveInfo(m));
+            Integer pct = u == null ? null : u.moveUse.get(id);
+            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), (pct == null ? "" : pct + "% · ") + moveInfo(m));
             e.swatch = Dex.typeColor(m.type);
             e.search = m.type;
+            e.pct = pct == null ? -1 : pct;
+            e.power = m.bp;
+            e.type = m.type;
             list.add(e);
         }
-        list.sort((a, b) -> a.label.compareToIgnoreCase(b.label));
-        Picker.show(c, all ? "Moves" : set.species + "'s moves", list, true, name -> {
+        Picker.show(c, all ? "Moves" : set.species + "'s moves", list, true, usageSorts(true), null, null, name -> {
             if (slot < set.moves.size()) set.moves.set(slot, name); else set.moves.add(name);
             save();
             h.rebuild();

@@ -31,6 +31,17 @@ final class Dex {
     private static volatile HashMap<String, Species> species;
     private static volatile HashMap<String, String> items;
     private static volatile HashMap<String, String> moveNames;
+    private static volatile HashMap<String, String> megaStoneFor; // item id -> base species ids it Mega Evolves
+    private static volatile HashMap<String, Usage> usage;          // "c:incineroar" / "v:incineroar"
+
+    /** The most used set and the items/moves by usage for one Pokémon on Showdown's ladder (usage.tsv). */
+    static final class Usage {
+        String month, ability, item, nature, tera;
+        int[] spread = new int[6];
+        String[] moves = new String[0];
+        final java.util.LinkedHashMap<String, Integer> items = new java.util.LinkedHashMap<>(), moveUse = new java.util.LinkedHashMap<>();
+        boolean champions;
+    }
     private static volatile String[] moveIds;
     private static volatile java.util.List<String> usableItems, champItems;
     private static volatile java.util.List<Mon> mons;
@@ -65,6 +76,7 @@ final class Dex {
             } catch (Exception ignored) { }
             HashMap<String, String> it = new HashMap<>(700);
             java.util.List<String> ui = new java.util.ArrayList<>(400), ci = new java.util.ArrayList<>(200);
+            HashMap<String, String> mega = new HashMap<>(120);
             try (BufferedReader r = open(app, "items.tsv")) {
                 for (String l; (l = r.readLine()) != null; ) {
                     String[] f = l.split("\t");
@@ -72,6 +84,7 @@ final class Dex {
                     it.put(f[0], f[1]);
                     if (f.length > 2 && !f[2].isEmpty()) ui.add(f[0]);
                     if (f.length > 2 && f[2].contains("c")) ci.add(f[0]);
+                    if (f.length > 3 && !f[3].isEmpty()) mega.put(f[0], f[3]);
                 }
             } catch (Exception ignored) { }
             java.util.List<Mon> ml = new java.util.ArrayList<>(1100);
@@ -92,6 +105,27 @@ final class Dex {
                 }
             } catch (Exception ignored) { }
             ml.sort((a, b) -> a.name.compareToIgnoreCase(b.name));
+            HashMap<String, Usage> us = new HashMap<>(800);
+            try (BufferedReader r = open(app, "usage.tsv")) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    String[] f = l.split("\t", -1);
+                    if (f.length < 6) continue;
+                    Usage u = new Usage();
+                    u.champions = f[0].equals("c");
+                    u.month = f[2];
+                    String[] d = f[3].split("\\|", -1);
+                    u.ability = d[0]; u.item = d[1]; u.nature = d[2];
+                    String[] sp = d[3].split("/");
+                    for (int i = 0; i < 6 && i < sp.length; i++) try { u.spread[i] = Integer.parseInt(sp[i]); } catch (Exception ignored) { }
+                    u.moves = d[4].isEmpty() ? new String[0] : d[4].split(",");
+                    u.tera = d.length > 5 ? d[5] : "";
+                    pct(f[4], u.items);
+                    pct(f[5], u.moveUse);
+                    us.put(f[0] + ":" + f[1], u);
+                }
+            } catch (Exception ignored) { }
+            usage = us;
+            megaStoneFor = mega;
             moveNames = mn;
             moveIds = mid.toArray(new String[0]);
             usableItems = ui;
@@ -109,6 +143,39 @@ final class Dex {
 
     private static BufferedReader open(Context c, String name) throws java.io.IOException {
         return new BufferedReader(new InputStreamReader(c.getAssets().open(name), StandardCharsets.UTF_8), 1 << 15);
+    }
+
+    private static void pct(String s, java.util.LinkedHashMap<String, Integer> out) {
+        if (s.isEmpty()) return;
+        for (String kv : s.split(",")) {
+            int c = kv.lastIndexOf(':');
+            if (c > 0) try { out.put(kv.substring(0, c), Integer.parseInt(kv.substring(c + 1))); } catch (Exception ignored) { }
+        }
+    }
+
+    /**
+     * Usage for a Pokémon (a Mega forme counts as its base species), from the Champions ladder or the
+     * main-series VGC ladder; falls back to the other one when this one has no data. Null if neither has.
+     */
+    static Usage usage(String species, boolean champions) {
+        HashMap<String, Usage> u = usage;
+        if (u == null) return null;
+        String id = Login.toId(species);
+        int mg = species.toLowerCase(java.util.Locale.ROOT).indexOf("-mega");
+        if (mg < 0) mg = species.toLowerCase(java.util.Locale.ROOT).indexOf("-primal");
+        String baseId = mg > 0 ? Login.toId(species.substring(0, mg)) : id;
+        String a = champions ? "c:" : "v:", b = champions ? "v:" : "c:";
+        Usage r = u.get(a + baseId);
+        if (r == null) r = u.get(a + id);
+        if (r == null) r = u.get(b + baseId);
+        if (r == null) r = u.get(b + id);
+        return r;
+    }
+
+    /** For a Mega Stone, the base species ids it Mega Evolves ("charizard"); null for other items. */
+    static String megaStoneFor(String itemId) {
+        HashMap<String, String> m = megaStoneFor;
+        return m == null ? null : m.get(itemId);
     }
 
     static boolean loaded() { return mons != null; }

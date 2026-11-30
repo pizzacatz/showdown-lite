@@ -33,13 +33,37 @@ final class Picker {
         String icon;      // species name for a Pokémon icon, or null
         int swatch;       // a colour strip on the left (move type), or 0
         String search;    // extra words the search matches
+        int pct = -1;     // usage percent (sorting "Most used"), -1 = not in the usage stats
+        int power;        // a move's base power (sorting "Power")
+        String type = ""; // a move's type (sorting "Type")
         Entry(String id, String label, String sub) { this.id = id; this.label = label; this.sub = sub; }
     }
 
+    /** A sort the list offers (chips under the search box); the first one is the default. */
+    static final class Sort {
+        final String name; final java.util.Comparator<Entry> cmp;
+        Sort(String name, java.util.Comparator<Entry> cmp) { this.name = name; this.cmp = cmp; }
+    }
+
+    static final java.util.Comparator<Entry> BY_NAME = (a, b) -> a.label.compareToIgnoreCase(b.label);
+    static final java.util.Comparator<Entry> BY_USAGE = (a, b) -> a.pct != b.pct ? Integer.compare(b.pct, a.pct) : BY_NAME.compare(a, b);
+
     private Picker() { }
 
-    /** Shows the list; pick() gets the chosen entry's id. withSearch=false for short lists. */
     static void show(Context c, String title, List<Entry> all, boolean withSearch, Consumer<String> pick) {
+        show(c, title, all, withSearch, null, null, null, pick);
+    }
+
+    /** Shows the list; pick() gets the chosen entry's id. withSearch=false for short lists. */
+    /**
+     * sorts: offered orders (null = keep the list's order). hidden: entries left out until the
+     * hiddenLabel button at the bottom is tapped (other Pokémon's Mega Stones).
+     */
+    static void show(Context c, String title, List<Entry> given, boolean withSearch, List<Sort> sorts,
+                     List<Entry> hidden, String hiddenLabel, Consumer<String> pick) {
+        List<Entry> all = new ArrayList<>(given);
+        final boolean[] showHidden = {false};
+        final int[] sortIx = {0};
         Dialog d = new Dialog(c);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = new LinearLayout(c);
@@ -65,6 +89,32 @@ final class Picker {
                 return r;
             }
         };
+        final String[] query = {""};
+        Runnable refresh = () -> {
+            List<Entry> src = new ArrayList<>(all);
+            if (showHidden[0] && hidden != null) src.addAll(hidden);
+            if (sorts != null && !sorts.isEmpty()) {
+                // "No item" / neutral rows (no label sort key) stay on top
+                List<Entry> pinned = new ArrayList<>();
+                src.removeIf(e -> { if (e.id.isEmpty()) { pinned.add(e); return true; } return false; });
+                src.sort(sorts.get(sortIx[0]).cmp);
+                src.addAll(0, pinned);
+            }
+            String k = Login.toId(query[0]);
+            shown.clear();
+            if (k.isEmpty()) shown.addAll(src);
+            else {
+                String low = query[0].trim().toLowerCase(Locale.ROOT);
+                List<Entry> later = new ArrayList<>(); // name starts with the query first, then contains it
+                for (Entry en : src) {
+                    String n = Login.toId(en.label);
+                    if (n.startsWith(k)) shown.add(en);
+                    else if (n.contains(k) || (en.search != null && en.search.toLowerCase(Locale.ROOT).contains(low))) later.add(en);
+                }
+                shown.addAll(later);
+            }
+            ad.notifyDataSetChanged();
+        };
         if (withSearch) {
             EditText q = new EditText(c);
             q.setHint("Search");
@@ -78,24 +128,39 @@ final class Picker {
             q.addTextChangedListener(new TextWatcher() {
                 @Override public void beforeTextChanged(CharSequence s, int a, int b, int n) { }
                 @Override public void onTextChanged(CharSequence s, int a, int b, int n) { }
-                @Override public void afterTextChanged(Editable e) {
-                    String k = Login.toId(e.toString());
-                    shown.clear();
-                    if (k.isEmpty()) shown.addAll(all);
-                    else {
-                        List<Entry> later = new ArrayList<>(); // name starts with the query first, then contains it
-                        for (Entry en : all) {
-                            String n = Login.toId(en.label);
-                            if (n.startsWith(k)) shown.add(en);
-                            else if (n.contains(k) || (en.search != null && en.search.toLowerCase(Locale.ROOT).contains(e.toString().trim().toLowerCase(Locale.ROOT))))
-                                later.add(en);
-                        }
-                        shown.addAll(later);
-                    }
-                    ad.notifyDataSetChanged();
-                }
+                @Override public void afterTextChanged(Editable e) { query[0] = e.toString(); refresh.run(); }
             });
             box.addView(q, Views.full(44, 8));
+        }
+        if (sorts != null && sorts.size() > 1) {
+            LinearLayout row = Emerald.hrow(c);
+            row.addView(Views.text(c, "Sort", 13, Emerald.LBL, true), new LinearLayout.LayoutParams(-2, -2));
+            List<TextView> chips = new ArrayList<>();
+            Runnable paint = () -> {
+                for (int i = 0; i < chips.size(); i++) {
+                    boolean on = i == sortIx[0];
+                    TextView t = chips.get(i);
+                    t.setTextColor(on ? 0xFFFFFFFF : Emerald.TTL);
+                    t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, 16)
+                            : Views.round(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16));
+                }
+            };
+            for (int i = 0; i < sorts.size(); i++) {
+                int ix = i;
+                TextView t = Views.text(c, sorts.get(i).name, 13, Emerald.TTL, true);
+                t.setGravity(Gravity.CENTER);
+                t.setPadding(dp(12), 0, dp(12), 0);
+                t.setOnClickListener(v -> { sortIx[0] = ix; paint.run(); refresh.run(); });
+                LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(32));
+                p.leftMargin = dp(8);
+                row.addView(t, p);
+                chips.add(t);
+            }
+            paint.run();
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(c);
+            hs.setHorizontalScrollBarEnabled(false);
+            hs.addView(row);
+            box.addView(hs, Views.full(-2, 8));
         }
         ListView lv = new ListView(c);
         lv.setDivider(new ColorDrawable(Emerald.DIVIDER));
@@ -105,6 +170,18 @@ final class Picker {
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, 0, 1);
         lp.topMargin = dp(8);
         box.addView(lv, lp);
+        if (hidden != null && !hidden.isEmpty()) {
+            TextView more = Views.text(c, hiddenLabel + " (" + hidden.size() + ")", 14, Emerald.VAL, true);
+            more.setGravity(Gravity.CENTER);
+            more.setBackground(Emerald.rowRipple());
+            more.setOnClickListener(v -> {
+                showHidden[0] = !showHidden[0];
+                more.setText(showHidden[0] ? "Hide them again" : hiddenLabel + " (" + hidden.size() + ")");
+                refresh.run();
+            });
+            box.addView(more, Views.full(44, 4));
+        }
+        refresh.run();
         if (all.isEmpty()) box.addView(Emerald.dim(c, "Nothing to pick (the app's Pokédex data didn't load).", 14));
 
         d.setContentView(box);
