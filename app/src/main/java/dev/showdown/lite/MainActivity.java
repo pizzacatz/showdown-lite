@@ -1737,42 +1737,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout mons = Emerald.win(this);
         addWin(mons, 12);
 
-        // Stats mode
-        LinearLayout mode = Emerald.win(this);
-        mode.addView(Emerald.label(this, "Stats are"));
-        LinearLayout mr = Emerald.hrow(this);
-        mode.addView(mr, Views.full(44, 6));
-        Runnable drawMode = new Runnable() {
-            @Override public void run() {
-                mr.removeAllViews();
-                String[] names = {"Stat Points (Champions)", "EVs"};
-                for (int i = 0; i < 2; i++) {
-                    boolean on = (i == 0) == editSp;
-                    TextView t = Views.text(MainActivity.this, names[i], 14, on ? 0xFFFFFFFF : Emerald.TTL, on);
-                    t.setGravity(Gravity.CENTER);
-                    t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, 20)
-                            : Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
-                    boolean toSp = i == 0;
-                    Runnable self = this;
-                    t.setOnClickListener(v -> {
-                        if (editSp == toSp) return;
-                        editSp = toSp;
-                        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
-                        if (!sets.isEmpty()) { Team.convert(sets, toSp); teamIn.setText(Team.export(sets)); }
-                        self.run();
-                    });
-                    LinearLayout.LayoutParams p = Views.weight(1);
-                    if (i == 1) p.leftMargin = dp(8);
-                    p.height = dp(40);
-                    mr.addView(t, p);
-                }
-            }
-        };
-        drawMode.run();
-        modeUpd = drawMode;
-        mode.addView(Views.text(this, "Champions formats read the EVs line as Stat Points (32 per stat, 66 in all). "
-                + "Switching converts the numbers (1 point = 8 EVs).", 12, Emerald.DIM, false), Views.full(-1, 8));
-        addWin(mode, 12);
+        // Stat Points vs EVs is read from the text (Team.looksLikeStatPoints), with no control: Champions
+        // teams are Stat Points; a classic EV team (a stat over 32 or over 66 in all) still gets the right math.
+        modeUpd = null;
 
         LinearLayout tw = Emerald.win(this);
         tw.addView(Emerald.label(this, "Showdown text"));
@@ -1845,7 +1812,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }
             if (mv.length() > 0) col.addView(Emerald.dim(this, mv.toString(), 12));
             Dex.Mon mon = Dex.mon(st.species);
-            if (mon != null) col.addView(statLine(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature)), Views.full(-1, 2));
+            if (mon != null) col.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature)), Views.full(-1, 4));
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.leftMargin = dp(8);
             card.addView(col, lp);
@@ -1869,19 +1836,35 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    /** "HP 202 · Atk 135 ▲ · …": raised stat green with ▲, lowered red with ▼. */
-    private TextView statLine(int[] st, int[] nat) {
-        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
-        for (int i = 0; i < 6; i++) {
-            if (i > 0) b.append(" ");
-            int start = b.length();
-            boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
-            b.append(Team.STAT_NAMES[i]).append(' ').append(String.valueOf(st[i]));
-            if (upS) b.append("▲"); else if (downS) b.append("▼");
-            int col = upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
-            b.setSpan(new android.text.style.ForegroundColorSpan(col), start, b.length(), 0);
+    /**
+     * Final stats in two rows of three equal columns, so Atk sits over SpA and Def over SpD:
+     *   HP 202   Atk 168▲  Def 110
+     *   SpA 90▼  SpD 112   Spe 80
+     * The raised stat is green with ▲, the lowered one red with ▼.
+     */
+    private View statGrid(int[] st, int[] nat) {
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.VERTICAL);
+        for (int r = 0; r < 2; r++) {
+            LinearLayout row = Emerald.hrow(this);
+            for (int k = 0; k < 3; k++) {
+                int i = r * 3 + k;
+                boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
+                android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder();
+                b.append(Team.STAT_NAMES[i]).append(' ');
+                b.setSpan(new android.text.style.ForegroundColorSpan(Emerald.DIM), 0, b.length(), 0);
+                int start = b.length();
+                b.append(String.valueOf(st[i])).append(upS ? " ▲" : downS ? " ▼" : "");
+                b.setSpan(new android.text.style.ForegroundColorSpan(upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL),
+                        start, b.length(), 0);
+                b.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), start, b.length(), 0);
+                TextView t = Views.text(this, b, 13, Emerald.TTL, false);
+                t.setSingleLine();
+                row.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            g.addView(row);
         }
-        return Views.text(this, b, 12, Emerald.TTL, false); // wraps to a second line when it must
+        return g;
     }
 
     private void openSet(int idx) {

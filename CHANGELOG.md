@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.20.0
+
+- The team page's "Stats are: Stat Points / EVs" switch is gone (Champions teams are Stat Points). A
+  pasted classic EV team (a stat over 32, or over 66 in all) is still recognised from its text, so its
+  stats stay right.
+- Each Pokémon's card shows its final stats in two rows of three equal columns, HP · Atk · Def over
+  SpA · SpD · Spe, so Atk lines up with SpA and Def with SpD. Raised stat green ▲, lowered red ▼.
+
 ## 0.19.0
 
 - **Most used first.** The held item and move lists are sorted by how often Showdown players use them on
@@ -56,7 +64,7 @@ Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 - **Stat Points or EVs:** Showdown's Champions formats read the EVs line as Stat Points (32 per stat,
   66 in all; stat = base + points + 20, HP + 75, then the alignment's ×1.1 / ×0.9). The team page
   says which the team uses, picks it from the text (a stat over 32 or a total over 66 means EVs),
-  and can convert between them (1 point = 8 EVs). Final stats were checked against Showdown's own
+  and can convert between them (1 point = 8 EVs). (The switch was removed in 0.20.0.) Final stats were checked against Showdown's own
   calculation.
 - Fix: the team text box can be scrolled through. It used to stop at 18 lines and scroll inside
   itself, which the page's own scrolling kept taking over; it now grows with the team and the page
