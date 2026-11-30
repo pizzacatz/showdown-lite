@@ -83,6 +83,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
     private LinearLayout homeCol, topBar, editIcons;
+    /** The editors' app bar (as in ChampsDex): pinned above the page, so Save is always in reach. */
+    private LinearLayout pinBar;
     private ScrollView homeScroll;
     private TextView searchTimer;
     private EditText teamNameIn;
@@ -161,6 +163,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void applyTheme(boolean dark) {
         Emerald.apply(dark);
         home.setBackgroundColor(Emerald.BG);
+        pinBar.setBackgroundColor(Emerald.BG);
         overlayBox.setBackgroundColor(Emerald.BG);
         overlayTitle.setTextColor(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
         loginInfo.setTextColor(Emerald.ERR);
@@ -938,6 +941,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeScroll.addView(homeCol);
         LinearLayout.LayoutParams sl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
         sl.weight = 1;
+        pinBar = new LinearLayout(this);
+        pinBar.setOrientation(LinearLayout.VERTICAL);
+        pinBar.setBackgroundColor(Emerald.BG);
+        pinBar.setPadding(dp(14), dp(10), dp(14), dp(8));
+        pinBar.setVisibility(View.GONE);
+        home.addView(pinBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        // A shadow under the bar once the page scrolls beneath it
+        homeScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> pinBar.setElevation(y > 0 ? dp(6) : 0));
         home.addView(homeScroll, sl);
 
         // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
@@ -1432,6 +1443,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean keep = (homeMode == M_EDIT || homeMode == M_SET || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
         if (!keep) {
             homeCol.removeAllViews();
+            pinBar.removeAllViews();
+            pinBar.setVisibility(View.GONE);
+            pinBar.setElevation(0);
             searchTimer = null;
             switch (homeMode) {
                 case M_TEAMS: buildTeams(); break;
@@ -1646,6 +1660,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(40));
             p.leftMargin = dp(10);
             h.addView(extra, p);
+        }
+        if (homeMode == M_EDIT || homeMode == M_SET) {
+            // Editors: the header is an app bar pinned above the scrolling page, with a back arrow.
+            TextView back = Views.text(this, "←", 22, Emerald.TTL, true);
+            back.setGravity(Gravity.CENTER);
+            back.setBackground(Emerald.rowRipple());
+            back.setContentDescription("Back");
+            back.setOnClickListener(v -> onBack());
+            h.addView(back, 0, new LinearLayout.LayoutParams(dp(40), dp(44)));
+            h.setPadding(dp(6), 0, dp(12), 0);
+            pinBar.removeAllViews();
+            pinBar.addView(h, Views.full(-1, 0));
+            pinBar.setVisibility(View.VISIBLE);
+            return;
         }
         addWin(h, 0);
     }

@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.22.0
+
+- **App bar on the editors**, like ChampsDex: the team page and the Pokémon edit page have their header
+  pinned above the page (← back, the title, and Save), so Save is always in reach however far down
+  you've scrolled. A shadow appears under it once the page scrolls beneath.
+
 ## 0.21.0
 
 - **Hold and drag to reorder.** On a team's page, hold a Pokémon's card and drag it to a new place (the
