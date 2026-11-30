@@ -417,8 +417,55 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String room = "";
         if (lines.length > 0 && lines[0].startsWith(">")) { room = lines[0].substring(1).trim(); start = 1; }
         if (room.startsWith("battle-")) { onBattleMessage(room, lines, start); return; }
+        if (room.startsWith("game-bestof")) { onBestOfMessage(room, lines, start); return; }
         for (int i = start; i < lines.length; i++) onGlobal(lines[i]);
     }
+
+    // ---- best-of sets (Bo3 formats): the parent room "game-bestof3-…" holds the set; each game is a battle room ----
+    /** The set waiting for "I'm ready" between games: its room, the command Showdown's button sends, the next game. */
+    private String boRoom, boReadyCmd;
+    private int boNextGame;
+    private boolean boReadySent;
+    /** Sets that are over (room -> winner's name, "" = tie), e.g. after a player forfeits the whole set. */
+    private final java.util.Map<String, String> boEnded = new java.util.HashMap<>();
+    private static final java.util.regex.Pattern BO_READY = java.util.regex.Pattern.compile("ready for game (\\d+)"),
+            BO_CMD = java.util.regex.Pattern.compile("name=\"send\" value=\"([^\"]+)\"");
+
+    private void onBestOfMessage(String room, String[] lines, int start) {
+        for (int i = start; i < lines.length; i++) {
+            String l = lines[i];
+            if (l.startsWith("|c|~|/uhtml controls,")) {
+                String html = l.substring(21);
+                if (html.trim().isEmpty()) { if (room.equals(boRoom)) { boReadyCmd = null; boReadySent = false; } continue; }
+                java.util.regex.Matcher g = BO_READY.matcher(html), c = BO_CMD.matcher(html);
+                boRoom = room;
+                boNextGame = g.find() ? Integer.parseInt(g.group(1)) : 0;
+                boReadySent = html.contains("disabled");
+                if (c.find()) boReadyCmd = c.group(1).replace("&#44;", ",");
+                else if (!boReadySent) boReadyCmd = null;
+            } else if (l.startsWith("|win|") || l.equals("|tie") || l.startsWith("|tie|")) {
+                boEnded.put(room, l.startsWith("|win|") ? l.substring(5) : "");
+                if (room.equals(boRoom)) { boRoom = null; boReadyCmd = null; }
+            } else if (l.startsWith("|deinit")) {
+                boEnded.remove(room);
+                if (room.equals(boRoom)) { boRoom = null; boReadyCmd = null; }
+            }
+        }
+        refresh();
+    }
+
+    /** Taps Showdown's "I'm ready!" for the next game of the set. */
+    private void confirmReady() {
+        if (boReadyCmd == null) return;
+        send("|" + boReadyCmd);
+        boReadySent = true;
+        refresh();
+    }
+
+    /** True while this battle is a game of a set that isn't decided yet. */
+    private boolean midSet(Battle b) { return b != null && b.isBestOf() && !setOver(b); }
+
+    private boolean setOver(Battle b) { return b.seriesOver() || (b.ended && b.bestOfRoom != null && boEnded.containsKey(b.bestOfRoom)); }
 
     private void onGlobal(String line) {
         if (line.startsWith("|challstr|")) {
@@ -603,7 +650,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (!replayName.isEmpty()) saveReplay(b, replayName);
             recordHistory(b, replayName);
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
-            if (opt("findAgain", false)) {
+            if (opt("findAgain", false) && !midSet(b)) {
                 String f = b.formatId();
                 main.postDelayed(() -> { if (battle == b && !searching) search(f); }, 1500);
             }
@@ -882,6 +929,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void leaveBattle() {
         if (battle != null) send("|/leave " + battle.room);
+        if (battle != null && battle.bestOfRoom != null && setOver(battle)) send("|/leave " + battle.bestOfRoom);
         battle = null;
         homeMode = M_HOME;
         if (scene != null) scene.stop();
@@ -999,7 +1047,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.replay = replayName;
         e.uploaded = opt("replayUpload", false);
         Ratings.R r = named ? Ratings.get(Login.toId(username), e.format) : null;
-        if (named && b.rated) e.gamesBefore = r == null ? 0 : r.w + r.l;
+        if (named && (b.rated || (b.isBestOf() && setOver(b)))) e.gamesBefore = r == null ? 0 : r.w + r.l;
         History.add(prefs, e);
     }
 
@@ -1642,6 +1690,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!connected) s.append("Connecting…");
         else s.append(username.isEmpty() ? "Showdown Lite" : shownName(username));
         if (battle != null) {
+            if (battle.isBestOf()) s.append("  ·  Game ").append(String.valueOf(battle.game)).append(" of ").append(String.valueOf(battle.bestOf));
             if (battle.turn > 0) s.append("  ·  Turn ").append(String.valueOf(battle.turn));
             if (!battle.foe().name.isEmpty()) s.append("  ·  vs ").append(battle.foe().name);
         } else if (searching) s.append("  ·  Searching…");
@@ -1811,6 +1860,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             rp.leftMargin = dp(8);
             row.addView(winButton("Decline", v -> send("|/reject " + who)), rp);
             bw.addView(row, Views.full(50, 6));
+        }
+        if (battle == null && boReadyCmd != null) {
+            bw.addView(Emerald.title(this, "Your best-of set: game " + boNextGame + " is about to start", 15), Views.full(-1, 10));
+            if (boReadySent) bw.addView(Emerald.dim(this, "Ready. Waiting for your opponent…", 14), Views.full(-1, 4));
+            else bw.addView(winButton("I'm ready", v -> confirmReady()), Views.full(50, 6));
         }
         if (challengeTo != null) {
             String who = challengeTo;
@@ -2938,6 +2992,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (opt("turnSummary", false)) turnSummary();
         if (battle.ended) {
             String w = battle.winner == null ? "Tie!" : (battle.winner.equals(username) ? "You won!" : battle.winner + " won.");
+            if (battle.isBestOf()) {
+                int[] wins = battle.wins();
+                boolean p1me = battle.mine() == battle.p1;
+                int mine = wins[p1me ? 0 : 1], theirs = wins[p1me ? 1 : 0];
+                String score = (battle.request != null ? "You " : battle.mine().name + " ") + mine + "–" + theirs + " " + battle.foe().name;
+                if (midSet(battle)) {
+                    prompt((battle.winner == null ? "Game " + battle.game + " was a tie." : battle.winner.equals(username) ? "You won game " + battle.game + "!" : battle.winner + " won game " + battle.game + ".")
+                            + "\nBest-of-" + battle.bestOf + " · " + score);
+                    if (battle.request != null) renderSetControls();
+                    controls.addView(Views.button(this, "Back to menu (the next game still opens)", C_BTN, v -> leaveBattle()), Views.full(50, 8));
+                    return;
+                }
+                String setWinner = battle.bestOfRoom != null && boEnded.containsKey(battle.bestOfRoom) ? boEnded.get(battle.bestOfRoom)
+                        : battle.winner == null ? "" : battle.winner;
+                boolean forfeited = !battle.seriesOver(); // decided by a forfeit, not by the games
+                w = (setWinner.isEmpty() ? "The set is tied" : Login.toId(setWinner).equals(Login.toId(username)) ? "You won the set" : setWinner + " won the set")
+                        + (forfeited ? " by forfeit (" + mine + "–" + theirs + ")." : " " + Math.max(mine, theirs) + "–" + Math.min(mine, theirs) + "!");
+            }
             prompt(w);
             String f = battle.formatId().isEmpty() ? lastFormat : battle.formatId();
             Formats.F ff = Formats.get(f);
@@ -3213,6 +3285,25 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             });
             if (pos >= 0) b.setBackground(Views.ripple(Views.darken(C_ACCENT, 0.7f), 12));
             controls.addView(b, Views.full(50, 6));
+        }
+    }
+
+    /** Between games of a set: Showdown's "I'm ready" (the next game starts when both are, or after 40 s), and forfeiting the set. */
+    private void renderSetControls() {
+        Battle b = battle;
+        int next = b.game + 1;
+        boolean thisSet = b.bestOfRoom != null && b.bestOfRoom.equals(boRoom);
+        if (thisSet && boReadySent) prompt("Ready. Waiting for " + b.foe().name + "…");
+        else if (thisSet && boReadyCmd != null)
+            controls.addView(Views.button(this, "I'm ready for game " + (boNextGame > 0 ? boNextGame : next), C_ACCENT, v -> confirmReady()), Views.full(60, 6));
+        else prompt("Game " + next + " starts soon…");
+        if (b.bestOfRoom != null) {
+            String setRoom = b.bestOfRoom;
+            controls.addView(Views.button(this, "Forfeit the set", C_BTN, v ->
+                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                            .setMessage("Forfeit the whole best-of-" + b.bestOf + "?")
+                            .setPositiveButton("Forfeit", (d, x) -> send(setRoom + "|/forfeit"))
+                            .setNegativeButton("Cancel", null).show()), Views.full(50, 6));
         }
     }
 

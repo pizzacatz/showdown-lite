@@ -18,6 +18,20 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.27.0
+
+- **Best-of-3 sets work properly.** Before, the app treated each game as the whole match: it offered
+  Rematch / Play again after game 1, Find again could queue a new search mid-set, and Showdown's "I'm ready
+  for game 2" button never showed (it came through as hidden chat), so the next game only started when the
+  40-second timer ran out.
+  - The top bar shows **Game 2 of 3**, and between games the screen shows the score ("You 1–0 …"), an
+    **I'm ready for game 2** button (then "Ready. Waiting for …"), **Forfeit the set** and **Back to menu**.
+  - From the menu, home shows the same "game 2 is about to start · I'm ready", and the next game opens by
+    itself when it starts.
+  - When the set is decided: "You won the set 2–1!" (or "… by forfeit"), then Rematch / Play again as usual.
+  - The set's games are unrated on their own, so the history's Elo is picked up after the set's last game.
+  - Rejoining mid-set (app restarted) keeps the right game number and score.
+
 ## 0.26.0
 
 - **Challenge and friends** (home): the light pop-up is now a page in the app's own theme. Type a name,

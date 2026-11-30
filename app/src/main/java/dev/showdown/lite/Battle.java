@@ -137,6 +137,64 @@ final class Battle {
         return String.join(" · ", out);
     }
 
+    /**
+     * A best-of-N set (Bo3 formats): this battle is game {@link #game} of it, in the parent room bestOfRoom
+     * ("game-bestof3-…"). winsBefore = each side's game wins before this game {p1, p2}. Empty when not a set.
+     */
+    String bestOfRoom;
+    int bestOf, game;
+    final int[] winsBefore = new int[2];
+
+    boolean isBestOf() { return bestOf > 1; }
+
+    /** Wins after this game (once it's over), {p1, p2}. */
+    int[] wins() {
+        int[] w = winsBefore.clone();
+        if (ended && winner != null) {
+            if (Login.toId(winner).equals(Login.toId(p1.name))) w[0]++;
+            else if (Login.toId(winner).equals(Login.toId(p2.name))) w[1]++;
+        }
+        return w;
+    }
+
+    /** True once the set is decided (a side has the wins it needs, or every game is played). */
+    boolean seriesOver() {
+        if (!isBestOf()) return ended;
+        if (!ended) return false;
+        int[] w = wins();
+        return Math.max(w[0], w[1]) >= bestOf / 2 + 1 || game >= bestOf;
+    }
+
+    private static final java.util.regex.Pattern BO_HEAD = java.util.regex.Pattern.compile(
+            "Game (\\d+)</strong> of <a href=\"/(game-bestof(\\d+)-[^\"]+)\"");
+
+    /** Showdown's set header (|uhtml|bestof|…) and the wins table it posts at the start of each game. */
+    private boolean bestOfLine(String cmd, String[] a) {
+        String html = a.length > 2 ? join(a, 2) : "";
+        if ((cmd.equals("uhtml") || cmd.equals("uhtmlchange")) && a.length > 2 && a[1].equals("bestof")) {
+            java.util.regex.Matcher m = BO_HEAD.matcher(html);
+            if (m.find()) { game = Integer.parseInt(m.group(1)); bestOfRoom = m.group(2); bestOf = Integer.parseInt(m.group(3)); }
+            return true;
+        }
+        if ((cmd.equals("uhtml") || cmd.equals("uhtmlchange")) && a.length > 1 && a[1].equals("next")) return true;
+        html = join(a, 1);
+        if (cmd.equals("html") && html.startsWith("<table width=\"100%\">") && html.contains("fa-circle")) {
+            // <tr><td>P1</td><td>P2</tr><tr><td>wins</td><td>wins</tr> (Showdown leaves some </td> out): the second row's cells
+            String[] rows = html.split("<tr>");
+            if (rows.length >= 3) {
+                String[] cells = rows[2].split("<td");
+                for (int i = 0; i < 2 && i + 1 < cells.length; i++) {
+                    String c = cells[i + 1];
+                    int n = 0;
+                    for (int k = c.indexOf("fa-circle\""); k >= 0; k = c.indexOf("fa-circle\"", k + 1)) n++;
+                    winsBefore[i] = n;
+                }
+            }
+            return true;
+        }
+        return false;
+    }
+
     Battle(String room) {
         this.room = room;
         p1.id = "p1";
@@ -225,7 +283,7 @@ final class Battle {
             }
             textLine = l;
             handle(l, log);
-            if (text != null && !l.startsWith("|request|")) text.add(textLine);
+            if (text != null && textLine != null && !l.startsWith("|request|")) text.add(textLine);
         }
     }
 
@@ -244,6 +302,10 @@ final class Battle {
         String[] a = line.substring(1).split("\\|", -1);
         String cmd = a[0];
         try {
+            if (bestOfLine(cmd, a)) { textLine = null; return; }
+            // The set's "Are you ready for game 2?" box and its notifications (MainActivity shows its own button)
+            if ((cmd.equals("c") && a.length > 2 && a[1].trim().equals("~") && a[2].startsWith("/uhtml controls,"))
+                    || cmd.equals("tempnotify") || cmd.equals("tempnotifyoff")) { textLine = null; return; }
             switch (cmd) {
                 case "request": setRequest(line.substring(9)); break;
                 case "player":
