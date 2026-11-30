@@ -1627,7 +1627,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** The page title window, with the search chip while a search is running. */
-    private void pageHeader(String title, String value) {
+    private void pageHeader(String title, String value) { pageHeader(title, value, null); }
+
+    /** The page title window; extra (e.g. the Save button) goes at its right end. */
+    private void pageHeader(String title, String value, View extra) {
         LinearLayout h = Emerald.hrow(this);
         h.setBackground(Emerald.window(Emerald.WIN));
         h.setPadding(dp(16), 0, dp(16), 0);
@@ -1639,6 +1642,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             h.addView(chip);
             chip.setOnClickListener(v -> go(M_HOME));
         } else if (!value.isEmpty()) h.addView(Emerald.value(this, value, 14));
+        if (extra != null) {
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(40));
+            p.leftMargin = dp(10);
+            h.addView(extra, p);
+        }
         addWin(h, 0);
     }
 
@@ -1646,6 +1654,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Teams.T> list = Teams.all(prefs);
         int inUse = Teams.inUse(prefs);
         pageHeader("Teams", list.size() + " on this phone");
+        List<View> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             Teams.T t = list.get(i);
             int idx = i;
@@ -1684,6 +1693,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 if (pickingTeam) go(M_HOME); else refresh();
             });
             addWin(w, 12);
+            rows.add(w);
+        }
+        // Hold a team and drag it to reorder; the one in use stays in use.
+        DragSort.attach(homeCol, homeScroll, rows, order -> {
+            List<Teams.T> l = Teams.all(prefs);
+            if (l.size() != order.length) { refresh(); return; }
+            int use = Teams.inUse(prefs);
+            List<Teams.T> out = new ArrayList<>();
+            int newUse = use;
+            for (int i = 0; i < order.length; i++) { out.add(l.get(order[i])); if (order[i] == use) newUse = i; }
+            Teams.save(prefs, out);
+            Teams.setInUse(prefs, newUse);
+            builtMode = -1;
+            refresh();
+        });
+        if (list.size() > 1) {
+            TextView hint = Views.text(this, "Hold a team and drag to reorder.", 13, Emerald.DIM, false);
+            homeCol.addView(hint, Views.full(-1, 8));
         }
         if (list.isEmpty()) {
             TextView t = Views.text(this, "No teams yet. Make one in Showdown's teambuilder, export it, and paste it here.", 15, Emerald.NAVY, false);
@@ -1720,7 +1747,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildTeamEdit() {
         List<Teams.T> list = Teams.all(prefs);
         boolean existing = editIndex >= 0 && editIndex < list.size();
-        pageHeader(existing ? "Edit team" : "New team", "");
+        pageHeader(existing ? "Edit team" : "New team", "", saveIcon());
         LinearLayout w = Emerald.win(this);
         w.addView(Emerald.label(this, "Name"));
         teamNameIn = field("Team name", false);
@@ -1792,7 +1819,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Team.Set> sets = Team.parse(teamIn.getText().toString());
         // Text that can't be Stat Points (a stat over 32, or over 66 in all) is EVs.
         if (editSp && !Team.looksLikeStatPoints(sets)) { editSp = false; if (modeUpd != null) modeUpd.run(); }
-        box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6 · tap one to edit"));
+        box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6 · tap to edit · hold to move"));
+        List<View> cards = new ArrayList<>();
         for (int i = 0; i < sets.size(); i++) {
             Team.Set st = sets.get(i);
             int idx = i;
@@ -1820,7 +1848,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             card.setClickable(true);
             card.setOnClickListener(v -> openSet(idx));
             box.addView(card, Views.full(-1, 8));
+            cards.add(card);
         }
+        DragSort.attach(box, homeScroll, cards, order -> {
+            List<Team.Set> now = Team.parse(teamIn.getText().toString());
+            if (now.size() != order.length) return;
+            List<Team.Set> out = new ArrayList<>();
+            for (int o : order) out.add(now.get(o));
+            teamIn.setText(Team.export(out)); // redraws the cards in the new order
+        });
         if (sets.size() < 6) {
             TextView add = winButton("+ Add Pokémon", v -> SetEditor.pickSpecies(this, editSp, name -> {
                 List<Team.Set> t = Team.parse(teamIn.getText().toString());
@@ -1893,13 +1929,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void buildSetEdit() {
-        pageHeader("Edit Pokémon", editName);
+        pageHeader("Edit Pokémon", "", saveIcon());
         if (setEditor != null) setEditor.build();
     }
 
-    private void saveTeam() {
+    private void saveTeam() { if (persistTeam()) go(M_TEAMS); }
+
+    /** Saves the team being edited (and makes it the one in use), staying on the page. */
+    private boolean persistTeam() {
         String text = teamIn.getText().toString().trim();
-        if (Team.parse(text).isEmpty()) { notice("No Pokémon found in that text. Export from Showdown's teambuilder and paste it."); return; }
+        if (Team.parse(text).isEmpty()) { notice("No Pokémon found in that text. Export from Showdown's teambuilder and paste it."); return false; }
         List<Teams.T> list = Teams.all(prefs);
         String name = editName.trim();
         if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
@@ -1908,7 +1947,33 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         else { list.add(new Teams.T(name, text)); idx = list.size() - 1; }
         Teams.save(prefs, list);
         Teams.setInUse(prefs, idx);
-        go(M_TEAMS);
+        editIndex = idx; // a new team is now a saved one: later saves update it
+        return true;
+    }
+
+    /** The header's Save button (disk icon): saves the team without scrolling down to Save team. */
+    private View saveIcon() {
+        LinearLayout b = Emerald.hrow(this);
+        int fill = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
+        b.setBackground(Views.ripple(fill, 20));
+        b.setPadding(dp(12), 0, dp(14), 0);
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(R.drawable.ic_save);
+        ic.setColorFilter(0xFFFFFFFF);
+        b.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
+        TextView t = Views.text(this, "Save", 14, 0xFFFFFFFF, true);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+        tp.leftMargin = dp(6);
+        b.addView(t, tp);
+        b.setContentDescription("Save team");
+        b.setClickable(true);
+        b.setOnClickListener(v -> {
+            if (!persistTeam()) return;
+            t.setText("Saved");
+            v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+            v.postDelayed(() -> t.setText("Save"), 1500);
+        });
+        return b;
     }
 
     private void buildAccount() {

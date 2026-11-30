@@ -18,6 +18,16 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.21.0
+
+- **Hold and drag to reorder.** On a team's page, hold a Pokémon's card and drag it to a new place (the
+  Showdown text follows, so lead order changes too). On the Teams page, hold a team and drag it; the
+  team in use stays in use. The page scrolls when you drag near its top or bottom edge. A tap still
+  opens or selects as before.
+- **Save button in the header** (disk icon) on the Pokémon edit page and the team page: saves the team
+  right there, without going back or scrolling down to Save team. It shows "Saved" for a moment. A new
+  team becomes a saved one, so later saves update it rather than making copies.
+
 ## 0.20.3
 
 - Fix: team cards put two spaces before the "@" ("Incineroar  @ Sitrus Berry"); now one, as in
