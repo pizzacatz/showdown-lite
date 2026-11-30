@@ -63,6 +63,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private Battle battle;
     private String lastFormat = "";
     private JSONObject challengesFrom;
+    /** Your outgoing challenge (Showdown allows one at a time): the challenged user's name and the format, or null. */
+    private String challengeTo, challengeToFmt;
 
     // per-request choice state (one pick per active slot)
     private int pickRqid = Integer.MIN_VALUE;
@@ -451,7 +453,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             } catch (Exception ignored) { }
             refresh();
         } else if (line.startsWith("|updatechallenges|")) {
-            try { challengesFrom = new JSONObject(line.substring(18)).optJSONObject("challengesFrom"); } catch (Exception ignored) { }
+            try {
+                JSONObject o = new JSONObject(line.substring(18));
+                challengesFrom = o.optJSONObject("challengesFrom");
+                JSONObject to = o.optJSONObject("challengeTo");
+                challengeTo = to == null ? null : to.optString("to", null);
+                challengeToFmt = to == null ? null : to.optString("format", "");
+            } catch (Exception ignored) { }
             refresh();
         } else if (line.startsWith("|popup|")) {
             String msg = Battle.stripHtml(line.substring(7).replaceFirst("^\\|html\\|", "").replace("||", "\n")).trim();
@@ -491,11 +499,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addLog(msg.substring(7), Battle.K_ERR);
             toast(msg.substring(7));
         } else if (msg.startsWith("/challenge")) {
-            if (Login.toId(from).equals(Login.toId(username))) return; // our own outgoing challenge
+            // "/challenge fmt|…" opens a challenge between the two; a bare "/challenge" ends it (accepted,
+            // declined or cancelled), and the server may send that one either way round.
+            boolean mine = Login.toId(from).equals(Login.toId(username));
+            String other = mine ? to : from;
             String fmt = msg.substring(10).trim().split("\\|")[0];
             try {
                 if (challengesFrom == null) challengesFrom = new JSONObject();
-                if (fmt.isEmpty()) challengesFrom.remove(from); else challengesFrom.put(from, fmt);
+                if (fmt.isEmpty()) {
+                    for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); )
+                        if (Login.toId(it.next()).equals(Login.toId(other))) it.remove();
+                    if (challengeTo != null && Login.toId(other).equals(Login.toId(challengeTo))) challengeTo = null;
+                } else if (mine) { challengeTo = other; challengeToFmt = fmt; }
+                else challengesFrom.put(other, fmt);
             } catch (Exception ignored) { }
             refresh();
         } else if (msg.startsWith("/raw ") || msg.startsWith("/html ") || msg.startsWith("/text ")) {
@@ -514,6 +530,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (battle == null || !battle.room.equals(room)) {
             if (battle != null && !battle.ended && !init) return; // one battle at a time
             if (!init && battle != null) return;
+            if (battle != null) send("|/leave " + battle.room); // the finished battle (a rematch starting from its screen)
             battle = new Battle(room);
             battle.myName = username;
             battleRaw.clear();
@@ -1314,6 +1331,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (opt("timer", false) && battle != null && !battle.ended && battle.request != null && timerRooms.add(battle.room))
                 send(battle.room + "|/timer on");
         });
+        toggleRow("Turn summary (what changed last turn, above the moves)", "turnSummary", false, "On", "Off", null);
         toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
         toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
         volumeRow("Music volume", "musicVol");
@@ -1651,6 +1669,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             row.addView(winButton("Decline", v -> send("|/reject " + who)), rp);
             bw.addView(row, Views.full(50, 6));
         }
+        if (challengeTo != null) {
+            String who = challengeTo;
+            bw.addView(Emerald.title(this, "Waiting for " + who + " to accept · " + Formats.name(challengeToFmt), 15), Views.full(-1, 10));
+            bw.addView(winButton("Cancel challenge", v -> send("|/cancelchallenge " + who)), Views.full(50, 6));
+        }
 
         View div = new View(this);
         div.setBackgroundColor(Emerald.DIVIDER);
@@ -1900,6 +1923,49 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }, "pokepaste").start();
     }
 
+    /**
+     * Uploads the team to pokepast.es (after asking), copies the link and opens the share sheet. The same
+     * text uploaded again reuses its link (prefs "pasteUrls": text hash -> link) instead of a new paste.
+     */
+    private void sharePaste(String name, String text) {
+        String t = text.replace("\r", "").trim();
+        if (Team.parse(t).isEmpty()) { notice("Add a Pokémon first: there's no team to share."); return; }
+        String title = name.trim().isEmpty() ? "Showdown team" : name.trim();
+        String key = Integer.toHexString((title + "\n" + t).hashCode());
+        JSONObject known;
+        try { known = new JSONObject(prefs.getString("pasteUrls", "{}")); } catch (Exception e) { known = new JSONObject(); }
+        String had = known.optString(key, "");
+        if (!had.isEmpty()) { shareLink(title, had); return; }
+        JSONObject k = known;
+        new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Share on pokepast.es")
+                .setMessage("Upload “" + title + "” to pokepast.es? Anyone with the link can see the whole team. A paste can't be deleted later.")
+                .setPositiveButton("Upload", (d, w) -> {
+                    notice("Uploading to pokepast.es…");
+                    new Thread(() -> {
+                        String url = null, err = null;
+                        try { url = Teams.uploadPaste(title, t); } catch (Exception e) { err = e.getMessage(); }
+                        String u = url, ee = err;
+                        main.post(() -> {
+                            if (destroyed) return;
+                            if (u == null) { notice("Couldn't upload to pokepast.es" + (ee != null ? ": " + ee : ".")); return; }
+                            try { k.put(key, u); prefs.edit().putString("pasteUrls", k.toString()).apply(); } catch (Exception ignored) { }
+                            shareLink(title, u);
+                        });
+                    }, "pokepaste-up").start();
+                })
+                .setNegativeButton("Cancel", null).show();
+    }
+
+    private void shareLink(String title, String url) {
+        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("pokepaste", url));
+        notice("Link copied: " + url);
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_SUBJECT, title).putExtra(android.content.Intent.EXTRA_TEXT, url);
+        try { startActivity(android.content.Intent.createChooser(i, "Share team")); } catch (Exception ignored) { }
+    }
+
     private void writeBackup(android.net.Uri uri) {
         String text = Teams.backup(Teams.all(prefs));
         int n = Teams.all(prefs).size();
@@ -2030,6 +2096,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView save = winButton("Save team", v -> saveTeam());
         save.setTextSize(18);
         addWin(save, 12);
+        addWin(winButton("Share on pokepast.es", v -> sharePaste(teamNameIn == null ? editName : teamNameIn.getText().toString(),
+                teamIn.getText().toString())), 12);
         if (existing) addWin(winButton("Duplicate team", v -> {
             if (!persistTeam()) return; // the copy includes unsaved edits, and so does the original
             List<Teams.T> l = Teams.all(prefs);
@@ -2722,23 +2790,37 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         controls.removeAllViews();
         turnTimer = null;
         JSONObject req = battle.request;
+        if (opt("turnSummary", false)) turnSummary();
         if (battle.ended) {
             String w = battle.winner == null ? "Tie!" : (battle.winner.equals(username) ? "You won!" : battle.winner + " won.");
             prompt(w);
             String f = battle.formatId().isEmpty() ? lastFormat : battle.formatId();
             Formats.F ff = Formats.get(f);
             String opp = battle.foe().name;
-            if (!f.isEmpty() && (ff == null || ff.searchable())) {
-                controls.addView(Views.button(this, "Play again · " + Formats.name(f), C_ACCENT, v -> { leaveBattle(); search(f); }), Views.full(60, 6));
-            } else if (!f.isEmpty() && !opp.isEmpty()) {
+            boolean player = battle.request != null;
+            String theirFmt = player ? challengeFrom(opp) : null;
+            if (theirFmt != null) {
+                // They asked for a rematch: answer it right here.
+                prompt(opp + " wants a rematch · " + Formats.name(theirFmt));
+                LinearLayout row = new LinearLayout(this);
+                row.addView(Views.button(this, "Accept", C_ACCENT, v -> { if (useTeamFor(theirFmt)) send("|/accept " + opp); }), Views.weight(1));
+                LinearLayout.LayoutParams rp = Views.weight(1);
+                rp.leftMargin = dp(8);
+                row.addView(Views.button(this, "Decline", C_BTN, v -> send("|/reject " + opp)), rp);
+                controls.addView(row, Views.full(60, 6));
+            } else if (player && challengeTo != null && Login.toId(challengeTo).equals(Login.toId(opp))) {
+                prompt("Rematch sent. Waiting for " + opp + "…");
+                controls.addView(Views.button(this, "Cancel rematch", C_BTN, v -> send("|/cancelchallenge " + opp)), Views.full(54, 6));
+            } else if (player && !f.isEmpty() && !opp.isEmpty()) {
                 controls.addView(Views.button(this, "Rematch " + opp, C_ACCENT, v -> {
                     if (!useTeamFor(f)) return;
-                    leaveBattle();
                     lastFormat = f;
                     send("|/challenge " + opp + ", " + f);
-                    addLog("Challenged " + opp + " to a rematch.", Battle.K_MINOR);
                 }), Views.full(60, 6));
             }
+            if (!f.isEmpty() && (ff == null || ff.searchable()))
+                controls.addView(Views.button(this, "Play again · " + Formats.name(f), player ? C_BTN : C_ACCENT,
+                        v -> { leaveBattle(); search(f); }), Views.full(56, 6));
             controls.addView(Views.button(this, "Back to menu", C_BTN, v -> leaveBattle()), Views.full(54, 8));
             return;
         }
@@ -2980,6 +3062,49 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (pos >= 0) b.setBackground(Views.ripple(Views.darken(C_ACCENT, 0.7f), 12));
             controls.addView(b, Views.full(50, 6));
         }
+    }
+
+    /** Options → Turn summary: what changed last turn (HP, KOs, status, stat stages), above the controls. */
+    private void turnSummary() {
+        Battle b = battle;
+        if (b.lastTurn == null) return;
+        // A forced switch comes mid-turn (after a KO): show that turn so far instead of the one before.
+        boolean midTurn = !b.ended && b.request != null && b.request.has("forceSwitch") && b.turn > 0;
+        String[] lines = midTurn ? b.turnSoFar() : b.lastTurn;
+        int no = midTurn ? b.turn : b.lastTurnNo;
+        SpannableStringBuilder sb = new SpannableStringBuilder(no == 0 ? "Leads" : "Turn " + no + (midTurn ? " so far" : ""));
+        sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        boolean any = false;
+        String[] who = {b.request != null ? "You" : b.mine().name, b.request != null ? "Foe" : b.foe().name};
+        for (int i = 0; i < 2; i++) {
+            if (lines[i].isEmpty()) continue;
+            any = true;
+            sb.append("\n");
+            int st = sb.length();
+            sb.append(who[i]).append(": ");
+            sb.setSpan(new ForegroundColorSpan(i == 0 ? C_GREEN : C_RED), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append(lines[i]);
+        }
+        if (!any) {
+            if (no == 0) return; // leads came in and nothing happened: nothing to say
+            sb.append(": no damage or changes.");
+        }
+        TextView t = Views.text(this, "", 13, C_DIM, false);
+        t.setText(sb);
+        t.setPadding(dp(4), dp(4), dp(4), dp(4));
+        controls.addView(t, Views.full(-1, 0));
+    }
+
+    /** The format of a pending challenge from this user, or null. */
+    private String challengeFrom(String user) {
+        if (challengesFrom == null || user == null) return null;
+        String id = Login.toId(user);
+        for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
+            String k = it.next();
+            if (Login.toId(k).equals(id)) return challengesFrom.optString(k);
+        }
+        return null;
     }
 
     private void prompt(String s) {

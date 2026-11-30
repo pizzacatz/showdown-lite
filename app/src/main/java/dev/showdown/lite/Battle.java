@@ -77,6 +77,66 @@ final class Battle {
     long timerAt;
     int timerTurn = -1; // what this turn started with (the 30 s warning only when it started with more)
 
+    /** The turn summary (Options → Turn summary): what changed in the last turn, per side; null before turn 1. */
+    String[] lastTurn; // {your side, the foe's side}; "" when nothing changed there
+    int lastTurnNo;    // the turn it covers (0 = the lead switch-ins before turn 1)
+    private static final class Snap { int pct; boolean fainted; String status; LinkedHashMap<String, Integer> boosts; }
+    private final java.util.HashMap<Mon, Snap> snap = new java.util.HashMap<>();
+    private final java.util.HashMap<Mon, List<String>> turnNotes = new java.util.HashMap<>();
+
+    private void note(Mon m, String s) {
+        List<String> l = turnNotes.get(m);
+        if (l == null) turnNotes.put(m, l = new ArrayList<>());
+        l.add(s);
+    }
+
+    /** At each turn's start (and the battle's end): compares every Pokémon with the last turn's start. */
+    private void closeTurn() {
+        if (!started) return;
+        lastTurn = new String[]{summary(mine(), true), summary(foe(), false)};
+        lastTurnNo = turn;
+        snap.clear();
+        for (Side s : new Side[]{p1, p2}) for (Mon m : s.team.values()) {
+            Snap n = new Snap();
+            n.pct = pct(m); n.fainted = m.fainted; n.status = m.status; n.boosts = new LinkedHashMap<>(m.boosts);
+            snap.put(m, n);
+        }
+        turnNotes.clear();
+    }
+
+    /** The turn in progress so far (for a mid-turn forced switch): {your side, the foe's side}. */
+    String[] turnSoFar() { return new String[]{summary(mine(), true), summary(foe(), false)}; }
+
+    private String summary(Side side, boolean mine) {
+        List<String> out = new ArrayList<>();
+        List<Mon> active = java.util.Arrays.asList(side.active);
+        for (Mon m : side.team.values()) {
+            Snap b = snap.get(m);
+            List<String> parts = new ArrayList<>();
+            List<String> notes = turnNotes.get(m);
+            if (notes != null) parts.addAll(notes);
+            if (m.fainted) { if (b == null || !b.fainted) parts.add("fainted"); }
+            else {
+                int before = b == null ? 100 : b.pct, d = pct(m) - before;
+                if (d != 0) parts.add((d > 0 ? "+" : "\u2212") + Math.abs(d) + "% \u2192 " + pct(m) + "%");
+                String st = b == null ? "" : b.status;
+                if (!m.status.equals(st)) parts.add(m.status.isEmpty() ? "cured" : statusName(m.status));
+                if (active.contains(m) && b != null && !b.boosts.isEmpty() && m.boosts.isEmpty()) parts.add("stat changes cleared");
+                else if (active.contains(m)) {
+                    java.util.LinkedHashSet<String> keys = new java.util.LinkedHashSet<>(m.boosts.keySet());
+                    if (b != null) keys.addAll(b.boosts.keySet());
+                    for (String k : keys) {
+                        Integer now = m.boosts.get(k), was = b == null ? null : b.boosts.get(k);
+                        int bd = (now == null ? 0 : now) - (was == null ? 0 : was);
+                        if (bd != 0) parts.add(statName(k) + (bd > 0 ? " +" : " \u2212") + Math.abs(bd));
+                    }
+                }
+            }
+            if (!parts.isEmpty()) out.add(shown(m, mine) + " " + String.join(", ", parts));
+        }
+        return String.join(" · ", out);
+    }
+
     Battle(String room) {
         this.room = room;
         p1.id = "p1";
@@ -200,6 +260,7 @@ final class Battle {
                 case "tier": format = a[1]; break;
                 case "start": started = true; log.line("Battle started: " + p1.name + " vs. " + p2.name, K_BIG); break;
                 case "turn":
+                    closeTurn();
                     turn = Integer.parseInt(a[1]);
                     log.line("Turn " + turn, K_TURN);
                     break;
@@ -321,9 +382,9 @@ final class Battle {
                 case "cant": log.line(name(a[1]) + " can't move (" + cantReason(a[2]) + ").", K_NORMAL); break;
                 case "-ability": log.line("  [" + name(a[1]) + "'s " + a[2] + "]", K_MINOR); break;
                 case "-item": log.line("  " + name(a[1]) + " has " + a[2] + ".", K_MINOR); break;
-                case "-enditem": log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;
-                case "-terastallize": mon(a[1]).tera = a[2]; log.line(name(a[1]) + " terastallized into " + a[2] + "!", K_BIG); break;
-                case "-mega": log.line(name(a[1]) + " mega evolved!", K_BIG); break;
+                case "-enditem": note(mon(a[1]), line.contains("[eat]") ? "ate " + a[2] : "lost " + a[2]); log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;
+                case "-terastallize": mon(a[1]).tera = a[2]; note(mon(a[1]), "Tera " + a[2]); log.line(name(a[1]) + " terastallized into " + a[2] + "!", K_BIG); break;
+                case "-mega": note(mon(a[1]), "Mega Evolved"); log.line(name(a[1]) + " mega evolved!", K_BIG); break;
                 case "-start": {
                     String e = eff(a[2]);
                     if (e.startsWith("protosynthesis") || e.startsWith("quarkdrive")) {
@@ -336,8 +397,8 @@ final class Battle {
                 case "-end": log.line("  " + name(a[1]) + ": " + eff(a[2]) + " ended", K_MINOR); break;
                 case "-activate": if (a.length > 2) log.line("  " + (a[1].isEmpty() ? "" : name(a[1]) + ": ") + eff(a[2]), K_MINOR); break;
                 case "-transform": log.line(name(a[1]) + " transformed into " + identName(a[2]) + "!", K_NORMAL); break;
-                case "win": ended = true; winner = a[1]; log.line(a[1] + " won the battle!", K_BIG); break;
-                case "tie": ended = true; log.line("The battle ended in a tie.", K_BIG); break;
+                case "win": closeTurn(); ended = true; winner = a[1]; log.line(a[1] + " won the battle!", K_BIG); break;
+                case "tie": closeTurn(); ended = true; log.line("The battle ended in a tie.", K_BIG); break;
                 case "c": case "chat": if (a.length > 2) log.line(a[1].trim() + ": " + join(a, 2), K_CHAT); break;
                 case "c:": if (a.length > 3) log.line(a[2].trim() + ": " + join(a, 3), K_CHAT); break;
                 case "error": log.line(a[1], K_ERR); if (a[1].startsWith("[Invalid choice]") || a[1].startsWith("[Unavailable choice]")) waiting = false; break;

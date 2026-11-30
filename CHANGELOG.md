@@ -18,6 +18,20 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.25.0
+
+- **Rematch:** every finished battle offers **Rematch** with the same opponent (ladder battles too, next to
+  **Play again**). While it's pending, the screen says so with **Cancel rematch**. When the opponent asks
+  for a rematch, **Accept** and **Decline** show right on the finished battle. An outgoing challenge also
+  shows on home with **Cancel challenge**.
+- Fixed: a challenge that was accepted, declined or cancelled could stay listed on home, because the
+  server's "challenge over" message can come addressed either way round.
+- **Share on pokepast.es** (team page): uploads the team (after asking), copies the link and opens the share
+  sheet. Sharing the same team again reuses its link instead of making a new paste.
+- **Options → Turn summary** (off by default): a short "what changed last turn" above the move buttons, for
+  your side and the foe's: HP changes, KOs, status, stat stages, berries and items used, Mega Evolution and
+  Tera. During a forced switch after a KO it shows that turn so far.
+
 ## 0.24.0
 
 - **Options → Vibration** (under Display): turn it off and the app never vibrates: no timer warnings, and no

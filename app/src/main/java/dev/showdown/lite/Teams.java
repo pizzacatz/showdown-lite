@@ -123,6 +123,30 @@ final class Teams {
         }
     }
 
+    /** Uploads a team to pokepast.es (its own web form) and returns the new paste's link. */
+    static String uploadPaste(String title, String text) throws Exception {
+        java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL("https://pokepast.es/create").openConnection();
+        try {
+            c.setConnectTimeout(8000);
+            c.setReadTimeout(15000);
+            c.setInstanceFollowRedirects(false); // the answer is a redirect to the new paste
+            c.setDoOutput(true);
+            c.setRequestMethod("POST");
+            c.setRequestProperty("Content-Type", "application/x-www-form-urlencoded; charset=UTF-8");
+            String body = "title=" + java.net.URLEncoder.encode(title, "UTF-8") + "&author=&notes="
+                    + "&paste=" + java.net.URLEncoder.encode(text.replace("\r", "").replace("\n", "\r\n"), "UTF-8");
+            try (java.io.OutputStream o = c.getOutputStream()) { o.write(body.getBytes("UTF-8")); }
+            int code = c.getResponseCode();
+            String loc = c.getHeaderField("Location");
+            if (code / 100 != 3 || loc == null) throw new java.io.IOException("pokepast.es answered HTTP " + code);
+            String id = loc.replaceFirst("^https?://pokepast\\.es", "").replaceAll("^/+|/+$", "");
+            if (pasteId("https://pokepast.es/" + id) == null) throw new java.io.IOException("unexpected answer: " + loc);
+            return "https://pokepast.es/" + id;
+        } finally {
+            c.disconnect();
+        }
+    }
+
     /** Old builds kept one pasted team per format ("team_<formatid>"): turn each distinct one into a saved team. */
     private static void migrate(SharedPreferences p) {
         if (p.contains("teams")) return;
