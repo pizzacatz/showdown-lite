@@ -80,7 +80,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8;
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9;
     private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
@@ -436,6 +436,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
             fetchRatings();
+            if (named) queryFriends();
             refresh();
         } else if (line.startsWith("|updatesearch|")) {
             try {
@@ -452,6 +453,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 }
             } catch (Exception ignored) { }
             refresh();
+        } else if (line.startsWith("|queryresponse|userdetails|")) {
+            if (Friends.onDetails(line.substring(27)) != null) {
+                if (homeMode == M_CHALLENGE) builtMode = -1;
+                refresh();
+            }
         } else if (line.startsWith("|updatechallenges|")) {
             try {
                 JSONObject o = new JSONObject(line.substring(18));
@@ -460,6 +466,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 challengeTo = to == null ? null : to.optString("to", null);
                 challengeToFmt = to == null ? null : to.optString("format", "");
             } catch (Exception ignored) { }
+            if (homeMode == M_CHALLENGE) builtMode = -1;
             refresh();
         } else if (line.startsWith("|popup|")) {
             String msg = Battle.stripHtml(line.substring(7).replaceFirst("^\\|html\\|", "").replace("||", "\n")).trim();
@@ -513,6 +520,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 } else if (mine) { challengeTo = other; challengeToFmt = fmt; }
                 else challengesFrom.put(other, fmt);
             } catch (Exception ignored) { }
+            if (homeMode == M_CHALLENGE) builtMode = -1; // the page shows pending challenges
             refresh();
         } else if (msg.startsWith("/raw ") || msg.startsWith("/html ") || msg.startsWith("/text ")) {
             addLog(Battle.stripHtml(msg.substring(msg.indexOf(' ') + 1)), Battle.K_MINOR);
@@ -697,39 +705,172 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    /** Challenge a player by name; the format defaults to the one given, else your first home format. */
-    private void challengeDialog(String fmt) {
-        if (!named) { notice("Pick a name first (Sign in), then challenge."); return; }
-        List<String> fmts = Formats.home(prefs);
-        if (fmt != null && !fmts.contains(fmt)) fmts.add(0, fmt);
-        if (fmts.isEmpty()) { notice("Choose formats in Options first."); return; }
-        EditText who = field("Username to challenge", false);
-        android.widget.RadioGroup rg = new android.widget.RadioGroup(this);
-        for (int i = 0; i < fmts.size(); i++) {
-            android.widget.RadioButton rb = new android.widget.RadioButton(this);
-            rb.setText(Formats.name(fmts.get(i)));
-            rb.setId(1000 + i);
-            rb.setTextSize(15);
-            rg.addView(rb);
+    /** The Challenge page's format (null = your first home format) and its two text fields (kept across rebuilds). */
+    private String challFmt;
+    private EditText chalIn, friendIn;
+
+    /** Opens the Challenge page (challenge by name, and your friends), with this format picked if given. */
+    private void openChallenge(String fmt) {
+        if (fmt != null) challFmt = fmt;
+        go(M_CHALLENGE);
+        queryFriends();
+    }
+
+    /** Asks the server whether each friend is online (answers arrive as |queryresponse|userdetails|). */
+    private long friendsAskedAt;
+
+    private void queryFriends() {
+        if (!connected) return;
+        friendsAskedAt = System.currentTimeMillis();
+        List<String> fs = Friends.all(prefs);
+        for (int i = 0; i < fs.size() && i < 50; i++) {
+            String id = Login.toId(fs.get(i));
+            main.postDelayed(() -> send("|/cmd userdetails " + id), 120L * i); // gently: the server rate-limits
         }
-        rg.check(1000 + Math.max(0, fmt == null ? 0 : fmts.indexOf(fmt)));
-        LinearLayout wrap = new LinearLayout(this);
-        wrap.setOrientation(LinearLayout.VERTICAL);
-        wrap.setPadding(dp(20), dp(8), dp(20), 0);
-        wrap.addView(who, Views.full(48, 0));
-        wrap.addView(rg, Views.full(-1, 8));
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Challenge")
-                .setView(wrap)
-                .setPositiveButton("Challenge", (d, w) -> {
-                    String u = who.getText().toString().trim();
-                    String f = fmts.get(Math.max(0, rg.getCheckedRadioButtonId() - 1000));
-                    if (u.isEmpty() || !useTeamFor(f)) return;
-                    lastFormat = f;
-                    send("|/challenge " + u + ", " + f);
-                    notice("Challenged " + u + " to " + Formats.name(f) + ".");
-                })
-                .setNegativeButton("Cancel", null).show();
+    }
+
+    private List<String> challengeFormats() {
+        List<String> fmts = Formats.home(prefs);
+        if (challFmt != null && !fmts.contains(challFmt)) fmts.add(0, challFmt);
+        if (challFmt == null || !fmts.contains(challFmt)) challFmt = fmts.isEmpty() ? null : fmts.get(0);
+        return fmts;
+    }
+
+    private void challengeUser(String user) {
+        user = user.trim();
+        if (!named) { notice("Pick a name first (Account → Sign in), then challenge."); return; }
+        if (Login.toId(user).isEmpty()) { notice("Type the name of the player to challenge."); return; }
+        if (Login.toId(user).equals(Login.toId(username))) { notice("That's you."); return; }
+        if (challFmt == null) { notice("Choose formats in Options first."); return; }
+        if (challengeTo != null) { notice("You're already challenging " + challengeTo + ". Cancel that first."); return; }
+        if (!useTeamFor(challFmt)) return;
+        lastFormat = challFmt;
+        send("|/challenge " + user + ", " + challFmt);
+        notice("Challenged " + user + " to " + Formats.name(challFmt) + ".");
+    }
+
+    /** Home → Challenge: challenge a name in a format, and your friends list with who's online. */
+    private void buildChallenge() {
+        List<String> fmts = challengeFormats();
+        List<String> friends = Friends.all(prefs);
+        pageHeader("Challenge", friends.isEmpty() ? "" : Friends.online(prefs) + " of " + friends.size() + " online");
+
+        if (chalIn == null) chalIn = field("Player's name", false);
+        if (friendIn == null) friendIn = field("Name to add", false);
+        for (EditText e : new EditText[]{chalIn, friendIn})
+            if (e.getParent() != null) ((android.view.ViewGroup) e.getParent()).removeView(e);
+
+        // ---- pending challenges ----
+        if (challengeTo != null) {
+            String who = challengeTo;
+            LinearLayout pw = Emerald.win(this);
+            pw.addView(Emerald.label(this, "Waiting"));
+            pw.addView(Emerald.value(this, who + " · " + Formats.name(challengeToFmt), 17), Views.full(-1, 4));
+            pw.addView(winButton("Cancel challenge", v -> send("|/cancelchallenge " + who)), Views.full(48, 10));
+            addWin(pw, 12);
+        }
+        if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
+            String who = it.next(), fmt = challengesFrom.optString(who);
+            LinearLayout iw = Emerald.win(this);
+            iw.addView(Emerald.label(this, "Challenge from"));
+            iw.addView(Emerald.value(this, who + " · " + Formats.name(fmt), 17), Views.full(-1, 4));
+            LinearLayout row = Emerald.hrow(this);
+            row.addView(fillButton("Accept", Emerald.ACCENT, v -> { if (useTeamFor(fmt)) send("|/accept " + who); }), Views.weight(1));
+            LinearLayout.LayoutParams rp = Views.weight(1);
+            rp.leftMargin = dp(8);
+            row.addView(fillButton("Decline", Emerald.BTN, v -> send("|/reject " + who)), rp);
+            iw.addView(row, Views.full(48, 10));
+            addWin(iw, 12);
+        }
+
+        // ---- challenge by name ----
+        LinearLayout cw = Emerald.win(this);
+        cw.addView(Emerald.label(this, "Player"));
+        cw.addView(chalIn, Views.full(46, 6));
+        cw.addView(Emerald.label(this, "Format"), Views.full(-1, 12));
+        if (fmts.isEmpty()) cw.addView(winButton("Choose formats in Options", v -> openFormats()), Views.full(48, 6));
+        else cw.addView(chipRow(namesOf(fmts), Math.max(0, fmts.indexOf(challFmt)), i -> {
+            challFmt = fmts.get(i);
+            builtMode = -1;
+            refresh();
+        }), Views.full(-2, 6));
+        cw.addView(fillButton("Challenge", Emerald.ACCENT, v -> { hideKeyboard(); challengeUser(chalIn.getText().toString()); }), Views.full(52, 14));
+        addWin(cw, 12);
+
+        // ---- friends ----
+        LinearLayout fw = Emerald.win(this);
+        fw.addView(Emerald.label(this, friends.isEmpty() ? "Friends" : "Friends (" + friends.size() + ")"));
+        LinearLayout add = Emerald.hrow(this);
+        add.addView(friendIn, new LinearLayout.LayoutParams(0, dp(46), 1));
+        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, dp(46));
+        ap.leftMargin = dp(8);
+        TextView addB = fillButton("Add", Emerald.BTN, v -> {
+            String n = friendIn.getText().toString().trim();
+            if (Login.toId(n).isEmpty()) { notice("Type a name to add."); return; }
+            if (!Friends.add(prefs, n)) { notice(n + " is already a friend."); return; }
+            friendIn.setText("");
+            hideKeyboard();
+            if (connected) send("|/cmd userdetails " + Login.toId(n));
+            builtMode = -1;
+            refresh();
+        });
+        addB.setPadding(dp(20), 0, dp(20), 0);
+        add.addView(addB, ap);
+        fw.addView(add, Views.full(-2, 6));
+        if (friends.isEmpty()) {
+            fw.addView(Emerald.dim(this, "No friends yet. Add a name here, or tap Add friend after a battle.", 14), Views.full(-1, 10));
+        } else {
+            // online first, then the rest, each in the order added
+            List<String> sorted = new ArrayList<>(friends);
+            sorted.sort((a, b) -> Integer.compare(Math.min(Friends.status(b), Friends.ONLINE), Math.min(Friends.status(a), Friends.ONLINE)));
+            for (String f : sorted) fw.addView(friendRow(f), Views.full(-1, 6));
+            fw.addView(Emerald.dim(this, "Tap a friend to challenge them in the format above. Hold to remove.", 12), Views.full(-1, 8));
+        }
+        addWin(fw, 12);
+        addWin(winButton("Back", v -> go(M_HOME)), 12);
+    }
+
+    private List<String> namesOf(List<String> fmts) {
+        List<String> n = new ArrayList<>();
+        for (String f : fmts) n.add(Formats.name(f));
+        return n;
+    }
+
+    /** A filled button in the menu's colours (white text on dark fills; the light theme's own look otherwise). */
+    private TextView fillButton(String label, int fill, View.OnClickListener l) {
+        TextView b = Views.text(this, label, 15, fill == Emerald.ACCENT && Emerald.dark ? Emerald.ON_FILL : Emerald.TTL, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(Emerald.button(fill));
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private View friendRow(String name) {
+        int st = Friends.status(name);
+        LinearLayout r = Emerald.hrow(this);
+        r.setBackground(Emerald.rowRipple());
+        r.setPadding(dp(4), dp(8), dp(4), dp(8));
+        View dot = st >= Friends.ONLINE ? Emerald.dot(this, Emerald.DOT_GREEN, Emerald.RIM_GREEN) : Emerald.dot(this, Emerald.DOT_GRAY, Emerald.RIM_GRAY);
+        LinearLayout.LayoutParams dp1 = new LinearLayout.LayoutParams(dp(12), dp(12));
+        dp1.rightMargin = dp(12);
+        r.addView(dot, dp1);
+        r.addView(Emerald.title(this, name, 16), textWeight());
+        String what = st == Friends.BATTLING ? "In a battle" : st == Friends.ONLINE ? "Online" : st == Friends.OFFLINE ? "Offline" : connected ? "Checking…" : "";
+        r.addView(Emerald.dim(this, what, 13));
+        r.setClickable(true);
+        r.setOnClickListener(v -> {
+            if (st == Friends.OFFLINE) { notice(name + " is offline."); return; }
+            challengeUser(name);
+        });
+        r.setOnLongClickListener(v -> {
+            new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                    .setMessage("Remove " + name + " from your friends?")
+                    .setPositiveButton("Remove", (d, w) -> { Friends.remove(prefs, name); builtMode = -1; refresh(); })
+                    .setNegativeButton("Cancel", null).show();
+            return true;
+        });
+        return r;
     }
 
     private void sendChoice(String choice) {
@@ -1332,6 +1473,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 send(battle.room + "|/timer on");
         });
         toggleRow("Turn summary (what changed last turn, above the moves)", "turnSummary", false, "On", "Off", null);
+        toggleRow("Rematch (offer and answer rematches when a battle ends)", "rematch", true, "On", "Off", null);
         toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
         toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
         volumeRow("Music volume", "musicVol");
@@ -1558,7 +1700,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderHome() {
         // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
-        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || homeMode == M_REPLAYS || homeMode == M_HISTORY || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
+        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || homeMode == M_REPLAYS || homeMode == M_HISTORY || homeMode == M_CHALLENGE || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
         if (!keep) {
             homeCol.removeAllViews();
             pinBar.removeAllViews();
@@ -1573,6 +1715,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_CARD: buildCard(); break;
                 case M_REPLAYS: buildReplays(); break;
                 case M_HISTORY: buildHistory(); break;
+                case M_CHALLENGE: buildChallenge(); break;
                 default: buildMenu();
             }
             builtMode = homeMode;
@@ -1686,10 +1829,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout ch = Emerald.hrow(this);
         ch.setBackground(Emerald.rowRipple());
         ch.setPadding(dp(4), 0, dp(4), 0);
-        ch.addView(Emerald.title(this, "Challenge", 16), textWeight());
-        ch.addView(Emerald.dim(this, "By name", 13));
+        ch.addView(Emerald.title(this, "Challenge and friends", 16), textWeight());
+        int nf = Friends.all(prefs).size(), on = Friends.online(prefs);
+        if (nf > 0 && System.currentTimeMillis() - friendsAskedAt > 60_000) main.post(this::queryFriends); // keep "N online" fresh
+        ch.addView(Emerald.dim(this, nf == 0 ? "By name" : on > 0 ? on + " online  ›" : nf + (nf == 1 ? " friend  ›" : " friends  ›"), 13));
         ch.setClickable(true);
-        ch.setOnClickListener(v -> challengeDialog(null));
+        ch.setOnClickListener(v -> openChallenge(null));
         LinearLayout.LayoutParams cp = Views.full(44, 8);
         cp.setMargins(-dp(4), dp(8), -dp(4), 0);
         bw.addView(ch, cp);
@@ -1755,7 +1900,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 searching = false;
                 searchingFmt = null;
                 refresh();
-            } else if (challengeOnly) challengeDialog(id);
+            } else if (challengeOnly) openChallenge(id);
             else {
                 if (searching) send("|/cancelsearch");
                 search(id);
@@ -2798,7 +2943,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Formats.F ff = Formats.get(f);
             String opp = battle.foe().name;
             boolean player = battle.request != null;
-            String theirFmt = player ? challengeFrom(opp) : null;
+            boolean rematch = player && opt("rematch", true); // Options → Rematch
+            String theirFmt = rematch ? challengeFrom(opp) : null;
             if (theirFmt != null) {
                 // They asked for a rematch: answer it right here.
                 prompt(opp + " wants a rematch · " + Formats.name(theirFmt));
@@ -2808,10 +2954,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 rp.leftMargin = dp(8);
                 row.addView(Views.button(this, "Decline", C_BTN, v -> send("|/reject " + opp)), rp);
                 controls.addView(row, Views.full(60, 6));
-            } else if (player && challengeTo != null && Login.toId(challengeTo).equals(Login.toId(opp))) {
+            } else if (rematch && challengeTo != null && Login.toId(challengeTo).equals(Login.toId(opp))) {
                 prompt("Rematch sent. Waiting for " + opp + "…");
                 controls.addView(Views.button(this, "Cancel rematch", C_BTN, v -> send("|/cancelchallenge " + opp)), Views.full(54, 6));
-            } else if (player && !f.isEmpty() && !opp.isEmpty()) {
+            } else if (rematch && !f.isEmpty() && !opp.isEmpty()) {
                 controls.addView(Views.button(this, "Rematch " + opp, C_ACCENT, v -> {
                     if (!useTeamFor(f)) return;
                     lastFormat = f;
@@ -2819,8 +2965,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 }), Views.full(60, 6));
             }
             if (!f.isEmpty() && (ff == null || ff.searchable()))
-                controls.addView(Views.button(this, "Play again · " + Formats.name(f), player ? C_BTN : C_ACCENT,
+                controls.addView(Views.button(this, "Play again · " + Formats.name(f), rematch ? C_BTN : C_ACCENT,
                         v -> { leaveBattle(); search(f); }), Views.full(56, 6));
+            if (player && !opp.isEmpty() && !Friends.has(prefs, opp))
+                controls.addView(Views.button(this, "Add " + opp + " as a friend", C_BTN, v -> {
+                    Friends.add(prefs, opp);
+                    notice(opp + " added to your friends (Home → Challenge and friends).");
+                    refresh();
+                }), Views.full(50, 6));
             controls.addView(Views.button(this, "Back to menu", C_BTN, v -> leaveBattle()), Views.full(54, 8));
             return;
         }

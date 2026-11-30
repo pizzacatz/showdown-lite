@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.26.0
+
+- **Challenge and friends** (home): the light pop-up is now a page in the app's own theme. Type a name,
+  pick the format with chips, and tap **Challenge**. A challenge you've sent shows there with **Cancel
+  challenge**, and incoming challenges show with **Accept** / **Decline**.
+- **Friends list** on the same page: add a name, see who's online (or in a battle), and tap a friend to
+  challenge them in the chosen format; hold a friend to remove them. The home row shows how many are
+  online. After a battle, **Add [opponent] as a friend** adds them in one tap. The list is kept on the
+  phone (it isn't Showdown's account friends list), so it works for guest names too.
+- **Options → Rematch** (on by default): turn it off and finished battles no longer offer or answer
+  rematches (challenges still arrive on home as usual).
+
 ## 0.25.0
 
 - **Rematch:** every finished battle offers **Rematch** with the same opponent (ladder battles too, next to

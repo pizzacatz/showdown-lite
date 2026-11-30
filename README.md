@@ -20,7 +20,8 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - **VGC team preview:** shows the opponent's six with types; tap your four in order (first two lead).
 - **Animated battle scene:** the field is Showdown's own battle animation engine (`battle.js`, MIT-licensed) running in a WebView: animated sprites, backgrounds, move effects, HP bars. It's created after the home screen is up, so it never slows app start; the client scripts come from `play.pokemonshowdown.com` and stay in the HTTP cache. If it falls 2+ turns behind (fast opponents), it plays fast until caught up; after backgrounding or a mid-battle rejoin it jumps to the current turn. Music and sound effects have volume options. Turn it off under **Options → Battle scene** to get the compact native cards instead (also the automatic fallback if the scene can't load).
 - **Challenge-only formats** (e.g. VGC Reg I): tapping prompts for a username to challenge.
-- **After a battle:** **Rematch** the same opponent (or accept their rematch right there) or **Play again** on the ladder.
+- **After a battle:** **Rematch** the same opponent (or accept their rematch right there; **Options → Rematch** turns this off), **Play again** on the ladder, or **Add as a friend**.
+- **Challenge and friends:** challenge a player by name in any of your formats, and keep a friends list that shows who's online; tap a friend to challenge them.
 - **Turn summary** (**Options → Turn summary**): what changed last turn (HP, KOs, status, stat stages, items) above the move buttons.
 
 ## Also
