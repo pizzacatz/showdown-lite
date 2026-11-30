@@ -1979,7 +1979,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return true;
     }
 
-    /** The header's Save button (disk icon): saves the team without scrolling down to Save team. */
+    /** The app bar's Save button (disk icon): saves the team, then goes back to the previous screen. */
     private View saveIcon() {
         LinearLayout b = Emerald.hrow(this);
         int fill = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
@@ -1997,9 +1997,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         b.setClickable(true);
         b.setOnClickListener(v -> {
             if (!persistTeam()) return;
-            t.setText("Saved");
             v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
-            v.postDelayed(() -> t.setText("Save"), 1500);
+            go(homeMode == M_SET ? M_EDIT : M_TEAMS); // saved: back to the previous screen
         });
         return b;
     }

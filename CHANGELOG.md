@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.22.1
+
+- The app bar's **Save** now goes back to the previous screen after saving: from a Pokémon to its team,
+  from the team to the Teams list.
+
 ## 0.22.0
 
 - **App bar on the editors**, like ChampsDex: the team page and the Pokémon edit page have their header
