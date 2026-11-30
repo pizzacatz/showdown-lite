@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.24.0
+
+- **Options → Vibration** (under Display): turn it off and the app never vibrates: no timer warnings, and no
+  buzz on long-press tooltips, hold-to-drag or Save (Android's own long-press feedback is turned off on the
+  app's screens too). The Timer warning option only shows while Vibration is on. Your keyboard's key
+  vibration is the keyboard's own setting.
+- Fix: holding a team or Pokémon to drag it buzzed twice; it buzzes once now.
+
 ## 0.23.0
 
 - **Duplicate:** "Duplicate team" on a team's page saves a copy right after it and opens the copy; "Duplicate"

@@ -149,6 +149,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         setContentView(root);
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         showSystemBars();
+        Views.haptics = opt("vibration", true);
         Dex.loadAsync(this, () -> main.post(() -> { refresh(); autoRefreshUsage(); }));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -869,7 +870,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         for (int at : new int[]{30, 10}) {
             if (left <= at && timerWarned > at && b.timerTurn > at) {
                 timerWarned = at;
-                if (opt("timerBuzz", true)) buzz(at <= 10 ? new long[]{0, 180, 120, 180, 120, 180} : new long[]{0, 250});
+                if (Views.haptics && opt("timerBuzz", true)) buzz(at <= 10 ? new long[]{0, 180, 120, 180, 120, 180} : new long[]{0, 250});
                 if (!resumed && opt("notify", false)) Notify.show(this, at + " seconds left", "Turn " + b.turn + " vs " + b.foe().name);
             }
         }
@@ -1301,10 +1302,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void renderOptions() {
         sectionHeader("Display");
         toggleRow("Theme", "dark", true, "Dark", "Light", () -> applyTheme(opt("dark", true)));
+        toggleRow("Vibration", "vibration", true, "On", "Off", () -> {
+            Views.haptics = opt("vibration", true);
+            main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
+        });
         sectionHeader("Battle");
         toggleRow("Battle scene", "anim", true, "On", "Off (compact cards)", () -> { if (animOn()) { warmScene(); replayScene(); } });
         toggleRow("Battle speed", "fastAnim", false, "Fast", "Normal", this::sendSceneOpts);
-        toggleRow("Timer warning (vibrate at 30 s and 10 s left)", "timerBuzz", true, "On", "Off", null);
+        if (Views.haptics) toggleRow("Timer warning (vibrate at 30 s and 10 s left)", "timerBuzz", true, "On", "Off", null);
         toggleRow("Battle timer", "timer", false, "On (starts it every battle)", "Off", () -> {
             if (opt("timer", false) && battle != null && !battle.ended && battle.request != null && timerRooms.add(battle.room))
                 send(battle.room + "|/timer on");
@@ -1446,6 +1451,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // ================= rendering =================
     private void refresh() {
         if (root == null) return;
+        if (!Views.haptics) main.post(() -> Views.applyHaptics(getWindow().getDecorView())); // after this refresh's views exist
         boolean ov = overlay != OV_NONE;
         boolean inBattle = battle != null && !ov;
         boolean logMode = !ov && battle == null && homeMode == M_LOG;
@@ -2206,7 +2212,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         b.setClickable(true);
         b.setOnClickListener(v -> {
             if (!persistTeam()) return;
-            v.performHapticFeedback(android.view.HapticFeedbackConstants.CONFIRM);
+            Views.haptic(v, android.view.HapticFeedbackConstants.CONFIRM);
             go(homeMode == M_SET ? M_EDIT : M_TEAMS); // saved: back to the previous screen
         });
         return b;

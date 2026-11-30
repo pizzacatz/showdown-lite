@@ -2,7 +2,6 @@ package dev.showdown.lite;
 
 import static dev.showdown.lite.Views.dp;
 
-import android.view.HapticFeedbackConstants;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
@@ -50,7 +49,6 @@ final class DragSort {
 
     private void lift(View v) {
         lifted = v;
-        v.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
         v.setElevation(dp(10));
         v.animate().scaleX(1.03f).scaleY(1.03f).setDuration(120).start();
         v.setAlpha(0.95f);

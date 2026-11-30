@@ -22,6 +22,24 @@ import java.util.Map;
 final class Views {
     static float density = 1f;
 
+    /** Options → Vibration: off stops every vibration in the app (button feedback and the timer warnings). */
+    static volatile boolean haptics = true;
+
+    /** A short haptic tick on v, unless vibration is off. */
+    static void haptic(android.view.View v, int type) { if (haptics) v.performHapticFeedback(type); }
+
+    /**
+     * Android's own touch feedback (the buzz on a long press) is set per view: with vibration off, turn it
+     * off for every view under root (and back on when vibration is turned on again).
+     */
+    static void applyHaptics(android.view.View root) {
+        root.setHapticFeedbackEnabled(haptics);
+        if (root instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) root;
+            for (int i = 0; i < g.getChildCount(); i++) applyHaptics(g.getChildAt(i));
+        }
+    }
+
     static int dp(float v) { return Math.round(v * density); }
 
     static GradientDrawable round(int color, float radiusDp) {

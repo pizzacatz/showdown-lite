@@ -217,7 +217,7 @@ final class Scene extends WebView {
                 html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
             }
             if (tip == null) tip = new Tip(this);
-            performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
+            Views.haptic(this, android.view.HapticFeedbackConstants.LONG_PRESS);
             tip.show(html, px, py);
         });
     }
