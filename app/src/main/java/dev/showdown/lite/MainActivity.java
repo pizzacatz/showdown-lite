@@ -1942,7 +1942,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         LinearLayout b = Emerald.hrow(this);
         boolean dk = Emerald.dark;
-        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
+        // Best-of sets (Bo3) are green wherever they are in the list; otherwise the first format is the blue one.
+        boolean bestOf = id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
+        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : bestOf ? Emerald.BESTOF : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
         b.setMinimumHeight(dp(68));
         LinearLayout left = new LinearLayout(this);

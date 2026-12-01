@@ -25,6 +25,8 @@ final class Emerald {
     static int FIELD;
     // Filled buttons (dark theme = the battle menu's look): plain button, main action, cancel.
     static int BTN, ACCENT, RED, ON_FILL;
+    /** Home: best-of-N (Bo3) format buttons. */
+    static int BESTOF;
     static boolean dark;
     static final int WHITE = 0xFFFFFFFF;
     static final int DOT_GREEN = 0xFF41D541, RIM_GREEN = 0xFF106A10, DOT_GRAY = 0xFFB4B4B4, RIM_GRAY = 0xFF5A5A5A,
@@ -40,11 +42,13 @@ final class Emerald {
             LBL = 0xFF9AA3AE; TTL = 0xFFE6E9EE; VAL = 0xFF7FA8FF; DIM = 0xFF9AA3AE; NAVY = 0xFF9AA3AE;
             SEARCHING = 0xFFD9443F; ERR = 0xFFFF7A70; DIVIDER = 0xFF262C36; HINT = 0xFF5E6672;
             FIELD = 0xFF0F1115; BTN = 0xFF262C36; ACCENT = 0xFF3D7BF0; RED = 0xFFD9443F; ON_FILL = 0xFFFFFFFF;
+            BESTOF = 0xFF2E9E5B;
         } else {
             BG = 0xFF8B94FF; FRAME = 0xFF52526A; INNER = 0xFFE2E2EC; WIN = 0xFFFFFFFF;
             LBL = 0xFF5A5A5A; TTL = 0xFF3A3A3A; VAL = 0xFF3152CD; DIM = 0xFF666666; NAVY = 0xFF1F2552;
             SEARCHING = 0xFFEEF2FF; ERR = 0xFF9A1C1C; DIVIDER = 0xFFD0D0DC; HINT = 0xFF8A8A8A;
             FIELD = 0xFFF6F6F2; BTN = WIN; ACCENT = WIN; RED = SEARCHING; ON_FILL = TTL;
+            BESTOF = 0xFFDDF3E3;
         }
     }
 

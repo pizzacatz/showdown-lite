@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.29.0
+- Home: best-of-3 formats (e.g. Champions VGC Reg M-C Bo3) are green, so they stand apart from the Bo1
+  version. Before, only the first format in the list was coloured (blue) and the rest were gray, which made
+  Bo3 look secondary just because it came second. The first non-Bo3 format is still blue.
+
 ## 0.28.0
 - **Damage estimates** (Options → Damage estimates, on by default): each attacking move shows how much it
   would do to each opposing Pokémon, e.g. "2× 45–53%", with **KO** (or **KO?** when only high rolls KO) for
