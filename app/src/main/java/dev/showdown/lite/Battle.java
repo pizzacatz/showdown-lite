@@ -15,6 +15,10 @@ final class Battle {
         String status = "";
         boolean fainted;
         String tera;
+        /** Item and ability as shown in this battle (names; item "" = none left); null = not seen yet. */
+        String item, ability;
+        /** It has been on the field this battle (History: the Pokémon each side brought). */
+        boolean seen;
         final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
 
         float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
@@ -33,6 +37,7 @@ final class Battle {
         final LinkedHashMap<String, Mon> team = new LinkedHashMap<>();
         final List<String> conditions = new ArrayList<>();
         final List<String> preview = new ArrayList<>(); // species shown at team preview
+        final List<String> leads = new ArrayList<>();   // species on the field when turn 1 began
 
         Mon mon(String name) {
             Mon m = team.get(name);
@@ -255,6 +260,10 @@ final class Battle {
                         applyDetails(m, p.optString("details"));
                         applyCondition(m, p.optString("condition"));
                         if (p.optBoolean("active") && slot < 3) s.active[slot++] = m;
+                        String it = p.optString("item", null);
+                        if (it != null) m.item = it.isEmpty() ? "" : Dex.itemName(it);
+                        String ab = p.optString("ability", p.optString("baseAbility", ""));
+                        if (!ab.isEmpty()) m.ability = Dex.abilityName(ab);
                         String tt = p.optString("terastallized", "");
                         if (!tt.isEmpty()) m.tera = tt;
                     }
@@ -306,6 +315,7 @@ final class Battle {
             // The set's "Are you ready for game 2?" box and its notifications (MainActivity shows its own button)
             if ((cmd.equals("c") && a.length > 2 && a[1].trim().equals("~") && a[2].startsWith("/uhtml controls,"))
                     || cmd.equals("tempnotify") || cmd.equals("tempnotifyoff")) { textLine = null; return; }
+            reveal(cmd, a);
             switch (cmd) {
                 case "request": setRequest(line.substring(9)); break;
                 case "player":
@@ -324,6 +334,10 @@ final class Battle {
                 case "turn":
                     closeTurn();
                     turn = Integer.parseInt(a[1]);
+                    if (turn == 1) for (Side sd : new Side[]{p1, p2}) {
+                        sd.leads.clear();
+                        for (Mon m : sd.active) if (m != null) sd.leads.add(m.species);
+                    }
                     log.line("Turn " + turn, K_TURN);
                     break;
                 case "poke": // team preview
@@ -342,6 +356,7 @@ final class Battle {
                     applyDetails(m, a[2]);
                     if (a.length > 3) applyCondition(m, a[3]);
                     s.active[slot] = m;
+                    m.seen = true;
                     if (!cmd.equals("replace")) {
                         if (s == foe()) log.line(s.name + " sent out " + m.name + "!", K_NORMAL);
                         else log.line("Go! " + m.name + "!", K_NORMAL);
@@ -356,7 +371,9 @@ final class Battle {
                 }
                 case "detailschange": {
                     Mon m = mon(a[1]);
+                    String was = m.species;
                     applyDetails(m, a[2]);
+                    if (!m.species.equals(was)) m.ability = null; // a Mega's ability is its own
                     break;
                 }
                 case "-formechange": mon(a[1]).species = a[2]; break;
@@ -477,6 +494,28 @@ final class Battle {
                 default: break; // ignore unknown/minor events in v0
             }
         } catch (RuntimeException ignored) { /* malformed line; skip */ }
+    }
+
+    /** Items and abilities a line shows: -item, -enditem, -ability, and any "[from] item: X" / "[from] ability: X". */
+    private void reveal(String cmd, String[] a) {
+        if (a.length < 2) return;
+        boolean monArg = a[1].length() > 3 && a[1].charAt(0) == 'p' && a[1].contains(": ");
+        switch (cmd) {
+            case "-item": if (monArg && a.length > 2) mon(a[1]).item = a[2]; break;
+            case "-enditem": if (monArg) mon(a[1]).item = ""; break;
+            case "-ability": if (monArg && a.length > 2) mon(a[1]).ability = a[2]; break;
+            case "-mega": if (monArg && a.length > 3 && !a[3].isEmpty()) mon(a[1]).item = a[3]; break;
+        }
+        String of = null, fromItem = null, fromAbility = null;
+        for (int i = 2; i < a.length; i++) {
+            if (a[i].startsWith("[of] ")) of = a[i].substring(5);
+            else if (a[i].startsWith("[from] item: ")) fromItem = a[i].substring(13);
+            else if (a[i].startsWith("[from] ability: ")) fromAbility = a[i].substring(16);
+        }
+        String owner = of != null ? of : monArg ? a[1] : null;
+        if (owner == null || !owner.contains(": ")) return;
+        if (fromItem != null && !cmd.equals("-enditem")) mon(owner).item = fromItem;
+        if (fromAbility != null) mon(owner).ability = fromAbility;
     }
 
     // ---------- helpers ----------

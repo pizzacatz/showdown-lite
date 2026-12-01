@@ -21,13 +21,16 @@ final class History {
         String room = "", format = "", formatName = "", opp = "", team = "", replay = "";
         char result; // 'W', 'L' or 'T'
         String mine = "", theirs = ""; // species, comma-separated
+        /** Species each side brought (were on the field) and led with; comma-separated, "" for battles before 0.28. */
+        String myBrought = "", oppBrought = "", myLeads = "", oppLeads = "";
         int turns, elo = -1, gamesBefore = -1; // gamesBefore: the format's W+L before this battle (to spot the new rating)
         boolean uploaded;
 
         JSONObject json() throws Exception {
             return new JSONObject().put("t", time).put("room", room).put("f", format).put("fn", formatName).put("o", opp)
                     .put("team", team).put("rp", replay).put("r", String.valueOf(result)).put("m", mine).put("th", theirs)
-                    .put("turns", turns).put("elo", elo).put("gb", gamesBefore).put("up", uploaded);
+                    .put("turns", turns).put("elo", elo).put("gb", gamesBefore).put("up", uploaded)
+                    .put("mb", myBrought).put("ob", oppBrought).put("ml", myLeads).put("ol", oppLeads);
         }
 
         static E from(JSONObject o) {
@@ -47,6 +50,10 @@ final class History {
             e.elo = o.optInt("elo", -1);
             e.gamesBefore = o.optInt("gb", -1);
             e.uploaded = o.optBoolean("up");
+            e.myBrought = o.optString("mb");
+            e.oppBrought = o.optString("ob");
+            e.myLeads = o.optString("ml");
+            e.oppLeads = o.optString("ol");
             return e;
         }
 
@@ -96,6 +103,37 @@ final class History {
         }
         if (changed) save(p, l);
         return changed;
+    }
+
+    /** The species of a side that were on the field this battle. */
+    static String broughtCsv(Battle.Side s) {
+        java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+        for (Battle.Mon m : s.team.values()) if (m.seen && m.species != null && !m.species.isEmpty()) seen.add(m.species.replaceFirst("-Mega(-[XYZ])?$", ""));
+        return String.join(",", seen);
+    }
+
+    /** Your record against one opponent {wins, losses, ties}, and the time of the last battle (index 3, as days ago, or -1). */
+    static int[] recordVs(SharedPreferences p, String opp) {
+        int[] r = {0, 0, 0, -1};
+        String id = Login.toId(opp);
+        if (id.isEmpty()) return r;
+        long now = System.currentTimeMillis();
+        for (E e : all(p)) {
+            if (!Login.toId(e.opp).equals(id)) continue;
+            r[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
+            if (r[3] < 0) r[3] = (int) ((now - e.time) / 86_400_000L);
+        }
+        return r;
+    }
+
+    /** Each team's record {wins, losses, ties}, by team name. */
+    static java.util.Map<String, int[]> byTeam(SharedPreferences p) {
+        java.util.Map<String, int[]> m = new java.util.HashMap<>();
+        for (E e : all(p)) {
+            if (e.team.isEmpty()) continue;
+            m.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
+        }
+        return m;
     }
 
     /** A side's Pokémon: the six shown at team preview, or (no preview) the ones seen in the battle. */

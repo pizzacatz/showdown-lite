@@ -353,6 +353,18 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         super.onPause();
         resumed = false;
         if (scene != null) scene.onPause();
+        syncService(); // still allowed to start it here, just before the app goes to the background
+    }
+
+    /** Options → Background battles: run BattleService while searching or in a battle of yours. */
+    private void syncService() {
+        if (destroyed) return;
+        Battle b = battle;
+        boolean inBattle = b != null && !b.ended && b.request != null;
+        boolean want = opt("bgBattles", true) && (inBattle || searching);
+        if (want && !BattleService.running()) {
+            BattleService.start(this, inBattle ? "In a battle vs " + b.foe().name + ": staying connected" : "Searching for a battle");
+        } else if (!want && BattleService.running()) BattleService.stop(this);
     }
 
     @Override protected void onResume() {
@@ -367,6 +379,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     @Override protected void onDestroy() {
         destroyed = true;
+        BattleService.stop(this);
         if (scene != null) scene.destroy();
         if (ws != null) ws.close();
         sendQ.shutdown();
@@ -522,6 +535,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addLog("Replay uploaded: " + link.group(), Battle.K_MINOR);
                 return;
             }
+            if (System.currentTimeMillis() - teamCheckAt < 20000 && (msg.contains("valid for") || msg.contains("rejected"))) {
+                teamCheckAt = 0;
+                new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                        .setTitle(msg.contains("rejected") ? "Team not legal" : "Team is legal")
+                        .setMessage(msg).setPositiveButton("OK", null).show();
+                return;
+            }
             addLog(msg, Battle.K_ERR);
             notice(msg);
         } else if (line.startsWith("|nametaken|")) {
@@ -635,6 +655,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (player && !b.ended && opt("timer", false) && timerRooms.add(b.room)) send(b.room + "|/timer on");
         if (player && !hadRequest && !b.ended) {
             // A new battle of ours just started.
+            String vs = recordVsText(b.foe().name);
+            if (vs != null) addLog(vs, Battle.K_MINOR);
             if (opt("alertSound", false)) Notify.sound(this);
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle found", Formats.name(b.formatId()) + " vs " + b.foe().name);
         } else if (player && !b.ended && b.rqid != prevRqid && !resumed && opt("notify", false)
@@ -1044,6 +1066,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.mine = History.speciesCsv(b.mine());
         e.theirs = History.speciesCsv(b.foe());
         e.turns = b.turn;
+        e.myBrought = History.broughtCsv(b.mine());
+        e.oppBrought = History.broughtCsv(b.foe());
+        e.myLeads = String.join(",", b.mine().leads);
+        e.oppLeads = String.join(",", b.foe().leads);
         e.replay = replayName;
         e.uploaded = opt("replayUpload", false);
         Ratings.R r = named ? Ratings.get(Login.toId(username), e.format) : null;
@@ -1521,6 +1547,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 send(battle.room + "|/timer on");
         });
         toggleRow("Turn summary (what changed last turn, above the moves)", "turnSummary", false, "On", "Off", null);
+        toggleRow("Damage estimates (on the moves; hold a move for details)", "calc", true, "On", "Off", null);
+        toggleRow("Speed check (who moves first, above the moves)", "speedCheck", true, "On", "Off", null);
         toggleRow("Rematch (offer and answer rematches when a battle ends)", "rematch", true, "On", "Off", null);
         toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
         toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
@@ -1549,6 +1577,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (opt("notify", false)) Notify.askPermission(this);
         });
         toggleRow("Alert sound", "alertSound", false, "On (when a battle starts)", "Off", null);
+        toggleRow("Background battles (stay connected in other apps; shows a quiet notification)", "bgBattles", true, "On", "Off", this::syncService);
         toggleRow("Stay signed in", "staySignedIn", true, "On", "Off", () -> { if (!opt("staySignedIn", true)) prefs.edit().remove("sid").apply(); });
     }
 
@@ -1658,6 +1687,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // ================= rendering =================
     private void refresh() {
+        syncService();
         if (root == null) return;
         if (!Views.haptics) main.post(() -> Views.applyHaptics(getWindow().getDecorView())); // after this refresh's views exist
         boolean ov = overlay != OV_NONE;
@@ -2001,7 +2031,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(h, 0);
     }
 
+    private java.util.Map<String, int[]> teamRecords = new java.util.HashMap<>();
+
+    /** "12–5 · 71% won" (match history, battles with this team's name). */
+    private static String teamRecordText(int[] r) {
+        int n = r[0] + r[1] + r[2];
+        return r[0] + "–" + r[1] + (r[2] > 0 ? "–" + r[2] : "") + " · " + Math.round(100f * r[0] / Math.max(1, n)) + "% won";
+    }
+
     private void buildTeams() {
+        teamRecords = History.byTeam(prefs);
         List<Teams.T> list = Teams.all(prefs);
         int inUse = Teams.inUse(prefs);
         pageHeader("Teams", list.size() + " on this phone");
@@ -2031,6 +2070,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             top.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
             w.addView(top, Views.full(40, 0));
             w.addView(iconRow(t.sets(), 6), Views.full(52, 2));
+            int[] rec = teamRecords.get(t.name);
+            if (rec != null) w.addView(Emerald.dim(this, teamRecordText(rec), 13), Views.full(-1, 2));
             w.setClickable(true);
             w.setOnClickListener(v -> {
                 if (Teams.inUse(prefs) == idx) { if (pickingTeam) go(M_HOME); return; }
@@ -2253,11 +2294,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             @Override public void afterTextChanged(Editable e) { editName = e.toString(); }
         });
         w.addView(teamNameIn, Views.full(46, 6));
+        int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).name) : null;
+        if (rec != null) w.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 6));
         addWin(w, 12);
 
         // Pokémon: one card each, plus Add
         LinearLayout mons = Emerald.win(this);
         addWin(mons, 12);
+        LinearLayout cov = Emerald.win(this);
+        addWin(cov, 12);
 
         // Stat Points vs EVs is read from the text (Team.looksLikeStatPoints), with no control: Champions
         // teams are Stat Points; a classic EV team (a stat over 32 or over 66 in all) still gets the right math.
@@ -2289,12 +2334,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         tw.addView(row, Views.full(50, 12));
         addWin(tw, 12);
 
-        teamInfoUpd = () -> drawMembers(mons);
+        teamInfoUpd = () -> { drawMembers(mons); drawCoverage(cov); };
         teamInfoUpd.run();
 
         TextView save = winButton("Save team", v -> saveTeam());
         save.setTextSize(18);
         addWin(save, 12);
+        addWin(winButton("Check team (is it legal for a format?)", v -> checkTeam(teamIn.getText().toString())), 12);
         addWin(winButton("Share on pokepast.es", v -> sharePaste(teamNameIn == null ? editName : teamNameIn.getText().toString(),
                 teamIn.getText().toString())), 12);
         if (existing) addWin(winButton("Duplicate team", v -> {
@@ -2321,6 +2367,81 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 })
                 .setNegativeButton("Cancel", null).show()), 12);
         addWin(winButton("Back", v -> go(M_TEAMS)), 12);
+    }
+
+    /** Team page → Type coverage: weak / resist counts per attacking type, the main problems, and missing coverage. */
+    private void drawCoverage(LinearLayout box) {
+        box.removeAllViews();
+        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
+        Coverage.Result r = Coverage.of(sets);
+        if (r.members == 0) { box.setVisibility(View.GONE); return; }
+        box.setVisibility(View.VISIBLE);
+        box.addView(Emerald.label(this, "Type coverage · weak / resist for each attacking type"));
+        for (int row = 0; row < 6; row++) {
+            LinearLayout line = Emerald.hrow(this);
+            for (int c = 0; c < 3; c++) {
+                int t = row * 3 + c;
+                LinearLayout cell = Emerald.hrow(this);
+                TextView chip = Views.text(this, Coverage.TYPES[t], 11, Color.WHITE, true);
+                chip.setGravity(Gravity.CENTER);
+                chip.setSingleLine();
+                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
+                bg.setColor(Views.darken(Dex.typeColor(Coverage.TYPES[t]), 0.8f));
+                bg.setCornerRadius(dp(4));
+                chip.setBackground(bg);
+                cell.addView(chip, new LinearLayout.LayoutParams(dp(58), dp(22)));
+                int wk = r.weak[t], rs = r.resist[t];
+                boolean bad = wk >= 3 || (wk >= 2 && rs == 0);
+                SpannableStringBuilder sb = new SpannableStringBuilder();
+                sb.append(String.valueOf(wk));
+                sb.setSpan(new ForegroundColorSpan(bad ? 0xFFE5484D : wk > rs ? 0xFFE0A030 : Emerald.TTL), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.append(" / ");
+                int st = sb.length();
+                sb.append(String.valueOf(rs));
+                sb.setSpan(new ForegroundColorSpan(rs > 0 ? 0xFF2E9E4F : Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                TextView v = Views.text(this, "", 13, Emerald.TTL, true);
+                v.setText(sb);
+                v.setPadding(dp(6), 0, 0, 0);
+                cell.addView(v);
+                line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+            }
+            box.addView(line, Views.full(-1, 5));
+        }
+        String warn = Coverage.warnings(r);
+        if (!warn.isEmpty()) {
+            TextView w = Views.text(this, "Watch out: " + warn, 13, 0xFFE5484D, false);
+            box.addView(w, Views.full(-1, 8));
+        }
+        if (!r.anyAttack) return;
+        TextView off = Emerald.dim(this, r.noSuperEffective.isEmpty() ? "Your moves hit every type super-effectively."
+                : "No super-effective move against: " + String.join(", ", r.noSuperEffective), 13);
+        off.setSingleLine(false);
+        box.addView(off, Views.full(-1, 6));
+    }
+
+    /** Team page → Check team: the server validates the team for a format (/utm, then /vtm); its answer comes as a popup. */
+    private long teamCheckAt;
+
+    private void checkTeam(String text) {
+        List<Team.Set> sets = Team.parse(text);
+        if (sets.isEmpty()) { notice("Add a Pokémon first."); return; }
+        if (!connected) { notice("Not connected to the server yet."); return; }
+        if (searching) { notice("Cancel the search first: checking a team changes the team the search would use."); return; }
+        List<String> fmts = new ArrayList<>();
+        for (String f : Formats.home(prefs)) if (Formats.needsTeam(f)) fmts.add(f);
+        if (fmts.isEmpty()) { notice("Add a format that needs a team on the home screen (Options → Formats) first."); return; }
+        java.util.function.Consumer<String> run = f -> {
+            send("|/utm " + Team.toJson(sets));
+            send("|/vtm " + f);
+            teamCheckAt = System.currentTimeMillis();
+        };
+        if (fmts.size() == 1) { run.accept(fmts.get(0)); return; }
+        String[] names = new String[fmts.size()];
+        for (int i = 0; i < names.length; i++) names[i] = Formats.name(fmts.get(i));
+        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Check the team for")
+                .setItems(names, (d, i) -> run.accept(fmts.get(i)))
+                .setNegativeButton("Cancel", null).show();
     }
 
     /** The team page's Pokémon cards: icon, name, item, ability, moves and final stats; tap to edit. */
@@ -2744,6 +2865,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addWin(tw, 12);
         }
 
+        historyInsights(list);
+
         // Battles, newest first
         java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
         int shown = Math.min(list.size(), 150);
@@ -2783,6 +2906,75 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); builtMode = -1; refresh(); })
                 .setNegativeButton("Cancel", null).show()), 16);
         addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
+    }
+
+    /**
+     * Match history → Insights: your win rate over time (each point = the last 10 battles), the Pokémon you
+     * face most and the ones you lose to most, the leads you see most, and how your own Pokémon do when brought.
+     */
+    private void historyInsights(List<History.E> list) {
+        if (list.size() < 5) return;
+        LinearLayout w = Emerald.win(this);
+        w.addView(Emerald.label(this, "Insights"));
+        // rolling win rate, oldest first
+        int win = 10;
+        if (list.size() >= win + 2) {
+            List<Integer> pts = new ArrayList<>();
+            for (int end = list.size() - win; end >= 0; end--) {
+                int wins = 0;
+                for (int k = end; k < end + win; k++) if (list.get(k).result == 'W') wins++;
+                pts.add(wins * 100 / win);
+            }
+            int[] a = new int[pts.size()];
+            for (int i = 0; i < a.length; i++) a[i] = pts.get(i);
+            w.addView(Emerald.title(this, "Win rate, last 10 battles at each point", 14), Views.full(-1, 6));
+            w.addView(new EloChart(this, a, "%", "Win rate over time, from " + a[0] + "% to " + a[a.length - 1] + "%", true), Views.full(130, 4));
+        }
+        // foes: faced most and toughest (brought Pokémon when known, else the team preview)
+        java.util.Map<String, int[]> foe = new java.util.HashMap<>(), lead = new java.util.HashMap<>(), mine = new java.util.HashMap<>();
+        for (History.E e : list) {
+            int k = e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2;
+            String fs = e.oppBrought.isEmpty() ? e.theirs : e.oppBrought;
+            for (String sp : fs.split(",")) if (!sp.isEmpty()) foe.computeIfAbsent(sp, x -> new int[3])[k]++;
+            for (String sp : e.oppLeads.split(",")) if (!sp.isEmpty()) lead.computeIfAbsent(sp, x -> new int[3])[k]++;
+            for (String sp : e.myBrought.split(",")) if (!sp.isEmpty()) mine.computeIfAbsent(sp, x -> new int[3])[k]++;
+        }
+        insightList(w, "Pokémon you face most", foe, (x, y) -> games(y) - games(x), 5, 2);
+        insightList(w, "Toughest foes (you win least against them, 3+ battles)", foe,
+                (x, y) -> Float.compare(rate(x), rate(y)) != 0 ? Float.compare(rate(x), rate(y)) : games(y) - games(x), 5, 3);
+        insightList(w, "Leads you see most", lead, (x, y) -> games(y) - games(x), 5, 2);
+        insightList(w, "Your Pokémon: win rate when brought", mine, (x, y) -> games(y) - games(x), 8, 2);
+        addWin(w, 12);
+    }
+
+    private static int games(int[] r) { return r[0] + r[1] + r[2]; }
+    private static float rate(int[] r) { return r[0] / (float) Math.max(1, games(r)); }
+
+    /** One insight: up to n species (each with at least minGames battles), icon, name and "won 3 of 8 (38%)". */
+    private void insightList(LinearLayout w, String title, java.util.Map<String, int[]> m, java.util.Comparator<int[]> order, int n, int minGames) {
+        List<java.util.Map.Entry<String, int[]>> es = new ArrayList<>();
+        for (java.util.Map.Entry<String, int[]> e : m.entrySet()) if (games(e.getValue()) >= minGames) es.add(e);
+        if (es.isEmpty()) return;
+        es.sort((x, y) -> order.compare(x.getValue(), y.getValue()));
+        w.addView(Emerald.title(this, title, 14), Views.full(-1, 12));
+        for (int i = 0; i < es.size() && i < n; i++) {
+            java.util.Map.Entry<String, int[]> e = es.get(i);
+            int[] r = e.getValue();
+            LinearLayout row = Emerald.hrow(this);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Icons.load(iv, e.getKey());
+            row.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(32)));
+            TextView name = Emerald.title(this, e.getKey(), 14);
+            name.setSingleLine();
+            name.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(name, textWeight());
+            int pct = Math.round(rate(r) * 100);
+            TextView v = Views.text(this, "won " + r[0] + " of " + games(r) + " (" + pct + "%)", 13,
+                    pct >= 60 ? 0xFF2E9E4F : pct < 40 ? 0xFFE5484D : Emerald.DIM, true);
+            row.addView(v);
+            w.addView(row, Views.full(34, 2));
+        }
     }
 
     /** A history row's replay: the saved file if there is one, else the uploaded one on replay.pokemonshowdown.com. */
@@ -3143,6 +3335,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             controls.addView(gb, Views.full(36, 6));
         }
         final String gSuffix = gimmick && gimmickCmd != null && !anyGimmickPicked() ? " " + gimmickCmd : "";
+        prepareCalc(slot, self, gSuffix.isEmpty() ? null : gimmickCmd, tera);
+        if (opt("speedCheck", true)) speedCheck();
 
         JSONArray moves = a0.optJSONArray("moves");
         int h = battle.activeCount > 1 ? 52 : 56;
@@ -3150,6 +3344,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             JSONObject mv = moves.optJSONObject(i);
             int idx = i;
             View b = moveButton(mv, v -> onMove(slot, idx, mv, gSuffix));
+            if (calcAtk != null && opt("calc", true)) b.setOnLongClickListener(v -> { showCalc(mv); return true; });
             controls.addView(b, Views.full(h, 6));
         }
     }
@@ -3239,7 +3434,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (t.foe && d != null && d.cat != '-') {
                 Battle.Mon m = battle.foe().active[t.loc - 1];
                 float e = Dex.effectiveness(d.type, m == null ? null : m.types());
-                if (e != 1f) label += "   " + effText(e);
+                Calc.Result r = opt("calc", true) ? estimate(mv, t.loc - 1) : null;
+                if (r != null) {
+                    if (r.immune) label += "   No effect";
+                    else {
+                        String ko = r.ko(calcFoes[t.loc - 1].hpFrac);
+                        label += "   " + (e != 1f ? effText(e) + " " : "") + r.pct() + (ko.isEmpty() ? "" : " · " + ko);
+                    }
+                } else if (e != 1f) label += "   " + effText(e);
             }
             TextView b = Views.button(this, label, t.foe ? Views.darken(C_RED, 0.75f) : C_BTN,
                     v -> addPick("move " + moveNo + " " + t.loc + pendingSuffix));
@@ -3252,9 +3454,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return e == 0 ? "No effect" : e >= 4 ? "4×" : e >= 2 ? "2×" : e <= 0.25f ? "¼×" : "½×";
     }
 
+    /** "You're 2–1 against Alice (last battle 3 days ago)" from the match history, or null if you haven't played them. */
+    private String recordVsText(String opp) {
+        if (opp == null || opp.isEmpty()) return null;
+        int[] r = History.recordVs(prefs, opp);
+        if (r[0] + r[1] + r[2] == 0) return null;
+        String when = r[3] <= 0 ? "today" : r[3] == 1 ? "yesterday" : r[3] + " days ago";
+        return "You're " + r[0] + "–" + r[1] + (r[2] > 0 ? "–" + r[2] : "") + " against " + opp + " (last battle " + when + ")";
+    }
+
     // ---- team preview ----
     private void renderTeamPreview(JSONObject req, JSONArray mons) {
         if (mons == null) return;
+        String vs = recordVsText(battle.foe().name);
+        if (vs != null) {
+            TextView vt = Views.text(this, vs, 13, C_DIM, false);
+            vt.setGravity(Gravity.CENTER);
+            controls.addView(vt, Views.full(-1, 2));
+        }
         int total = mons.length();
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
@@ -3402,7 +3619,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.END);
-        if (d != null && d.cat != '-') {
+        SpannableStringBuilder est = d != null && d.cat != '-' && opt("calc", true) ? estimateTags(mv) : null;
+        if (est != null) {
+            TextView ev = Views.text(this, "", 13.5f, Color.WHITE, true);
+            ev.setText(est);
+            ev.setGravity(Gravity.END);
+            ev.setSingleLine();
+            right.addView(ev);
+        } else if (d != null && d.cat != '-') {
             // one tag per live foe (left / right in doubles)
             StringBuilder et = new StringBuilder();
             float best = -1;
@@ -3435,6 +3659,167 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 || (mv.has("maxpp") && mv.optInt("pp") <= 0);
         Views.enable(b, !disabled);
         return b;
+    }
+
+    // ---- damage estimates and speed check (Options → Damage estimates / Speed check) ----
+    /** This slot's Pokémon (Mega Evolved or Terastallized if that's picked) and the live foes, for Calc. */
+    private Calc.Poke calcAtk;
+    private Calc.Poke[] calcFoes = new Calc.Poke[0];
+    private int calcSlot;
+
+    private void prepareCalc(int slot, JSONObject self, String gimmickCmd, String teraType) {
+        calcAtk = null;
+        calcFoes = new Calc.Poke[0];
+        if (self == null || !Dex.loaded() || battle == null) return;
+        try {
+            Battle.Mon me = battle.mine().mon(Battle.identName(self.optString("ident")));
+            Calc.Poke p = Calc.mine(me, self);
+            if ("terastallize".equals(gimmickCmd) && teraType != null && !teraType.isEmpty()) p.tera = teraType;
+            if ("mega".equals(gimmickCmd)) p = Calc.asMega(p);
+            String f = battle.formatId();
+            boolean champ = f.contains("champions"), random = f.contains("random");
+            Calc.Poke[] foes = new Calc.Poke[battle.activeCount];
+            for (int j = 0; j < foes.length; j++) {
+                Battle.Mon m = battle.foe().active[j];
+                foes[j] = m == null || m.fainted ? null : Calc.foe(m, champ, random);
+            }
+            calcAtk = p;
+            calcFoes = foes;
+            calcSlot = slot;
+        } catch (RuntimeException e) {
+            calcAtk = null;
+        }
+    }
+
+    /** How many Pokémon a spread move would hit now (live foes, plus your partner for Earthquake-style moves). */
+    private int targetsHit(String target) {
+        int n = 0;
+        for (int j = 0; j < battle.activeCount; j++) { Battle.Mon m = battle.foe().active[j]; if (m != null && !m.fainted) n++; }
+        if (target.equals("allAdjacent"))
+            for (int k = 0; k < battle.activeCount; k++) {
+                Battle.Mon m = battle.mine().active[k];
+                if (k != calcSlot && m != null && !m.fainted) n++;
+            }
+        return n;
+    }
+
+    private Calc.Result estimate(JSONObject mv, int j) {
+        if (calcAtk == null || j < 0 || j >= calcFoes.length || calcFoes[j] == null) return null;
+        Dex.Move d = Dex.move(mv.optString("id"));
+        String target = mv.optString("target", d == null ? "normal" : d.target);
+        Calc.Field fl = Calc.field(battle, battle.foe());
+        fl.spread = fl.doubles && isSpread(target) && targetsHit(target) > 1;
+        try { return Calc.damage(calcAtk, calcFoes[j], mv.optString("id"), fl); } catch (RuntimeException e) { return null; }
+    }
+
+    /** "2× 45–53% KO | ½× 8–10%": one estimate per live foe, coloured by effectiveness. Null when there's none. */
+    private SpannableStringBuilder estimateTags(JSONObject mv) {
+        if (calcAtk == null) return null;
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        boolean any = false;
+        for (int j = 0; j < calcFoes.length; j++) {
+            if (calcFoes[j] == null) continue;
+            Calc.Result r = estimate(mv, j);
+            if (r == null) continue;
+            any = true;
+            if (sb.length() > 0) sb.append("  |  ");
+            Battle.Mon f = battle.foe().active[j];
+            float e = r.immune ? 0 : Dex.effectiveness(r.type, f.types());
+            int col = e == 0 ? 0xFFB8B8B8 : e > 1 ? 0xFF7CFF9B : e < 1 ? 0xFFFFB0A8 : Color.WHITE;
+            int st = sb.length();
+            sb.append(r.immune ? "immune" : (e != 1f ? effText(e) + " " : "") + r.pct());
+            sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            String ko = r.ko(calcFoes[j].hpFrac);
+            if (!ko.isEmpty()) {
+                int k = sb.length();
+                sb.append(ko.equals("KO") ? " KO" : " KO?");
+                sb.setSpan(new ForegroundColorSpan(0xFFFFD34D), k, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+        }
+        return any ? sb : null;
+    }
+
+    /** Long press on a move: the estimate in full, with what was assumed about each target. */
+    private void showCalc(JSONObject mv) {
+        StringBuilder b = new StringBuilder();
+        String name = mv.optString("move");
+        for (int j = 0; j < calcFoes.length; j++) {
+            Calc.Poke foe = calcFoes[j];
+            if (foe == null) continue;
+            Calc.Result r = estimate(mv, j);
+            if (b.length() > 0) b.append("\n\n");
+            Battle.Mon m = battle.foe().active[j];
+            b.append(name).append(" → ").append(Battle.shown(m, false)).append('\n');
+            if (r == null) { b.append("No estimate for this move (status move, or its power depends on the battle so far)."); continue; }
+            if (r.immune) b.append("No effect").append(r.note.isEmpty() ? "" : " (" + r.note + ")").append('.');
+            else {
+                b.append(r.pct()).append("  (").append(r.min).append("–").append(r.max).append(" of ~").append(r.hp).append(" HP)\n");
+                b.append(r.hitsToKo()).append(" from full");
+                String ko = r.ko(foe.hpFrac);
+                int now = Math.round(foe.hpFrac * 100);
+                if (now < 100) b.append(" · at ").append(now).append("% now: ").append(ko.isEmpty() ? "no KO" : ko.equals("KO") ? "KOs" : "may KO");
+                if (!r.note.isEmpty()) b.append("\n").append(r.note);
+            }
+            String seen = (m.item != null ? (m.item.isEmpty() ? "no item" : m.item) : "") + (m.ability != null ? (m.item != null ? ", " : "") + m.ability : "");
+            if (!seen.isEmpty()) b.append("\nSeen: ").append(seen);
+            if (!foe.assumed.isEmpty()) b.append("\nAssumed: ").append(foe.assumed);
+        }
+        Calc.Field fl = Calc.field(battle, battle.foe());
+        List<String> cond = new ArrayList<>();
+        if (!fl.weather.isEmpty()) cond.add(battle.weather);
+        if (!fl.terrain.isEmpty()) cond.add(fl.terrain.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + fl.terrain.substring(1) + " Terrain");
+        if (fl.reflect) cond.add("Reflect");
+        if (fl.lightScreen) cond.add("Light Screen");
+        if (fl.veil) cond.add("Aurora Veil");
+        if (calcAtk.tera != null && !calcAtk.tera.equals(battle.mine().active[calcSlot] == null ? null : battle.mine().active[calcSlot].tera)) cond.add("after Terastallizing (" + calcAtk.tera + ")");
+        if (!calcAtk.species.equals(battle.mine().active[calcSlot] == null ? "" : battle.mine().active[calcSlot].species)) cond.add("after Mega Evolving");
+        b.append("\n\n").append(cond.isEmpty() ? "" : "Counted: " + String.join(", ", cond) + ". ")
+                .append("Not counted: Helping Hand, crits (unless the move always crits), abilities like Protosynthesis.");
+        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Damage estimate").setMessage(b.toString()).setPositiveButton("OK", null).show();
+    }
+
+    /** Above the moves: whether this Pokémon moves before each foe (priority aside), from its Speed and theirs. */
+    private void speedCheck() {
+        if (calcAtk == null) return;
+        Calc.Field fl = Calc.field(battle, battle.foe());
+        boolean myTw = battle.mine().conditions.contains("Tailwind"), foeTw = battle.foe().conditions.contains("Tailwind");
+        int mine = Calc.speed(calcAtk, fl, myTw, calcAtk.stats[5]);
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        for (int j = 0; j < calcFoes.length; j++) {
+            Calc.Poke f = calcFoes[j];
+            if (f == null) continue;
+            Battle.Mon m = battle.foe().active[j];
+            boolean itemKnown = m.item != null;
+            Calc.Poke lo = Calc.copy(f), hi = Calc.copy(f);
+            if (!itemKnown) { lo.item = ""; hi.item = f.scarfLikely || f.item.equals("choicescarf") ? "choicescarf" : ""; }
+            int min = Calc.speed(lo, fl, foeTw, f.speMin), max = Calc.speed(hi, fl, foeTw, f.speMax), usual = Calc.speed(f, fl, foeTw, f.stats[5]);
+            if (min > max) { int t = min; min = max; max = t; }
+            // 1 = you move first, -1 = it does, 0 = tie; Trick Room flips the order
+            int sure = mine > max ? 1 : mine < min ? -1 : 2;
+            int likely = Integer.compare(mine, usual);
+            if (fl.trickRoom) { sure = sure == 2 ? 2 : -sure; likely = -likely; }
+            String who = Battle.shown(m, false);
+            String text;
+            int col;
+            if (sure == 1) { text = "▲ You move before " + who; col = C_GREEN; }
+            else if (sure == -1) { text = "▼ " + who + " moves first"; col = C_RED; }
+            else if (likely > 0) { text = "▲ Probably before " + who; col = 0xFF9BD3A8; }
+            else if (likely < 0) { text = "▼ " + who + " probably first"; col = 0xFFE8A0A0; }
+            else { text = "= Speed tie with " + who + " (probably)"; col = 0xFFFFD34D; }
+            String range = min == max ? String.valueOf(min) : min + "–" + max;
+            if (sb.length() > 0) sb.append("\n");
+            int st = sb.length();
+            sb.append(text);
+            sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append("   ").append(String.valueOf(mine)).append(" vs ").append(range).append(sure == 2 && min != max ? " (usually " + usual + ")" : "");
+        }
+        if (sb.length() == 0) return;
+        if (fl.trickRoom) sb.insert(0, "Trick Room · ");
+        TextView t = Views.text(this, "", 12.5f, C_DIM, false);
+        t.setText(sb);
+        t.setPadding(dp(4), dp(2), dp(4), dp(2));
+        controls.addView(t, Views.full(-1, 4));
     }
 
     private static boolean isSpread(String t) {

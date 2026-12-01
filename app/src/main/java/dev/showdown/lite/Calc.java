@@ -1,0 +1,572 @@
+package dev.showdown.lite;
+
+import org.json.JSONObject;
+
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+
+/**
+ * Damage estimates and speed checks for the battle screen, using Showdown's own Gen 9 damage formula
+ * (sim/battle-actions.ts getDamage / modifyDamage: the 4096-based modifier chains, pokeRound, the 16
+ * random rolls). Your Pokémon use the exact stats the server sends; an opposing Pokémon's stats, item and
+ * ability are what it has shown in this battle, otherwise its most used set on Showdown's ladder.
+ *
+ * Covered: boosts, crits (always-crit moves), STAB with Tera and Adaptability, weather, terrains, screens,
+ * spread moves, burn, the common damage items and abilities (and ability immunities), -ate abilities,
+ * Tera Blast, Weather Ball, Knock Off, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
+ * moves, Eruption-style moves, Stored Power, multi-hit moves and Parental Bond. Not covered: Helping Hand,
+ * Friend Guard, Ruin abilities, Protosynthesis/Quark Drive, and moves whose power depends on history.
+ */
+final class Calc {
+    private Calc() { }
+
+    /** One side of a calculation. Item and ability are ids ("choiceband", "intimidate"); "" = none. */
+    static final class Poke {
+        String species = "", item = "", ability = "", status = "";
+        String tera;            // active Tera type, or null
+        String[] types;         // its own types (before Tera)
+        int level = 50;
+        int[] stats = new int[6]; // HP is the max HP
+        float hpFrac = 1f;
+        Map<String, Integer> boosts = new HashMap<>();
+        double weight;
+        /** What was assumed rather than seen (opposing Pokémon only), for the details dialog. */
+        String assumed = "";
+        int speMin = -1, speMax = -1; // possible Speed range (opposing Pokémon: before boosts and items)
+        boolean scarfLikely;
+
+        String[] effTypes() {
+            if (tera != null && !tera.equals("Stellar")) return new String[]{tera};
+            return types == null ? new String[0] : types;
+        }
+        boolean hasType(String t) { for (String x : effTypes()) if (x.equals(t)) return true; return false; }
+        int boost(String k) { Integer b = boosts.get(k); return b == null ? 0 : b; }
+    }
+
+    static final class Field {
+        String weather = "", terrain = "";
+        boolean doubles, spread, trickRoom, gravity;
+        boolean reflect, lightScreen, veil; // on the defending side
+    }
+
+    static final class Result {
+        int min, max, hp, hits = 1;
+        String type, note = "";
+        boolean immune;
+        float minPct() { return hp <= 0 ? 0 : 100f * min / hp; }
+        float maxPct() { return hp <= 0 ? 0 : 100f * max / hp; }
+
+        /** "38–45%" (or "immune"). */
+        String pct() {
+            if (immune) return "immune";
+            return fmt(minPct()) + "–" + fmt(maxPct()) + "%";
+        }
+        static String fmt(float p) { return p >= 100 ? String.valueOf(Math.round(Math.floor(p))) : p < 10 ? String.format(Locale.US, "%.1f", p) : String.valueOf(Math.round(Math.floor(p))); }
+
+        /** Against the defender's HP left (as a fraction): "KO", "may KO", or "" when it can't. */
+        String ko(float hpFrac) {
+            if (immune || hp <= 0) return "";
+            float left = hpFrac * 100f;
+            if (minPct() >= left) return "KO";
+            if (maxPct() >= left) return "may KO";
+            return "";
+        }
+
+        /** "2HKO" style hits to KO from full: guaranteed (min) and best case (max). */
+        String hitsToKo() {
+            if (immune || min <= 0) return "";
+            int g = (int) Math.ceil(hp / (double) min), b = (int) Math.ceil(hp / (double) Math.max(1, max));
+            if (g == b) return g == 1 ? "OHKO" : g + "HKO";
+            return (b == 1 ? "OHKO" : b + "HKO") + " to " + g + "HKO";
+        }
+    }
+
+    // ---------------------------------------------------------------- building the two sides
+
+    /** Your Pokémon: exact stats, item and ability from the battle request. */
+    static Poke mine(Battle.Mon m, JSONObject req) {
+        Poke p = new Poke();
+        p.species = m.species;
+        p.level = m.level;
+        p.status = m.status;
+        p.hpFrac = m.frac();
+        p.boosts.putAll(m.boosts);
+        p.tera = m.tera;
+        Dex.Species sp = Dex.species(m.species);
+        p.types = sp == null ? new String[0] : sp.types;
+        p.weight = sp == null ? 0 : sp.weight;
+        p.stats[0] = m.maxhp;
+        JSONObject st = req == null ? null : req.optJSONObject("stats");
+        String[] keys = {"hp", "atk", "def", "spa", "spd", "spe"};
+        Dex.Mon dm = Dex.mon(m.species);
+        for (int i = 1; i < 6; i++) p.stats[i] = st != null ? st.optInt(keys[i]) : dm != null ? dm.base[i] + 20 : 80;
+        if (req != null) {
+            p.item = req.optString("item", "");
+            p.ability = req.optString("ability", req.optString("baseAbility", ""));
+        }
+        p.speMin = p.speMax = p.stats[5];
+        return p;
+    }
+
+    /** As mine(), Mega Evolved for this turn's preview: the Mega's stats, types and ability. */
+    static Poke asMega(Poke p) {
+        String base = Dex.megaStoneFor(p.item);
+        if (base == null) return p;
+        Dex.Mon from = Dex.mon(p.species), to = null;
+        String last = p.item.substring(p.item.length() - 1);
+        for (Dex.Mon c : Dex.mons()) {
+            if (!c.id.startsWith(base + "mega")) continue;
+            String suf = c.id.substring(base.length() + 4);
+            if (suf.isEmpty() ? to == null : suf.equals(last)) to = c;
+        }
+        if (from == null || to == null) return p;
+        Poke q = copy(p);
+        q.species = to.name;
+        for (int i = 1; i < 6; i++) q.stats[i] = Math.max(1, p.stats[i] + (to.base[i] - from.base[i]) * p.level / 50);
+        Dex.Species sp = Dex.species(to.name);
+        if (sp != null) { q.types = sp.types; q.weight = sp.weight; }
+        if (to.abilities.length > 0) q.ability = Login.toId(to.abilities[0]);
+        return q;
+    }
+
+    static Poke copy(Poke p) {
+        Poke q = new Poke();
+        q.species = p.species; q.item = p.item; q.ability = p.ability; q.status = p.status; q.tera = p.tera;
+        q.types = p.types; q.level = p.level; q.stats = p.stats.clone(); q.hpFrac = p.hpFrac;
+        q.boosts = new HashMap<>(p.boosts); q.weight = p.weight; q.assumed = p.assumed;
+        q.speMin = p.speMin; q.speMax = p.speMax; q.scarfLikely = p.scarfLikely;
+        return q;
+    }
+
+    /**
+     * An opposing Pokémon: what it has shown (forme, item, ability, Tera, boosts, HP), and for the rest its
+     * most used set on Showdown's ladder. Random battles: Showdown's random sets (84 EVs each, neutral).
+     */
+    static Poke foe(Battle.Mon m, boolean champions, boolean random) {
+        Dex.Mon dm = Dex.mon(m.species);
+        if (dm == null) return null;
+        Poke p = new Poke();
+        p.species = m.species;
+        p.level = m.level;
+        p.status = m.status;
+        p.hpFrac = m.frac();
+        p.boosts.putAll(m.boosts);
+        p.tera = m.tera;
+        Dex.Species sp = Dex.species(m.species);
+        p.types = sp == null ? new String[0] : sp.types;
+        p.weight = sp == null ? 0 : sp.weight;
+        Dex.Usage u = random ? null : Dex.usage(m.species, champions);
+        Team.Set s = new Team.Set();
+        s.level = m.level;
+        List<String> assumed = new ArrayList<>();
+        if (random) {
+            s.nature = "Serious";
+            s.evs = new int[]{84, 84, 84, 84, 84, 84};
+            assumed.add("random-battle set (84 EVs each)");
+        } else if (u != null) {
+            s.nature = u.nature;
+            s.evs = u.spread.clone();
+            if (u.champions != champions) Team.convert(java.util.Collections.singletonList(s), champions);
+            List<String> inv = new ArrayList<>();
+            for (int i = 0; i < 6; i++) if (s.evs[i] > 0) inv.add(s.evs[i] + " " + Team.STAT_NAMES[i]);
+            assumed.add((u.nature.isEmpty() ? "Serious" : u.nature) + (inv.isEmpty() ? "" : " · " + String.join(" / ", inv)));
+        } else {
+            s.nature = "Serious";
+            s.evs = new int[6];
+            assumed.add("no usage data: no investment");
+        }
+        p.stats = Team.finalStats(dm.base, s, champions);
+        // Speed range: no investment and a lowering nature, up to full investment and a raising one
+        Team.Set lo = new Team.Set(), hi = new Team.Set();
+        lo.level = hi.level = m.level;
+        lo.evs = new int[6]; hi.evs = new int[6];
+        hi.evs[5] = champions ? Team.SP_MAX : Team.EV_MAX;
+        lo.nature = "Brave"; hi.nature = "Timid";
+        p.speMin = Team.finalStats(dm.base, lo, champions)[5];
+        p.speMax = Team.finalStats(dm.base, hi, champions)[5];
+        if (random) p.speMin = p.speMax = p.stats[5];
+
+        if (m.item != null) p.item = Login.toId(m.item);
+        else {
+            p.item = u != null ? u.item : "";
+            if (u != null && !u.item.isEmpty()) assumed.add(Dex.itemName(u.item));
+        }
+        if (m.item == null && u != null) { Integer sc = u.items.get("choicescarf"); p.scarfLikely = sc != null && sc >= 5; }
+        if (m.ability != null) p.ability = Login.toId(m.ability);
+        else if (dm.abilities.length == 1) p.ability = Login.toId(dm.abilities[0]);
+        else {
+            String ab = u != null && !u.ability.isEmpty() ? u.ability : dm.abilities.length > 0 ? dm.abilities[0] : "";
+            p.ability = Login.toId(ab);
+            if (!ab.isEmpty()) assumed.add(ab);
+        }
+        p.assumed = String.join(", ", assumed);
+        return p;
+    }
+
+    /** The battle's weather, terrain, Trick Room and Gravity; the defending side's screens come from def. */
+    static Field field(Battle b, Battle.Side defSide) {
+        Field f = new Field();
+        f.doubles = b.activeCount > 1;
+        String w = b.weather == null ? "" : b.weather;
+        f.weather = w.equals("SunnyDay") || w.equals("DesolateLand") ? "sun" : w.equals("RainDance") || w.equals("PrimordialSea") ? "rain"
+                : w.equals("Sandstorm") ? "sand" : w.equals("Snow") || w.equals("Snowscape") || w.equals("Hail") ? "snow" : "";
+        for (String fl : b.field) {
+            if (fl.endsWith(" Terrain")) f.terrain = fl.substring(0, fl.length() - 8).toLowerCase(Locale.ROOT);
+            if (fl.equals("Trick Room")) f.trickRoom = true;
+            if (fl.equals("Gravity")) f.gravity = true;
+        }
+        for (String c : defSide.conditions) {
+            if (c.equals("Reflect")) f.reflect = true;
+            if (c.equals("Light Screen")) f.lightScreen = true;
+            if (c.equals("Aurora Veil")) f.veil = true;
+        }
+        return f;
+    }
+
+    // ---------------------------------------------------------------- damage
+
+    private static int chain(int a, int b) { return (int) (((long) a * b + 2048) >> 12); }
+    /** Showdown's battle.modify(value, modifier/4096) with pokeRound. */
+    private static int modify(int v, int mod) { return (int) (((long) v * mod + 2047) / 4096); }
+    private static int boosted(int stat, int b) {
+        double[] t = {1, 1.5, 2, 2.5, 3, 3.5, 4};
+        b = Math.max(-6, Math.min(6, b));
+        return b >= 0 ? (int) Math.floor(stat * t[b]) : (int) Math.floor(stat / t[-b]);
+    }
+
+    private static boolean grounded(Poke p, Field f) {
+        if (f.gravity) return true;
+        return !p.hasType("Flying") && !p.ability.equals("levitate") && !p.item.equals("airballoon");
+    }
+
+    private static final Map<String, String> TYPE_ITEM = new HashMap<>(), RESIST_BERRY = new HashMap<>();
+    static {
+        String[][] ti = {{"silkscarf", "Normal"}, {"charcoal", "Fire"}, {"mysticwater", "Water"}, {"magnet", "Electric"},
+                {"miracleseed", "Grass"}, {"nevermeltice", "Ice"}, {"blackbelt", "Fighting"}, {"poisonbarb", "Poison"},
+                {"softsand", "Ground"}, {"sharpbeak", "Flying"}, {"twistedspoon", "Psychic"}, {"silverpowder", "Bug"},
+                {"hardstone", "Rock"}, {"spelltag", "Ghost"}, {"dragonfang", "Dragon"}, {"blackglasses", "Dark"},
+                {"metalcoat", "Steel"}, {"fairyfeather", "Fairy"}, {"pixieplate", "Fairy"}, {"flameplate", "Fire"},
+                {"splashplate", "Water"}, {"zapplate", "Electric"}, {"meadowplate", "Grass"}, {"icicleplate", "Ice"},
+                {"fistplate", "Fighting"}, {"toxicplate", "Poison"}, {"earthplate", "Ground"}, {"skyplate", "Flying"},
+                {"mindplate", "Psychic"}, {"insectplate", "Bug"}, {"stoneplate", "Rock"}, {"spookyplate", "Ghost"},
+                {"dracoplate", "Dragon"}, {"dreadplate", "Dark"}, {"ironplate", "Steel"}, {"seaincense", "Water"},
+                {"waveincense", "Water"}, {"roseincense", "Grass"}, {"oddincense", "Psychic"}, {"rockincense", "Rock"}};
+        for (String[] x : ti) TYPE_ITEM.put(x[0], x[1]);
+        String[][] rb = {{"occaberry", "Fire"}, {"passhoberry", "Water"}, {"wacanberry", "Electric"}, {"rindoberry", "Grass"},
+                {"yacheberry", "Ice"}, {"chopleberry", "Fighting"}, {"kebiaberry", "Poison"}, {"shucaberry", "Ground"},
+                {"cobaberry", "Flying"}, {"payapaberry", "Psychic"}, {"tangaberry", "Bug"}, {"chartiberry", "Rock"},
+                {"kasibberry", "Ghost"}, {"habanberry", "Dragon"}, {"colburberry", "Dark"}, {"babiriberry", "Steel"},
+                {"roseliberry", "Fairy"}, {"chilanberry", "Normal"}};
+        for (String[] x : rb) RESIST_BERRY.put(x[0], x[1]);
+    }
+
+    private static float effectiveness(String type, Poke d, String moveId, String atkAbility) {
+        float e = 1f;
+        for (String t : d.effTypes()) {
+            float x = Dex.effectiveness(type, new String[]{t});
+            if (x == 0 && t.equals("Ghost") && (type.equals("Normal") || type.equals("Fighting"))
+                    && (atkAbility.equals("scrappy") || atkAbility.equals("mindseye"))) x = 1;
+            if (moveId.equals("freezedry") && t.equals("Water")) x = 2;
+            e *= x;
+        }
+        return e;
+    }
+
+    /** The damage of one move, or null for status moves and moves this can't estimate. */
+    static Result damage(Poke a, Poke d, String moveId, Field f) {
+        Dex.Move m = Dex.move(moveId);
+        if (m == null || m.cat == '-') return null;
+        String type = m.type;
+        char cat = m.cat;
+        int bp = m.bp;
+        String aAb = a.ability;
+        boolean mold = aAb.equals("moldbreaker") || aAb.equals("teravolt") || aAb.equals("turboblaze");
+        String dAb = mold ? "" : d.ability;
+        boolean crit = m.flags.contains("k");
+        Result r = new Result();
+        List<String> notes = new ArrayList<>();
+
+        // type and category changes
+        if ((moveId.equals("terablast") || moveId.equals("terastarstorm")) && a.tera != null) {
+            if (!a.tera.equals("Stellar")) type = a.tera;
+            if (boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
+        }
+        if (moveId.equals("photongeyser") && boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
+        if (moveId.equals("weatherball") && !f.weather.isEmpty()) {
+            type = f.weather.equals("sun") ? "Fire" : f.weather.equals("rain") ? "Water" : f.weather.equals("sand") ? "Rock" : "Ice";
+            bp = 100;
+        }
+        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f)) {
+            type = f.terrain.equals("electric") ? "Electric" : f.terrain.equals("grassy") ? "Grass" : f.terrain.equals("psychic") ? "Psychic" : "Fairy";
+            bp = 100;
+        }
+        boolean ate = false;
+        if (type.equals("Normal")) {
+            String t = aAb.equals("pixilate") ? "Fairy" : aAb.equals("aerilate") ? "Flying" : aAb.equals("refrigerate") ? "Ice"
+                    : aAb.equals("galvanize") ? "Electric" : null;
+            if (t != null) { type = t; ate = true; }
+        }
+        if (aAb.equals("normalize")) type = "Normal";
+        r.type = type;
+
+        // variable power
+        if (m.flags.contains("v")) {
+            switch (moveId) {
+                case "lowkick": case "grassknot": {
+                    double w = d.weight;
+                    bp = w >= 200 ? 120 : w >= 100 ? 100 : w >= 50 ? 80 : w >= 25 ? 60 : w >= 10 ? 40 : 20;
+                    break;
+                }
+                case "heavyslam": case "heatcrash": {
+                    double ratio = d.weight <= 0 ? 1 : a.weight / d.weight;
+                    bp = ratio >= 5 ? 120 : ratio >= 4 ? 100 : ratio >= 3 ? 80 : ratio >= 2 ? 60 : 40;
+                    break;
+                }
+                case "eruption": case "waterspout": case "dragonenergy":
+                    bp = Math.max(1, (int) (150 * a.hpFrac)); break;
+                case "storedpower": case "powertrip": {
+                    int pos = 0;
+                    for (int v : a.boosts.values()) if (v > 0) pos += v;
+                    bp = 20 + 20 * pos;
+                    break;
+                }
+                case "gyroball": {
+                    int as = Math.max(1, boosted(a.stats[5], a.boost("spe"))), ds = boosted(d.stats[5], d.boost("spe"));
+                    bp = Math.min(150, 25 * ds / as + 1);
+                    break;
+                }
+                case "electroball": {
+                    int ds = Math.max(1, boosted(d.stats[5], d.boost("spe"))), ratio = boosted(a.stats[5], a.boost("spe")) / ds;
+                    bp = ratio >= 4 ? 150 : ratio >= 3 ? 120 : ratio >= 2 ? 80 : ratio >= 1 ? 60 : 40;
+                    break;
+                }
+                case "tripleaxel": case "triplekick": case "populationbomb": case "flail": case "reversal":
+                    if (moveId.equals("flail") || moveId.equals("reversal")) {
+                        int p = (int) Math.floor(48 * a.hpFrac);
+                        bp = p <= 1 ? 200 : p <= 4 ? 150 : p <= 9 ? 100 : p <= 16 ? 80 : p <= 32 ? 40 : 20;
+                    }
+                    break;
+                case "hardpress":
+                    bp = Math.max(1, (int) (100 * d.hpFrac)); break;
+                default:
+                    if (bp <= 1) return null; // depends on the battle's history (Rage Fist, Last Respects…)
+                    notes.add("power can vary");
+            }
+        }
+        if (bp <= 0) return null;
+        // power that depends on the target or the user
+        if (moveId.equals("knockoff") && !d.item.isEmpty() && Dex.megaStoneFor(d.item) == null) bp = bp * 3 / 2;
+        if (moveId.equals("facade") && !a.status.isEmpty()) bp *= 2;
+        if ((moveId.equals("hex") || moveId.equals("infernalparade")) && !d.status.isEmpty()) bp *= 2;
+        if (moveId.equals("venoshock") && (d.status.equals("psn") || d.status.equals("tox"))) bp *= 2;
+        if (moveId.equals("brine") && d.hpFrac <= 0.5f) bp *= 2;
+        if (moveId.equals("acrobatics") && a.item.isEmpty()) bp *= 2;
+        if (moveId.equals("solarbeam") || moveId.equals("solarblade")) { if (f.weather.equals("rain") || f.weather.equals("sand") || f.weather.equals("snow")) bp /= 2; }
+
+        // immunities
+        float eff = effectiveness(type, d, moveId, aAb);
+        if (type.equals("Ground") && !grounded(d, f) && !moveId.equals("thousandarrows")) eff = 0;
+        boolean immuneAb = (type.equals("Ground") && dAb.equals("eartheater"))
+                || (type.equals("Fire") && (dAb.equals("flashfire") || dAb.equals("wellbakedbody")))
+                || (type.equals("Water") && (dAb.equals("waterabsorb") || dAb.equals("stormdrain") || dAb.equals("dryskin")))
+                || (type.equals("Electric") && (dAb.equals("voltabsorb") || dAb.equals("lightningrod") || dAb.equals("motordrive")))
+                || (type.equals("Grass") && dAb.equals("sapsipper"))
+                || (m.flags.contains("d") && dAb.equals("soundproof"));
+        if (eff == 0 || immuneAb) {
+            r.immune = true;
+            r.hp = d.stats[0];
+            if (immuneAb) r.note = Dex.abilityName(dAb);
+            return r;
+        }
+
+        // hits
+        int[] hitBp;
+        String mh = m.multihit;
+        if (moveId.equals("tripleaxel")) hitBp = new int[]{20, 40, 60};
+        else if (moveId.equals("triplekick")) hitBp = new int[]{10, 20, 30};
+        else if (!mh.isEmpty()) {
+            int n;
+            if (mh.contains("-")) {
+                String[] lr = mh.split("-");
+                int hiN = Integer.parseInt(lr[1]);
+                n = aAb.equals("skilllink") ? hiN : a.item.equals("loadeddice") ? Math.min(hiN, 4) : Math.min(hiN, 3);
+                if (!aAb.equals("skilllink")) notes.add(n + " hits");
+            } else n = Integer.parseInt(mh);
+            if (moveId.equals("populationbomb") && !aAb.equals("skilllink")) { n = a.item.equals("loadeddice") ? 7 : 6; notes.add(n + " hits"); }
+            hitBp = new int[n];
+            java.util.Arrays.fill(hitBp, bp);
+        } else hitBp = new int[]{bp};
+        boolean parental = aAb.equals("parentalbond") && hitBp.length == 1 && !(f.doubles && f.spread);
+        r.hits = hitBp.length + (parental ? 1 : 0);
+
+        // attack and defense stats
+        boolean physical = cat == 'P';
+        Poke atkSrc = moveId.equals("foulplay") ? d : a;
+        int atkIdx = moveId.equals("bodypress") ? 2 : physical ? 1 : 3;
+        String atkKey = atkIdx == 2 ? "def" : atkIdx == 1 ? "atk" : "spa";
+        int defIdx = physical || moveId.equals("psyshock") || moveId.equals("psystrike") || moveId.equals("secretsword") ? 2 : 4;
+        String defKey = defIdx == 2 ? "def" : "spd";
+        int ab = dAb.equals("unaware") ? 0 : atkSrc.boost(atkKey);
+        if (crit && ab < 0) ab = 0;
+        int db = aAb.equals("unaware") || moveId.equals("sacredsword") || moveId.equals("darkestlariat") ? 0 : d.boost(defKey);
+        if (crit && db > 0) db = 0;
+        int atk = boosted(atkSrc.stats[atkIdx], ab), def = boosted(d.stats[defIdx], db);
+
+        int am = 4096;
+        if (atkIdx == 1 && (aAb.equals("hugepower") || aAb.equals("purepower"))) am = chain(am, 8192);
+        if (atkIdx == 1 && aAb.equals("hustle")) am = chain(am, 6144);
+        if (atkIdx == 1 && aAb.equals("guts") && !a.status.isEmpty()) am = chain(am, 6144);
+        if (atkIdx == 1 && aAb.equals("gorillatactics")) am = chain(am, 6144);
+        if (atkIdx == 3 && aAb.equals("solarpower") && f.weather.equals("sun")) am = chain(am, 6144);
+        if (atkIdx == 1 && aAb.equals("orichalcumpulse") && f.weather.equals("sun")) am = chain(am, 5461);
+        if (atkIdx == 3 && aAb.equals("hadronengine") && f.terrain.equals("electric")) am = chain(am, 5461);
+        if (a.hpFrac <= 1f / 3 && ((aAb.equals("blaze") && type.equals("Fire")) || (aAb.equals("torrent") && type.equals("Water"))
+                || (aAb.equals("overgrow") && type.equals("Grass")) || (aAb.equals("swarm") && type.equals("Bug")))) am = chain(am, 6144);
+        if (aAb.equals("transistor") && type.equals("Electric")) am = chain(am, 5325);
+        if (aAb.equals("dragonsmaw") && type.equals("Dragon")) am = chain(am, 6144);
+        if (aAb.equals("rockypayload") && type.equals("Rock")) am = chain(am, 6144);
+        if (aAb.equals("steelworker") && type.equals("Steel")) am = chain(am, 6144);
+        if (aAb.equals("waterbubble") && type.equals("Water")) am = chain(am, 8192);
+        if (atkIdx == 1 && a.item.equals("choiceband")) am = chain(am, 6144);
+        if (atkIdx == 3 && a.item.equals("choicespecs")) am = chain(am, 6144);
+        if ((type.equals("Fire") || type.equals("Ice")) && dAb.equals("thickfat")) am = chain(am, 2048);
+        if (type.equals("Fire") && (dAb.equals("heatproof") || dAb.equals("waterbubble"))) am = chain(am, 2048);
+        if (type.equals("Ghost") && dAb.equals("purifyingsalt")) am = chain(am, 2048);
+        atk = Math.max(1, modify(atk, am));
+
+        int dm = 4096;
+        if (defIdx == 4 && d.item.equals("assaultvest")) dm = chain(dm, 6144);
+        if (d.item.equals("eviolite")) dm = chain(dm, 6144);
+        if (defIdx == 2 && dAb.equals("furcoat")) dm = chain(dm, 8192);
+        if (defIdx == 2 && dAb.equals("marvelscale") && !d.status.isEmpty()) dm = chain(dm, 6144);
+        if (defIdx == 2 && dAb.equals("grasspelt") && f.terrain.equals("grassy")) dm = chain(dm, 6144);
+        if (defIdx == 4 && f.weather.equals("sand") && d.hasType("Rock")) dm = chain(dm, 6144);
+        if (defIdx == 2 && f.weather.equals("snow") && d.hasType("Ice")) dm = chain(dm, 6144);
+        def = Math.max(1, modify(def, dm));
+
+        // base power modifiers
+        int bm = 4096;
+        if (aAb.equals("technician") && bp <= 60) bm = chain(bm, 6144);
+        if (ate) bm = chain(bm, 4915);
+        if (aAb.equals("toughclaws") && m.flags.contains("c")) bm = chain(bm, 5325);
+        if (aAb.equals("ironfist") && m.flags.contains("p")) bm = chain(bm, 4915);
+        if (aAb.equals("strongjaw") && m.flags.contains("b")) bm = chain(bm, 6144);
+        if (aAb.equals("megalauncher") && m.flags.contains("u")) bm = chain(bm, 6144);
+        if (aAb.equals("sharpness") && m.flags.contains("s")) bm = chain(bm, 6144);
+        if (aAb.equals("punkrock") && m.flags.contains("d")) bm = chain(bm, 5325);
+        if (aAb.equals("sandforce") && f.weather.equals("sand") && (type.equals("Rock") || type.equals("Ground") || type.equals("Steel"))) bm = chain(bm, 5325);
+        if (dAb.equals("dryskin") && type.equals("Fire")) bm = chain(bm, 5120);
+        String ti = TYPE_ITEM.get(a.item);
+        if (ti != null && ti.equals(type)) bm = chain(bm, 4915);
+        if (physical && a.item.equals("muscleband")) bm = chain(bm, 4505);
+        if (!physical && a.item.equals("wiseglasses")) bm = chain(bm, 4505);
+        if (!f.terrain.isEmpty() && grounded(a, f)) {
+            if ((f.terrain.equals("electric") && type.equals("Electric")) || (f.terrain.equals("grassy") && type.equals("Grass"))
+                    || (f.terrain.equals("psychic") && type.equals("Psychic"))) bm = chain(bm, 5325);
+        }
+        if (grounded(d, f)) {
+            if (f.terrain.equals("misty") && type.equals("Dragon")) bm = chain(bm, 2048);
+            if (f.terrain.equals("grassy") && (moveId.equals("earthquake") || moveId.equals("bulldoze"))) bm = chain(bm, 2048);
+        }
+
+        // after the base damage
+        int stab = 4096;
+        boolean ownType = false;
+        if (a.types != null) for (String t : a.types) if (t.equals(type)) ownType = true;
+        boolean teraType = a.tera != null && a.tera.equals(type);
+        boolean adapt = aAb.equals("adaptability");
+        if (teraType && ownType) stab = adapt ? 9216 : 8192;
+        else if (teraType || ownType) stab = adapt ? 8192 : 6144;
+        else if (a.tera != null && a.tera.equals("Stellar")) stab = 4915; // Stellar: one boost per type (assume unused)
+
+        int fm = 4096;
+        boolean screen = !crit && !aAb.equals("infiltrator") && (f.veil || (physical ? f.reflect : f.lightScreen));
+        if (screen) fm = chain(fm, f.doubles ? 2732 : 2048);
+        if ((dAb.equals("multiscale") || dAb.equals("shadowshield")) && d.hpFrac >= 1f) fm = chain(fm, 2048);
+        if (dAb.equals("fluffy") && m.flags.contains("c")) fm = chain(fm, 2048);
+        if (dAb.equals("fluffy") && type.equals("Fire")) fm = chain(fm, 8192);
+        if (dAb.equals("icescales") && !physical) fm = chain(fm, 2048);
+        if (dAb.equals("punkrock") && m.flags.contains("d")) fm = chain(fm, 2048);
+        if (eff > 1 && (dAb.equals("filter") || dAb.equals("solidrock") || d.ability.equals("prismarmor"))) fm = chain(fm, 3072);
+        if (eff < 1 && aAb.equals("tintedlens")) fm = chain(fm, 8192);
+        if (eff > 1 && a.item.equals("expertbelt")) fm = chain(fm, 4915);
+        if (a.item.equals("lifeorb")) fm = chain(fm, 5324);
+        String berry = RESIST_BERRY.get(d.item);
+        boolean berryUsed = berry != null && berry.equals(type) && (eff > 1 || type.equals("Normal"));
+        if (berryUsed) fm = chain(fm, 2048);
+        if (aAb.equals("sniper") && crit) fm = chain(fm, 6144);
+
+        int wm = 4096;
+        if (f.weather.equals("sun")) { if (type.equals("Fire")) wm = 6144; else if (type.equals("Water")) wm = moveId.equals("hydrosteam") ? 6144 : 2048; }
+        if (f.weather.equals("rain")) { if (type.equals("Water")) wm = 6144; else if (type.equals("Fire")) wm = 2048; }
+
+        boolean burned = a.status.equals("brn") && physical && !aAb.equals("guts") && !moveId.equals("facade");
+        int level = a.level;
+        int minSum = 0, maxSum = 0;
+        int[] all = new int[hitBp.length + (parental ? 1 : 0)];
+        for (int h = 0; h < all.length; h++) all[h] = h < hitBp.length ? hitBp[h] : hitBp[0];
+        for (int h = 0; h < all.length; h++) {
+            int hm = bm;
+            if (parental && h == 1) hm = chain(hm, 1024);
+            int power = Math.max(1, modify(all[h], hm));
+            int base = (int) ((long) ((long) ((2 * level / 5 + 2) * (long) power * atk) / def) / 50);
+            int lo = Integer.MAX_VALUE, hi = 0;
+            for (int roll = 85; roll <= 100; roll += 15) {
+                int dmg = base + 2;
+                if (f.doubles && f.spread) dmg = modify(dmg, 3072);
+                if (wm != 4096) dmg = modify(dmg, wm);
+                if (crit) dmg = modify(dmg, 6144);
+                dmg = dmg * roll / 100;
+                if (stab != 4096) dmg = modify(dmg, stab);
+                for (String t : d.effTypes()) {
+                    float x = effectiveness(type, single(d, t), moveId, aAb);
+                    if (x >= 2) dmg *= 2; else if (x > 0 && x <= 0.5f) dmg /= 2;
+                }
+                if (burned) dmg = modify(dmg, 2048);
+                dmg = modify(dmg, fm);
+                if (dmg < 1) dmg = 1;
+                lo = Math.min(lo, dmg);
+                hi = Math.max(hi, dmg);
+            }
+            minSum += lo;
+            maxSum += hi;
+        }
+        r.min = minSum;
+        r.max = maxSum;
+        r.hp = d.stats[0];
+        if (crit) notes.add("always crits");
+        if (berryUsed) notes.add(Dex.itemName(d.item) + " halves it");
+        if (parental) notes.add("Parental Bond");
+        if (r.hits > 1 && !parental && !String.join(",", notes).contains("hits")) notes.add(r.hits + " hits");
+        r.note = String.join(", ", notes);
+        return r;
+    }
+
+    private static Poke single(Poke d, String type) {
+        Poke p = new Poke();
+        p.types = new String[]{type};
+        return p;
+    }
+
+    // ---------------------------------------------------------------- speed
+
+    /** Speed in battle: stat with boosts, Choice Scarf, paralysis, Tailwind and weather abilities. */
+    static int speed(Poke p, Field f, boolean tailwind, int stat) {
+        int s = boosted(stat, p.boost("spe"));
+        int mod = 4096;
+        if (p.item.equals("choicescarf")) mod = chain(mod, 6144);
+        if (p.item.equals("ironball")) mod = chain(mod, 2048);
+        String ab = p.ability;
+        if ((ab.equals("swiftswim") && f.weather.equals("rain")) || (ab.equals("chlorophyll") && f.weather.equals("sun"))
+                || (ab.equals("sandrush") && f.weather.equals("sand")) || (ab.equals("slushrush") && f.weather.equals("snow"))
+                || (ab.equals("surgesurfer") && f.terrain.equals("electric"))) mod = chain(mod, 8192);
+        if (ab.equals("quickfeet") && !p.status.isEmpty()) mod = chain(mod, 6144);
+        if (tailwind) mod = chain(mod, 8192);
+        s = modify(s, mod);
+        if (p.status.equals("par") && !ab.equals("quickfeet")) s = s / 2;
+        return s;
+    }
+}

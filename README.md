@@ -31,12 +31,14 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - Any singles or doubles format the server lists (random teams or your pasted team).
 - Moves, switching, forced switches, team preview, Tera, Mega, Dynamax toggles, undo, forfeit, play again.
 - HP bars, status, stat boosts, weather, field and side conditions, remaining-team dots, sprites (cached on disk).
+- Damage estimates on every move (hold a move for details) and a speed check for who moves first.
+- Team page: type coverage, a legality check against the server, and each team's record.
 - Readable battle log, battle chat, and raw `/commands` from the chat box.
 - Accept or decline incoming challenges. Rejoins your battle automatically after a reconnect or app restart.
 - Release APK is about 400 KB (most of it the editor's Pokédex and usage data). Cold start measured at about 1.0 s on a software-rendered emulator (the system Settings app took 1.6 s on the same emulator).
 
 ## Not yet
-Triples, more than one battle at a time, spectating, lobby and chat rooms, private messages and a friends list.
+Triples, more than one battle at a time, spectating, lobby and chat rooms, and private messages.
 
 ## Testing against a local server
 The main server won't pair two clients from the same IP, and fresh guest names can't send challenges. To test locally:

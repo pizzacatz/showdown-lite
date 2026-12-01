@@ -8,14 +8,20 @@ m = json.load(open(moves))
 with open(f'{out}/moves.tsv', 'w') as f:
     for k, v in sorted(m.items()):
         acc = v.get('accuracy'); acc = '-' if acc is True else acc
-        f.write(f"{k}\t{v['type']}\t{dict(Physical='P', Special='S', Status='-')[v['category']]}\t{v.get('basePower',0)}\t{acc}\t{v.get('priority',0)}\n")
+        # flags for the damage estimate: c contact, p punch, b bite, u pulse, s slicing, d sound, k always crits, v variable power
+        fl = v.get('flags', {})
+        flags = ''.join(ch for ch, key in (('c', 'contact'), ('p', 'punch'), ('b', 'bite'), ('u', 'pulse'), ('s', 'slicing'), ('d', 'sound')) if fl.get(key))
+        if v.get('willCrit'): flags += 'k'
+        if v.get('basePowerCallback'): flags += 'v'
+        mh = v.get('multihit'); mh = '' if mh is None else (f"{mh[0]}-{mh[1]}" if isinstance(mh, list) else str(mh))
+        f.write(f"{k}\t{v['type']}\t{dict(Physical='P', Special='S', Status='-')[v['category']]}\t{v.get('basePower',0)}\t{acc}\t{v.get('priority',0)}\t{v['name']}\t{v.get('target','normal')}\t{flags}\t{mh}\n")
 d = json.load(open(dex))
 with open(f'{out}/dex.tsv', 'w') as f:
     for k, v in sorted(d.items()):
         if 'types' not in v: continue
         base = v.get('baseSpecies', v['name']); forme = v.get('forme')
         sid = toid(base) + ('-' + toid(forme) if forme else '')
-        f.write(f"{k}\t{'/'.join(v['types'])}\t{sid}\n")
+        f.write(f"{k}\t{'/'.join(v['types'])}\t{sid}\t{v.get('weightkg', 0)}\n")
 
 # items: python3 tools/gen_assets.py moves.json pokedex.json app/src/main/assets items.json
 # (items.json = {"id": {"name": ...}}, extracted from https://play.pokemonshowdown.com/data/items.js)

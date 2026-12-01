@@ -18,6 +18,31 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.28.0
+- **Damage estimates** (Options → Damage estimates, on by default): each attacking move shows how much it
+  would do to each opposing Pokémon, e.g. "2× 45–53%", with **KO** (or **KO?** when only high rolls KO) for
+  its HP left. The target buttons in doubles show it too. **Hold a move** for the details: HP numbers, hits
+  to KO, and what was assumed about the target. It uses Showdown's damage formula with your Pokémon's exact
+  stats; the opponent's spread, item and ability come from what it has shown this battle, otherwise its most
+  used set on the ladder. Weather, terrain, screens, spread moves, Tera, Mega Evolution (when you've picked it),
+  boosts, burn and the common items and abilities count. Helping Hand and Protosynthesis don't.
+- **Speed check** (Options → Speed check, on by default): above the moves, whether your Pokémon moves before
+  each foe (e.g. "▲ You move before Kingambit · 134 vs 63–112"), "probably" when it depends on the foe's
+  spread or a likely Choice Scarf. Counts boosts, Tailwind, paralysis, weather abilities and Trick Room.
+- **Record against an opponent:** when a battle starts, the log (and team preview) says your record against
+  that player from match history, e.g. "You're 2–1 against Alice (last battle 3 days ago)".
+- **Check team** (team page): asks the server whether the team is legal for one of your home formats, and
+  shows its answer (or the reasons it was rejected).
+- **Type coverage** (team page): weak / resist counts for every attacking type (abilities like Levitate and
+  Mega formes count), warnings like "3 weak to Ground", and the types none of your moves hit super-effectively.
+- **Team records:** each team on the Teams page (and its own page) shows its record, e.g. "12–5 · 71% won".
+- **Match history → Insights:** win rate over time, the Pokémon you face most, the toughest ones (lowest win
+  rate against them), the leads you see most and your own Pokémon's win rate when brought. Leads and
+  brought Pokémon are recorded from this version on.
+- **Options → Background battles** (on by default): while you search or battle, a quiet notification keeps the
+  app running when you switch apps, so the connection, the battle timer and "Your move" notifications keep
+  working. Before, Android froze the app within seconds of leaving it.
+
 ## 0.27.0
 
 - **Best-of-3 sets work properly.** Before, the app treated each game as the whole match: it offered
