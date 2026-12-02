@@ -3277,7 +3277,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (fs != null) need = fs.optBoolean(i) && benchAvailable(mons) > 0;
             else {
                 JSONObject a = act == null ? null : act.optJSONObject(i);
-                need = a != null && !a.optBoolean("commanding") && mons != null && !fainted(mons.optJSONObject(i));
+                // A Tatsugiri inside Dondozo (Commander) can't act: the server marks it "commanding" on the
+                // side's Pokémon list (not the active entry) and expects a "pass" for its slot.
+                JSONObject me = mons == null ? null : mons.optJSONObject(i);
+                need = a != null && me != null && !a.optBoolean("commanding") && !me.optBoolean("commanding") && !fainted(me);
             }
             if (need) break;
             picks.add("pass");

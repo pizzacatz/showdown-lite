@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.30.1
+
+- Fix: with Tatsugiri inside Dondozo (Commander), the app asked for a Tatsugiri move and the server refused
+  the turn ("You sent more choices than unfainted Pokémon"). Tatsugiri's slot is now passed automatically
+  and you only pick Dondozo's move.
+
 ## 0.30.0
 
 - **Champions VGC Reg M-D.** It goes on the main screen just above each Reg M-C format you have there
