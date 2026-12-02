@@ -18,6 +18,19 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.30.0
+
+- **Champions VGC Reg M-D.** It goes on the main screen just above each Reg M-C format you have there
+  (Bo1 and Bo3; the Bo3 one is green). M-C stays; take either off in the format list as usual. New installs
+  start with M-D instead of M-C.
+- Team editor data follows M-D: newly legal Pokémon (Heatran, Latias, Latios and their Megas, Tatsugiri and
+  its Megas, the Regis, Cobalion, Terrakion, Virizion, Dondozo, Flygon, Porygon-Z, Kecleon and more) and
+  newly allowed items (Choice Band, Choice Specs, Assault Vest, Weakness Policy, Mirror Herb, the Orbs,
+  Heatranite, Latiasite, Latiosite, Tatsugirinite).
+- Champions usage stats updated to November 2026 (main-series VGC stays on October's, which covers far more
+  Pokémon).
+- tools/gen_editor_data.js keeps moves.tsv's later columns when it rewrites the move names.
+
 ## 0.29.0
 - Home: best-of-3 formats (e.g. Champions VGC Reg M-C Bo3) are green, so they stand apart from the Bo1
   version. Before, only the first format in the list was coloured (blue) and the rest were gray, which made

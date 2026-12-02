@@ -5,7 +5,7 @@ absolitez	Absolite Z	c	absol
 absorbbulb	Absorb Bulb	g	
 adamantcrystal	Adamant Crystal	g	
 adamantorb	Adamant Orb	g	
-adrenalineorb	Adrenaline Orb	g	
+adrenalineorb	Adrenaline Orb	gc	
 aerodactylite	Aerodactylite	c	aerodactyl
 aggronite	Aggronite	c	aggron
 aguavberry	Aguav Berry	g	
@@ -17,7 +17,7 @@ ampharosite	Ampharosite	c	ampharos
 apicotberry	Apicot Berry	g	
 armorfossil	Armor Fossil		
 aspearberry	Aspear Berry	gc	
-assaultvest	Assault Vest	g	
+assaultvest	Assault Vest	gc	
 audinite	Audinite	c	audino
 auspiciousarmor	Auspicious Armor	g	
 babiriberry	Babiri Berry	gc	
@@ -68,9 +68,9 @@ chilanberry	Chilan Berry	gc
 chilldrive	Chill Drive		
 chimechite	Chimechite	c	chimecho
 chippedpot	Chipped Pot	g	
-choiceband	Choice Band	g	
+choiceband	Choice Band	gc	
 choicescarf	Choice Scarf	gc	
-choicespecs	Choice Specs	g	
+choicespecs	Choice Specs	gc	
 chopleberry	Chople Berry	gc	
 clawfossil	Claw Fossil		
 clearamulet	Clear Amulet	g	
@@ -147,7 +147,7 @@ firememory	Fire Memory
 firestone	Fire Stone	g	
 firiumz	Firium Z		
 fistplate	Fist Plate	g	
-flameorb	Flame Orb	g	
+flameorb	Flame Orb	gc	
 flameplate	Flame Plate	g	
 floatstone	Float Stone	g	
 floettite	Floettite	c	floetteeternal
@@ -186,7 +186,7 @@ grassiumz	Grassium Z
 grassmemory	Grass Memory		
 grassyseed	Grassy Seed	gc	
 greatball	Great Ball	g	
-greninjite	Greninjite	c	greninja
+greninjite	Greninjite	c	greninja,greninjabond
 grepaberry	Grepa Berry	g	
 gripclaw	Grip Claw	g	
 griseouscore	Griseous Core	g	
@@ -200,7 +200,7 @@ hardstone	Hard Stone	gc
 hawluchanite	Hawluchanite	c	hawlucha
 healball	Heal Ball	g	
 hearthflamemask	Hearthflame Mask	g	
-heatranite	Heatranite		heatran
+heatranite	Heatranite	c	heatran
 heatrock	Heat Rock	gc	
 heavyball	Heavy Ball	g	
 heavydutyboots	Heavy-Duty Boots	g	
@@ -231,8 +231,8 @@ kingsrock	King's Rock	gc
 kommoniumz	Kommonium Z		
 laggingtail	Lagging Tail	g	
 lansatberry	Lansat Berry	g	
-latiasite	Latiasite		latias
-latiosite	Latiosite		latios
+latiasite	Latiasite	c	latias
+latiosite	Latiosite	c	latios
 laxincense	Lax Incense		
 leafstone	Leaf Stone	g	
 leek	Leek	c	
@@ -293,7 +293,7 @@ mindplate	Mind Plate	g
 mintberry	Mint Berry		
 miracleberry	Miracle Berry		
 miracleseed	Miracle Seed	gc	
-mirrorherb	Mirror Herb	g	
+mirrorherb	Mirror Herb	gc	
 mistyseed	Misty Seed	gc	
 moonball	Moon Ball	g	
 moonstone	Moon Stone	g	
@@ -447,13 +447,13 @@ tamatoberry	Tamato Berry	g
 tangaberry	Tanga Berry	gc	
 tapuniumz	Tapunium Z		
 tartapple	Tart Apple	g	
-tatsugirinite	Tatsugirinite		tatsugiri,tatsugiridroopy,tatsugiristretchy
+tatsugirinite	Tatsugirinite	c	tatsugiri,tatsugiridroopy,tatsugiristretchy
 terrainextender	Terrain Extender	gc	
 thickclub	Thick Club		
 throatspray	Throat Spray	g	
 thunderstone	Thunder Stone	g	
 timerball	Timer Ball	g	
-toxicorb	Toxic Orb	g	
+toxicorb	Toxic Orb	gc	
 toxicplate	Toxic Plate	g	
 tr00	TR00		
 tr01	TR01		
@@ -572,7 +572,7 @@ watermemory	Water Memory
 waterstone	Water Stone	g	
 watmelberry	Watmel Berry		
 waveincense	Wave Incense		
-weaknesspolicy	Weakness Policy	g	
+weaknesspolicy	Weakness Policy	gc	
 wellspringmask	Wellspring Mask	g	
 wepearberry	Wepear Berry		
 whippeddream	Whipped Dream		

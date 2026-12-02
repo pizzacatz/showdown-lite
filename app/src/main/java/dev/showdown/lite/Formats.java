@@ -20,7 +20,7 @@ final class Formats {
         boolean doubles() { return isDoublesName(name); }
     }
 
-    static final String DEFAULT_HOME = "gen9randomdoublesbattle,gen9championsvgc2026regmc";
+    static final String DEFAULT_HOME = "gen9randomdoublesbattle,gen9championsvgc2026regmd";
     private static LinkedHashMap<String, F> all;
 
     static boolean isDoublesName(String n) {
@@ -76,11 +76,32 @@ final class Formats {
     }
 
     static List<String> home(SharedPreferences p) {
+        addRegMD(p);
         String s = p.getString("homeFormats", DEFAULT_HOME);
         List<String> out = new ArrayList<>();
         if (s.isEmpty()) return out;
         out.addAll(Arrays.asList(s.split(",")));
         return out;
+    }
+
+    /**
+     * Once (0.30.0): Champions VGC Reg M-D goes on the main screen just above each Reg M-C format there
+     * (Bo1 and Bo3 alike). M-C stays; remove either from the format list as usual.
+     */
+    private static void addRegMD(SharedPreferences p) {
+        if (p.getBoolean("homeRegMD", false)) return;
+        String s = p.getString("homeFormats", null);
+        if (s != null && !s.isEmpty()) {
+            List<String> ids = new ArrayList<>(Arrays.asList(s.split(",")));
+            for (int i = 0; i < ids.size(); i++) {
+                String id = ids.get(i);
+                if (!id.startsWith("gen9championsvgc2026regmc")) continue;
+                String md = "gen9championsvgc2026regmd" + id.substring("gen9championsvgc2026regmc".length());
+                if (!ids.contains(md)) ids.add(i++, md);
+            }
+            setHome(p, ids);
+        }
+        p.edit().putBoolean("homeRegMD", true).apply();
     }
 
     static void setHome(SharedPreferences p, List<String> ids) {

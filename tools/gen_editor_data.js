@@ -6,7 +6,7 @@
 //                Species: everything standard in Gen 9 or in the Champions mod.
 //                flags: "c" = standard in Champions. Learnset: the union of the Gen 9 and Champions move
 //                pools (prevolutions included), as 2-char base-36 indexes into moves.tsv's line order.
-//   moves.tsv    rewritten with a 7th column: the move's display name (existing columns unchanged).
+//   moves.tsv    rewritten with the 7th column set to the move's display name (other columns unchanged).
 //   items.tsv    id, name, flags ("g" = usable in Gen 9, "c" = usable in Champions), and for a Mega Stone
 //                the species it Mega Evolves (base species id).
 //
@@ -25,8 +25,8 @@ const moveLines = fs.readFileSync(path.join(out, 'moves.tsv'), 'utf8').trim().sp
 const moveIndex = new Map();
 moveLines.forEach((f, i) => {
 	moveIndex.set(f[0], i);
-	f.length = 6;
-	f.push(Dex.moves.get(f[0]).name || f[0]);
+	while (f.length < 6) f.push('');
+	f[6] = Dex.moves.get(f[0]).name || f[0]; // later columns (gen_assets.py: target, flags, multihit) are kept
 });
 if (!usageOnly) fs.writeFileSync(path.join(out, 'moves.tsv'), moveLines.map(f => f.join('\t')).join('\n') + '\n');
 
