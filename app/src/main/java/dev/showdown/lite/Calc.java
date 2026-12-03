@@ -51,6 +51,7 @@ final class Calc {
     static final class Field {
         String weather = "", terrain = "";
         boolean doubles, spread, trickRoom, gravity;
+        boolean champions; // Pokémon Champions rules (its move changes, Toxic Boost ×2)
         boolean reflect, lightScreen, veil; // on the defending side
         /** Ruin abilities on the field (tabletsofruin, vesselofruin, swordofruin, beadsofruin). */
         java.util.Set<String> ruin = new java.util.HashSet<>();
@@ -216,6 +217,7 @@ final class Calc {
     static Field field(Battle b, Battle.Side defSide) {
         Field f = new Field();
         f.doubles = b.activeCount > 1;
+        f.champions = b.formatId().contains("champions");
         String w = b.weather == null ? "" : b.weather;
         f.weather = w.equals("SunnyDay") || w.equals("DesolateLand") ? "sun" : w.equals("RainDance") || w.equals("PrimordialSea") ? "rain"
                 : w.equals("Sandstorm") ? "sand" : w.equals("Snow") || w.equals("Snowscape") || w.equals("Hail") ? "snow" : "";
@@ -290,7 +292,7 @@ final class Calc {
 
     /** The damage of one move, or null for status moves and moves this can't estimate. */
     static Result damage(Poke a, Poke d, String moveId, Field f) {
-        Dex.Move m = Dex.move(moveId);
+        Dex.Move m = Dex.move(moveId, f.champions);
         if (m == null || m.cat == '-') return null;
         String type = m.type;
         char cat = m.cat;
@@ -372,7 +374,7 @@ final class Calc {
         if (bp <= 0) return null;
         // power that depends on the target or the user
         if (moveId.equals("knockoff") && !d.item.isEmpty() && Dex.megaStoneFor(d.item) == null) bp = bp * 3 / 2;
-        if (moveId.equals("facade") && !a.status.isEmpty()) bp *= 2;
+        if (moveId.equals("facade") && !a.status.isEmpty() && !a.status.equals("slp")) bp *= 2;
         if ((moveId.equals("hex") || moveId.equals("infernalparade")) && !d.status.isEmpty()) bp *= 2;
         if (moveId.equals("venoshock") && (d.status.equals("psn") || d.status.equals("tox"))) bp *= 2;
         if (moveId.equals("brine") && d.hpFrac <= 0.5f) bp *= 2;
@@ -471,7 +473,7 @@ final class Calc {
         if (aAb.equals("technician") && bp <= 60) bm = chain(bm, 6144);
         if (ate) bm = chain(bm, 4915);
         if (aAb.equals("toughclaws") && m.flags.contains("c")) bm = chain(bm, 5325);
-        if (aAb.equals("toxicboost") && physical && (a.status.equals("psn") || a.status.equals("tox"))) bm = chain(bm, 6144);
+        if (aAb.equals("toxicboost") && physical && (a.status.equals("psn") || a.status.equals("tox"))) bm = chain(bm, f.champions ? 8192 : 6144); // ×2 in Champions
         if (aAb.equals("flareboost") && !physical && a.status.equals("brn")) bm = chain(bm, 6144);
         if (aAb.equals("ironfist") && m.flags.contains("p")) bm = chain(bm, 4915);
         if (aAb.equals("strongjaw") && m.flags.contains("b")) bm = chain(bm, 6144);

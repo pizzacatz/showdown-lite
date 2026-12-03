@@ -18,6 +18,16 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.34.0
+
+Damage estimates use Pokémon Champions' own rules in Champions battles:
+- **Toxic Boost** is ×2 in Champions (×1.5 elsewhere). A poisoned Zangoose's Facade is now ×4 there:
+  ×2 from Facade and ×2 from Toxic Boost.
+- The 27 moves Champions changes use its values: power (Slash 80, Psyshield Bash 90, Trop Kick 85, Meteor
+  Assault 170…), accuracy (Rock Slide 95, Make It Rain 95…), type (Snap Trap is Steel, Growth is Grass) and
+  target. Made from Showdown's Champions data by `tools/gen_champions_moves.js`.
+- Fix: Facade no longer doubles while the user is asleep.
+
 ## 0.33.0
 
 Damage estimates follow more of the battle:

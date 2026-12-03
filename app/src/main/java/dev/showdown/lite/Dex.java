@@ -32,6 +32,8 @@ final class Dex {
     }
 
     private static volatile HashMap<String, Move> moves;
+    /** Moves Pokémon Champions changes (champions-moves.tsv): power, accuracy, type or target. */
+    private static volatile HashMap<String, Move> champMoves;
     private static volatile HashMap<String, Species> species;
     private static volatile HashMap<String, String> items;
     private static volatile HashMap<String, String> moveNames;
@@ -130,6 +132,19 @@ final class Dex {
             champItems = ci;
             mons = ml;
             monById = mb;
+            HashMap<String, Move> cm = new HashMap<>();
+            try (BufferedReader r = open(app, "champions-moves.tsv")) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    String[] c = l.split("\t", -1);
+                    Move base = m.get(c[0]);
+                    if (base == null || c.length < 6) continue;
+                    Move mv = new Move();
+                    mv.type = c[1]; mv.cat = c[2].charAt(0); mv.bp = Integer.parseInt(c[3]); mv.acc = c[4]; mv.target = c[5];
+                    mv.prio = base.prio; mv.flags = base.flags; mv.multihit = base.multihit;
+                    cm.put(c[0], mv);
+                }
+            } catch (Exception ignored) { }
+            champMoves = cm;
             moves = m;
             species = s;
             items = it;
@@ -280,6 +295,12 @@ final class Dex {
     }
 
     static Move move(String id) { HashMap<String, Move> m = moves; return m == null ? null : m.get(id); }
+    /** As move(id), with Pokémon Champions' changes when champions is true. */
+    static Move move(String id, boolean champions) {
+        HashMap<String, Move> c = champMoves;
+        Move cm = champions && c != null ? c.get(id) : null;
+        return cm != null ? cm : move(id);
+    }
     static Species species(String name) { HashMap<String, Species> s = species; return s == null ? null : s.get(Login.toId(name)); }
 
     /** Item display name from an id ("sitrusberry" -> "Sitrus Berry"). */

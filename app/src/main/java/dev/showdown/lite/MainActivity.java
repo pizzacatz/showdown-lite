@@ -3447,7 +3447,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         JSONObject mv = a0.optJSONArray("moves").optJSONObject(targetMove);
         prompt(mv.optString("move") + " → target?");
         int moveNo = targetMove + 1;
-        Dex.Move d = Dex.move(mv.optString("id"));
+        Dex.Move d = Dex.move(mv.optString("id"), battle != null && battle.formatId().contains("champions"));
         for (Target t : targetsFor(mv.optString("target", "normal"), slot)) {
             String label = t.foe ? "Foe · " + t.label : t.label;
             if (t.foe && d != null && d.cat != '-') {
@@ -3609,7 +3609,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private View moveButton(JSONObject mv, View.OnClickListener l) {
         String id = mv.optString("id"), name = mv.optString("move");
-        Dex.Move d = Dex.move(id);
+        Dex.Move d = Dex.move(id, battle != null && battle.formatId().contains("champions"));
         String type = d == null ? null : d.type;
         int base = type == null ? C_BTN : Views.darken(Dex.typeColor(type), 0.62f);
 
@@ -3724,7 +3724,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private Calc.Result estimate(JSONObject mv, int j) {
         if (calcAtk == null || j < 0 || j >= calcFoes.length || calcFoes[j] == null) return null;
-        Dex.Move d = Dex.move(mv.optString("id"));
+        Dex.Move d = Dex.move(mv.optString("id"), battle != null && battle.formatId().contains("champions"));
         String target = mv.optString("target", d == null ? "normal" : d.target);
         Calc.Field fl = Calc.field(battle, battle.foe());
         fl.spread = fl.doubles && isSpread(target) && targetsHit(target) > 1;
