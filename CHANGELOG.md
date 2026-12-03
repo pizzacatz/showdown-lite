@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.35.0
+
+- Team editor, Champions (Stat Points) teams: each Pokémon's moves are its Regulation M-D move pool from
+  the champions-logic data (`tools/gen_champions_learnsets.py`). Before, the list mixed in Scarlet/Violet
+  move pools from Showdown.
+  - Added moves that were missing: Greninja-Bond's Flip Turn, Bounce, Brutal Swing, Dive, Round, Skitter
+    Smack and Snore, and Tatsugiri-Stretchy's Triple Axel.
+  - Removed 41 moves that 31 Pokémon can't learn in Champions (e.g. Incineroar's Knock Off and U-turn,
+    Archaludon's Body Press, Metagross's Knock Off and Heavy Slam).
+- The editor shows Champions' power, accuracy and type for moves on Champions teams.
+- Other teams keep the Gen 9 move pools.
+
 ## 0.34.0
 
 Damage estimates use Pokémon Champions' own rules in Champions battles:

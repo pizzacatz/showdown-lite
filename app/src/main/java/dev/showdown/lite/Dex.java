@@ -18,6 +18,14 @@ final class Dex {
     /** Team editor data (species.tsv): base stats, abilities, Champions legality and the learnset. */
     static final class Mon {
         String id, name; int[] base = new int[6]; String[] abilities; boolean champ; String learn;
+        /** Its Champions move pool (champions-learnsets.tsv, from the champions-logic data), or null. */
+        String[] champLearn;
+        /** Move ids for a Champions (Stat Points) team: its Champions pool, else moves(). */
+        java.util.List<String> moves(boolean champions) {
+            String[] c = champLearn;
+            if (!champions || c == null) return moves();
+            return new java.util.ArrayList<>(java.util.Arrays.asList(c));
+        }
         /** Move ids this species can learn (Gen 9 and Champions move pools, prevolutions included). */
         java.util.List<String> moves() {
             java.util.List<String> out = new java.util.ArrayList<>();
@@ -112,6 +120,13 @@ final class Dex {
                     mo.learn = f[5];
                     ml.add(mo);
                     mb.put(mo.id, mo);
+                }
+            } catch (Exception ignored) { }
+            try (BufferedReader r = open(app, "champions-learnsets.tsv")) {
+                for (String l; (l = r.readLine()) != null; ) {
+                    int tab = l.indexOf('\t');
+                    Mon mo = tab < 0 ? null : mb.get(l.substring(0, tab));
+                    if (mo != null) mo.champLearn = l.substring(tab + 1).isEmpty() ? new String[0] : l.substring(tab + 1).split(",");
                 }
             } catch (Exception ignored) { }
             ml.sort((a, b) -> a.name.compareToIgnoreCase(b.name));

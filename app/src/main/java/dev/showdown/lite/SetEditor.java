@@ -153,7 +153,7 @@ final class SetEditor {
         s.extra.clear();
         Dex.Mon m = Dex.mon(name);
         Dex.Usage u = Dex.usage(name, sp);
-        List<String> learn = m == null ? new ArrayList<>() : m.moves();
+        List<String> learn = m == null ? new ArrayList<>() : m.moves(sp);
         if (u == null) {
             if (m != null) s.ability = m.abilities.length > 0 ? m.abilities[0] : "";
             if (!learn.isEmpty()) s.moves.removeIf(mv -> !learn.contains(Login.toId(mv)));
@@ -497,7 +497,7 @@ final class SetEditor {
 
     private View moveRow(int i, Dex.Mon mon) {
         String name = i < set.moves.size() ? set.moves.get(i) : null;
-        Dex.Move m = name == null ? null : Dex.move(Login.toId(name.replace("Hidden Power ", "Hidden Power")));
+        Dex.Move m = name == null ? null : Dex.move(Login.toId(name.replace("Hidden Power ", "Hidden Power")), sp);
         LinearLayout r = Emerald.hrow(c);
         int fill = m == null ? (Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN) : Views.darken(Dex.typeColor(m.type), 0.62f);
         r.setBackground(Views.ripple(fill, 10));
@@ -533,7 +533,7 @@ final class SetEditor {
 
     private void pickMove(int slot, Dex.Mon mon) {
         Dex.Usage u = Dex.usage(set.species, sp);
-        List<String> ids = mon == null ? new ArrayList<>() : mon.moves();
+        List<String> ids = mon == null ? new ArrayList<>() : mon.moves(sp);
         boolean all = ids.isEmpty();
         if (all) for (String id : Dex.moveIds()) ids.add(id);
         List<String> have = new ArrayList<>();
@@ -541,7 +541,7 @@ final class SetEditor {
         List<Picker.Entry> list = new ArrayList<>();
         for (String id : ids) {
             if (have.contains(id)) continue;
-            Dex.Move m = Dex.move(id);
+            Dex.Move m = Dex.move(id, sp);
             if (m == null) continue;
             Integer pct = u == null ? null : u.moveUse.get(id);
             Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), (pct == null ? "" : pct + "% · ") + moveInfo(m));
