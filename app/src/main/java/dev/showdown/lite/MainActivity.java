@@ -1549,7 +1549,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         toggleRow("Turn summary (what changed last turn, above the moves)", "turnSummary", false, "On", "Off", null);
         toggleRow("Damage estimates (on the moves; hold a move for details)", "calc", true, "On", "Off", null);
         toggleRow("Speed check (who moves first, above the moves)", "speedCheck", true, "On", "Off", null);
-        toggleRow("Rematch (offer and answer rematches when a battle ends)", "rematch", true, "On", "Off", null);
+        toggleRow("Rematch button (offer and answer rematches when a battle ends)", "rematch", true, "On", "Off", null);
+        toggleRow("Add friend button (when a battle ends)", "addFriend", true, "On", "Off", null);
         toggleRow("Chat box (the text field and Send under the battle log)", "chatBox", true, "On", "Off", null);
         toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
         toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
@@ -3213,7 +3214,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             boolean rematch = player && opt("rematch", true); // Options → Rematch
             String theirFmt = rematch ? challengeFrom(opp) : null;
             // Rematch and Add friend share one row, so both stay on screen.
-            boolean canFriend = player && !opp.isEmpty() && !Friends.has(prefs, opp);
+            boolean canFriend = player && opt("addFriend", true) && !opp.isEmpty() && !Friends.has(prefs, opp); // Options → Add friend
             View friendBtn = !canFriend ? null : Views.button(this, "Add friend", C_BTN, v -> {
                 Friends.add(prefs, opp);
                 notice(opp + " added to your friends (Home → Challenge and friends).");

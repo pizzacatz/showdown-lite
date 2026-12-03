@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.32.0
+
+- **Options → Battle** has a separate switch for each after-battle button: **Rematch button** and
+  **Add friend button**. Both are on by default.
+
 ## 0.31.0
 
 - After a battle, **Rematch** and **Add friend** sit side by side, so both stay on screen.
