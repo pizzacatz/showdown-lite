@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.31.0
+
+- After a battle, **Rematch** and **Add friend** sit side by side, so both stay on screen.
+- New option **Options → Battle → Chat box**: turn it off to hide the text field and Send button under the
+  battle log.
+
 ## 0.30.1
 
 - Fix: with Tatsugiri inside Dondozo (Commander), the app asked for a Tatsugiri move and the server refused

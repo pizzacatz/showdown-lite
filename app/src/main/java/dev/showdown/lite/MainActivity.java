@@ -1550,6 +1550,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         toggleRow("Damage estimates (on the moves; hold a move for details)", "calc", true, "On", "Off", null);
         toggleRow("Speed check (who moves first, above the moves)", "speedCheck", true, "On", "Off", null);
         toggleRow("Rematch (offer and answer rematches when a battle ends)", "rematch", true, "On", "Off", null);
+        toggleRow("Chat box (the text field and Send under the battle log)", "chatBox", true, "On", "Off", null);
         toggleRow("After battle", "findAgain", false, "Find again", "Menu", null);
         toggleRow("Ladder bots", "allowBots", true, "On", "Off", () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
         volumeRow("Music volume", "musicVol");
@@ -1706,7 +1707,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             logView.requestLayout();
             logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
         }
-        chatRow.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
+        chatRow.setVisibility((inBattle || logMode) && opt("chatBox", true) ? View.VISIBLE : View.GONE); // Options → Chat box
         applyBars(inBattle || logMode ? C_PANEL : Emerald.BG);
         refreshStatus();
         if (ov) renderFormatList();
@@ -3211,6 +3212,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             boolean player = battle.request != null;
             boolean rematch = player && opt("rematch", true); // Options → Rematch
             String theirFmt = rematch ? challengeFrom(opp) : null;
+            // Rematch and Add friend share one row, so both stay on screen.
+            boolean canFriend = player && !opp.isEmpty() && !Friends.has(prefs, opp);
+            View friendBtn = !canFriend ? null : Views.button(this, "Add friend", C_BTN, v -> {
+                Friends.add(prefs, opp);
+                notice(opp + " added to your friends (Home → Challenge and friends).");
+                refresh();
+            });
+            View rematchBtn = null;
             if (theirFmt != null) {
                 // They asked for a rematch: answer it right here.
                 prompt(opp + " wants a rematch · " + Formats.name(theirFmt));
@@ -3222,23 +3231,27 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 controls.addView(row, Views.full(60, 6));
             } else if (rematch && challengeTo != null && Login.toId(challengeTo).equals(Login.toId(opp))) {
                 prompt("Rematch sent. Waiting for " + opp + "…");
-                controls.addView(Views.button(this, "Cancel rematch", C_BTN, v -> send("|/cancelchallenge " + opp)), Views.full(54, 6));
+                rematchBtn = Views.button(this, "Cancel rematch", C_BTN, v -> send("|/cancelchallenge " + opp));
             } else if (rematch && !f.isEmpty() && !opp.isEmpty()) {
-                controls.addView(Views.button(this, "Rematch " + opp, C_ACCENT, v -> {
+                rematchBtn = Views.button(this, "Rematch", C_ACCENT, v -> {
                     if (!useTeamFor(f)) return;
                     lastFormat = f;
                     send("|/challenge " + opp + ", " + f);
-                }), Views.full(60, 6));
+                });
+            }
+            if (rematchBtn != null || friendBtn != null) {
+                LinearLayout row = new LinearLayout(this);
+                if (rematchBtn != null) row.addView(rematchBtn, Views.weight(1));
+                if (friendBtn != null) {
+                    LinearLayout.LayoutParams fp = Views.weight(1);
+                    if (rematchBtn != null) fp.leftMargin = dp(8);
+                    row.addView(friendBtn, fp);
+                }
+                controls.addView(row, Views.full(58, 6));
             }
             if (!f.isEmpty() && (ff == null || ff.searchable()))
                 controls.addView(Views.button(this, "Play again · " + Formats.name(f), rematch ? C_BTN : C_ACCENT,
                         v -> { leaveBattle(); search(f); }), Views.full(56, 6));
-            if (player && !opp.isEmpty() && !Friends.has(prefs, opp))
-                controls.addView(Views.button(this, "Add " + opp + " as a friend", C_BTN, v -> {
-                    Friends.add(prefs, opp);
-                    notice(opp + " added to your friends (Home → Challenge and friends).");
-                    refresh();
-                }), Views.full(50, 6));
             controls.addView(Views.button(this, "Back to menu", C_BTN, v -> leaveBattle()), Views.full(54, 8));
             return;
         }
