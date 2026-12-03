@@ -20,6 +20,8 @@ final class Battle {
         /** It has been on the field this battle (History: the Pokémon each side brought). */
         boolean seen;
         final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
+        /** The stat Protosynthesis / Quark Drive is raising ("atk", "def", "spa", "spd", "spe"), or null. */
+        String paradox;
 
         float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
 
@@ -351,7 +353,7 @@ final class Battle {
                     Side s = side(a[1]);
                     int slot = slot(a[1]);
                     Mon prev = s.active[slot];
-                    if (prev != null) prev.boosts.clear();
+                    if (prev != null) { prev.boosts.clear(); prev.paradox = null; }
                     Mon m = s.mon(identName(a[1]));
                     applyDetails(m, a[2]);
                     if (a.length > 3) applyCondition(m, a[3]);
@@ -468,12 +470,15 @@ final class Battle {
                     String e = eff(a[2]);
                     if (e.startsWith("protosynthesis") || e.startsWith("quarkdrive")) {
                         String stat = e.substring(e.startsWith("q") ? 10 : 14);
+                        mon(a[1]).paradox = stat;
                         e = (e.startsWith("q") ? "Quark Drive" : "Protosynthesis") + " boosts " + statName(stat);
                     }
                     log.line("  " + name(a[1]) + ": " + e + (a.length > 3 && !a[3].startsWith("[") ? " " + eff(a[3]) : ""), K_MINOR);
                     break;
                 }
-                case "-end": log.line("  " + name(a[1]) + ": " + eff(a[2]) + " ended", K_MINOR); break;
+                case "-end":
+                    if (eff(a[2]).toLowerCase(java.util.Locale.ROOT).replace(" ", "").matches("(protosynthesis|quarkdrive).*")) mon(a[1]).paradox = null;
+                    log.line("  " + name(a[1]) + ": " + eff(a[2]) + " ended", K_MINOR); break;
                 case "-activate": if (a.length > 2) log.line("  " + (a[1].isEmpty() ? "" : name(a[1]) + ": ") + eff(a[2]), K_MINOR); break;
                 case "-transform": log.line(name(a[1]) + " transformed into " + identName(a[2]) + "!", K_NORMAL); break;
                 case "win": closeTurn(); ended = true; winner = a[1]; log.line(a[1] + " won the battle!", K_BIG); break;

@@ -17,8 +17,9 @@ import java.util.Map;
  * Covered: boosts, crits (always-crit moves), STAB with Tera and Adaptability, weather, terrains, screens,
  * spread moves, burn, the common damage items and abilities (and ability immunities), -ate abilities,
  * Tera Blast, Weather Ball, Knock Off, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
- * moves, Eruption-style moves, Stored Power, multi-hit moves and Parental Bond. Not covered: Helping Hand,
- * Friend Guard, Ruin abilities, Protosynthesis/Quark Drive, and moves whose power depends on history.
+ * moves, Eruption-style moves, Stored Power, multi-hit moves, Parental Bond, Toxic Boost / Flare Boost,
+ * Protosynthesis / Quark Drive (once active) and the Ruin abilities of the Pokémon on the field. Not covered:
+ * Helping Hand, Friend Guard and moves whose power depends on history.
  */
 final class Calc {
     private Calc() { }
@@ -32,6 +33,7 @@ final class Calc {
         int[] stats = new int[6]; // HP is the max HP
         float hpFrac = 1f;
         Map<String, Integer> boosts = new HashMap<>();
+        String paradox;         // stat raised by an active Protosynthesis / Quark Drive, or null
         double weight;
         /** What was assumed rather than seen (opposing Pokémon only), for the details dialog. */
         String assumed = "";
@@ -50,6 +52,8 @@ final class Calc {
         String weather = "", terrain = "";
         boolean doubles, spread, trickRoom, gravity;
         boolean reflect, lightScreen, veil; // on the defending side
+        /** Ruin abilities on the field (tabletsofruin, vesselofruin, swordofruin, beadsofruin). */
+        java.util.Set<String> ruin = new java.util.HashSet<>();
     }
 
     static final class Result {
@@ -94,6 +98,7 @@ final class Calc {
         p.status = m.status;
         p.hpFrac = m.frac();
         p.boosts.putAll(m.boosts);
+        p.paradox = m.paradox;
         p.tera = m.tera;
         Dex.Species sp = Dex.species(m.species);
         p.types = sp == null ? new String[0] : sp.types;
@@ -136,7 +141,7 @@ final class Calc {
         Poke q = new Poke();
         q.species = p.species; q.item = p.item; q.ability = p.ability; q.status = p.status; q.tera = p.tera;
         q.types = p.types; q.level = p.level; q.stats = p.stats.clone(); q.hpFrac = p.hpFrac;
-        q.boosts = new HashMap<>(p.boosts); q.weight = p.weight; q.assumed = p.assumed;
+        q.boosts = new HashMap<>(p.boosts); q.paradox = p.paradox; q.weight = p.weight; q.assumed = p.assumed;
         q.speMin = p.speMin; q.speMax = p.speMax; q.scarfLikely = p.scarfLikely;
         return q;
     }
@@ -154,6 +159,7 @@ final class Calc {
         p.status = m.status;
         p.hpFrac = m.frac();
         p.boosts.putAll(m.boosts);
+        p.paradox = m.paradox;
         p.tera = m.tera;
         Dex.Species sp = Dex.species(m.species);
         p.types = sp == null ? new String[0] : sp.types;
@@ -223,6 +229,13 @@ final class Calc {
             if (c.equals("Light Screen")) f.lightScreen = true;
             if (c.equals("Aurora Veil")) f.veil = true;
         }
+        for (Battle.Side s : new Battle.Side[]{b.mine(), b.foe()})
+            for (Battle.Mon m : s.active) {
+                if (m == null || m.fainted) continue;
+                String ab = m.ability != null ? Login.toId(m.ability) : "";
+                if (ab.isEmpty()) { Dex.Mon dm = Dex.mon(m.species); if (dm != null && dm.abilities.length == 1) ab = Login.toId(dm.abilities[0]); }
+                if (ab.endsWith("ofruin")) f.ruin.add(ab);
+            }
         return f;
     }
 
@@ -432,6 +445,9 @@ final class Calc {
         if (aAb.equals("waterbubble") && type.equals("Water")) am = chain(am, 8192);
         if (atkIdx == 1 && a.item.equals("choiceband")) am = chain(am, 6144);
         if (atkIdx == 3 && a.item.equals("choicespecs")) am = chain(am, 6144);
+        if (atkSrc == a && a.paradox != null && a.paradox.equals(atkKey) && atkIdx != 2) am = chain(am, 5325);
+        if (atkIdx == 1 && f.ruin.contains("tabletsofruin") && !atkSrc.ability.equals("tabletsofruin")) am = chain(am, 3072);
+        if (atkIdx == 3 && f.ruin.contains("vesselofruin") && !atkSrc.ability.equals("vesselofruin")) am = chain(am, 3072);
         if ((type.equals("Fire") || type.equals("Ice")) && dAb.equals("thickfat")) am = chain(am, 2048);
         if (type.equals("Fire") && (dAb.equals("heatproof") || dAb.equals("waterbubble"))) am = chain(am, 2048);
         if (type.equals("Ghost") && dAb.equals("purifyingsalt")) am = chain(am, 2048);
@@ -445,6 +461,9 @@ final class Calc {
         if (defIdx == 2 && dAb.equals("grasspelt") && f.terrain.equals("grassy")) dm = chain(dm, 6144);
         if (defIdx == 4 && f.weather.equals("sand") && d.hasType("Rock")) dm = chain(dm, 6144);
         if (defIdx == 2 && f.weather.equals("snow") && d.hasType("Ice")) dm = chain(dm, 6144);
+        if (d.paradox != null && d.paradox.equals(defKey)) dm = chain(dm, 5325);
+        if (defIdx == 2 && f.ruin.contains("swordofruin") && !dAb.equals("swordofruin")) dm = chain(dm, 3072);
+        if (defIdx == 4 && f.ruin.contains("beadsofruin") && !dAb.equals("beadsofruin")) dm = chain(dm, 3072);
         def = Math.max(1, modify(def, dm));
 
         // base power modifiers
@@ -452,6 +471,8 @@ final class Calc {
         if (aAb.equals("technician") && bp <= 60) bm = chain(bm, 6144);
         if (ate) bm = chain(bm, 4915);
         if (aAb.equals("toughclaws") && m.flags.contains("c")) bm = chain(bm, 5325);
+        if (aAb.equals("toxicboost") && physical && (a.status.equals("psn") || a.status.equals("tox"))) bm = chain(bm, 6144);
+        if (aAb.equals("flareboost") && !physical && a.status.equals("brn")) bm = chain(bm, 6144);
         if (aAb.equals("ironfist") && m.flags.contains("p")) bm = chain(bm, 4915);
         if (aAb.equals("strongjaw") && m.flags.contains("b")) bm = chain(bm, 6144);
         if (aAb.equals("megalauncher") && m.flags.contains("u")) bm = chain(bm, 6144);
@@ -469,7 +490,7 @@ final class Calc {
         }
         if (grounded(d, f)) {
             if (f.terrain.equals("misty") && type.equals("Dragon")) bm = chain(bm, 2048);
-            if (f.terrain.equals("grassy") && (moveId.equals("earthquake") || moveId.equals("bulldoze"))) bm = chain(bm, 2048);
+            if (f.terrain.equals("grassy") && (moveId.equals("earthquake") || moveId.equals("bulldoze") || moveId.equals("magnitude"))) bm = chain(bm, 2048);
         }
 
         // after the base damage
@@ -564,6 +585,7 @@ final class Calc {
                 || (ab.equals("sandrush") && f.weather.equals("sand")) || (ab.equals("slushrush") && f.weather.equals("snow"))
                 || (ab.equals("surgesurfer") && f.terrain.equals("electric"))) mod = chain(mod, 8192);
         if (ab.equals("quickfeet") && !p.status.isEmpty()) mod = chain(mod, 6144);
+        if ("spe".equals(p.paradox)) mod = chain(mod, 6144);
         if (tailwind) mod = chain(mod, 8192);
         s = modify(s, mod);
         if (p.status.equals("par") && !ab.equals("quickfeet")) s = s / 2;

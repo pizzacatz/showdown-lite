@@ -3790,12 +3790,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (fl.reflect) cond.add("Reflect");
         if (fl.lightScreen) cond.add("Light Screen");
         if (fl.veil) cond.add("Aurora Veil");
+        for (String r : fl.ruin) cond.add(Dex.abilityName(r));
+        String mineState = calcState(calcAtk);
+        if (!mineState.isEmpty()) cond.add("yours: " + mineState);
+        for (int j = 0; j < calcFoes.length; j++) {
+            String fs = calcState(calcFoes[j]);
+            if (!fs.isEmpty()) cond.add(Battle.shown(battle.foe().active[j], false) + ": " + fs);
+        }
         if (calcAtk.tera != null && !calcAtk.tera.equals(battle.mine().active[calcSlot] == null ? null : battle.mine().active[calcSlot].tera)) cond.add("after Terastallizing (" + calcAtk.tera + ")");
         if (!calcAtk.species.equals(battle.mine().active[calcSlot] == null ? "" : battle.mine().active[calcSlot].species)) cond.add("after Mega Evolving");
         b.append("\n\n").append(cond.isEmpty() ? "" : "Counted: " + String.join(", ", cond) + ". ")
-                .append("Not counted: Helping Hand, crits (unless the move always crits), abilities like Protosynthesis.");
+                .append("Not counted: Helping Hand, Friend Guard, crits (unless the move always crits).");
         new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
                 .setTitle("Damage estimate").setMessage(b.toString()).setPositiveButton("OK", null).show();
+    }
+
+    /** "+2 Atk, −1 Def, Toxic, Protosynthesis (Atk)": the stat stages, status and boosts an estimate used. */
+    private static String calcState(Calc.Poke p) {
+        if (p == null) return "";
+        List<String> out = new ArrayList<>();
+        String[][] names = {{"atk", "Atk"}, {"def", "Def"}, {"spa", "SpA"}, {"spd", "SpD"}, {"spe", "Spe"}};
+        for (String[] n : names) { int v = p.boost(n[0]); if (v != 0) out.add((v > 0 ? "+" : "−") + Math.abs(v) + " " + n[1]); }
+        String st = p.status;
+        if (!st.isEmpty()) out.add(st.equals("tox") ? "Toxic" : st.equals("psn") ? "Poison" : st.equals("brn") ? "Burn" : st.equals("par") ? "Paralysis" : st.equals("slp") ? "Sleep" : st.equals("frz") ? "Freeze" : st);
+        if (p.paradox != null) for (String[] n : names) if (n[0].equals(p.paradox)) out.add((p.ability.equals("quarkdrive") ? "Quark Drive" : "Protosynthesis") + " (" + n[1] + ")");
+        return String.join(", ", out);
     }
 
     /** Above the moves: whether this Pokémon moves before each foe (priority aside), from its Speed and theirs. */

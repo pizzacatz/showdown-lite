@@ -18,6 +18,19 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.33.0
+
+Damage estimates follow more of the battle:
+- **Toxic Boost** (Zangoose) and **Flare Boost**: ×1.5 power while poisoned or burned. Facade's ×2 still
+  stacks on top.
+- **Protosynthesis / Quark Drive** once active, for either side's raised stat, including Speed in the speed
+  check.
+- **Ruin abilities** (Tablets, Vessel, Sword and Beads of Ruin) of any Pokémon on the field.
+- **Grassy Terrain** now also halves Magnitude, as it already did Earthquake and Bulldoze against grounded
+  targets.
+- Holding a move lists the stat stages (yours and each foe's: +2 Atk, −1 Def…), status and abilities the
+  estimate counted.
+
 ## 0.32.0
 
 - **Options → Battle** has a separate switch for each after-battle button: **Rematch button** and
