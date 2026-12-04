@@ -61,6 +61,14 @@ final class SetEditor {
         this.index = index;
     }
 
+    /** The page title: the Pokémon being edited. */
+    String title() {
+        List<Team.Set> t = h.team();
+        if (index < 0 || index >= t.size()) return "Edit Pokémon";
+        Team.Set s = t.get(index);
+        return s.name.isEmpty() || s.name.equals(s.species) ? s.species : s.name;
+    }
+
     static int up() { return Emerald.dark ? 0xFF4CD07D : 0xFF1E8A3C; }
     static int down() { return Emerald.dark ? 0xFFFF6B60 : 0xFFC62828; }
 
@@ -87,7 +95,7 @@ final class SetEditor {
         }), 12);
         android.widget.TextView rm = h.winButton("Remove from team", v -> {
             String who = set.name.isEmpty() ? set.species : set.name;
-            new android.app.AlertDialog.Builder(h.ctx(), Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+            new Sheet(h.ctx())
                     .setMessage("Remove " + who + " from the team?")
                     .setPositiveButton("Remove", (d, x) -> {
                         List<Team.Set> t = h.team();
@@ -115,12 +123,17 @@ final class SetEditor {
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         String nick = set.name.isEmpty() || set.name.equals(set.species) ? "" : set.name + " · ";
-        col.addView(Emerald.title(c, nick + set.species, 20));
-        col.addView(typeChips(set.species), Views.full(-1, 4));
+        if (!nick.isEmpty()) col.addView(Emerald.title(c, set.species, 16));
+        col.addView(typeChips(set.species), Views.full(-1, nick.isEmpty() ? 0 : 4));
+        if (mon != null) {
+            int bst = 0;
+            for (int b : mon.base) bst += b;
+            col.addView(Emerald.dim(c, "Base stat total " + bst, 12.5f), Views.full(-1, 4));
+        }
         LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, -2, 1);
         cp.leftMargin = dp(8);
         w.addView(col, cp);
-        w.addView(Emerald.value(c, "Change", 15));
+        w.addView(Emerald.value(c, "Replace", 15));
         w.setClickable(true);
         w.setOnClickListener(v -> pickSpecies(c, sp, name -> {
             newPokemon(set, name, sp, team);
@@ -220,18 +233,21 @@ final class SetEditor {
             Picker.Entry e = new Picker.Entry(m.name, m.name,
                     (s == null ? "" : String.join(" / ", s.types) + " · ") + "BST " + bst);
             e.icon = m.name;
-            e.search = String.join(" ", m.abilities);
+            e.search = String.join(" ", m.abilities) + (s == null ? "" : " " + String.join(" ", s.types));
+            e.power = bst;
             list.add(e);
         }
-        Picker.show(c, champions ? "Pokémon (Champions)" : "Pokémon", list, true, done);
+        List<Picker.Sort> sorts = new ArrayList<>();
+        sorts.add(new Picker.Sort("A–Z", Picker.BY_NAME));
+        sorts.add(new Picker.Sort("Stat total", (a, b) -> a.power != b.power ? Integer.compare(b.power, a.power) : Picker.BY_NAME.compare(a, b)));
+        Picker.show(c, champions ? "Pokémon (Champions)" : "Pokémon", list, true, sorts, null, null, done);
     }
 
     // ---- item, ability, tera ----
     private void details(Dex.Mon mon) {
         LinearLayout w = Emerald.win(c);
         w.addView(Emerald.label(c, "Held item"));
-        w.addView(selectRow(set.item.isEmpty() ? null : "@ " + set.item, "None", 0,
-                v -> pickItem(), set.item.isEmpty() ? null : v -> { set.item = ""; save(); h.rebuild(); }), Views.full(48, 6));
+        w.addView(selectRow(set.item.isEmpty() ? null : set.item, "None", 0, v -> pickItem()), Views.full(48, 6));
 
         w.addView(Emerald.label(c, "Ability"), Views.full(-1, 14));
         if (mon != null && mon.abilities.length > 0) {
@@ -258,8 +274,7 @@ final class SetEditor {
         if (!sp) {
             w.addView(Emerald.label(c, "Tera type"), Views.full(-1, 14));
             w.addView(selectRow(set.tera.isEmpty() ? null : set.tera, "Default (first type)",
-                    set.tera.isEmpty() ? 0 : Dex.typeColor(set.tera), v -> pickTera(),
-                    set.tera.isEmpty() ? null : v -> { set.tera = ""; save(); h.rebuild(); }), Views.full(48, 6));
+                    set.tera.isEmpty() ? 0 : Dex.typeColor(set.tera), v -> pickTera()), Views.full(48, 6));
         }
         h.addWin(w, 12);
     }
@@ -278,11 +293,11 @@ final class SetEditor {
         return t;
     }
 
-    /** A field-like row: value (or a grey placeholder), an optional ✕ to clear, and ▾. */
-    private View selectRow(String value, String placeholder, int swatch, View.OnClickListener open, View.OnClickListener clear) {
+    /** A field-like row that opens a list: the value (or a grey placeholder) and a chevron. Clearing is in the list. */
+    private View selectRow(String value, String placeholder, int swatch, View.OnClickListener open) {
         LinearLayout r = Emerald.hrow(c);
         r.setBackground(Emerald.field());
-        r.setPadding(dp(12), 0, dp(6), 0);
+        r.setPadding(dp(12), 0, dp(10), 0);
         if (swatch != 0) {
             View s = new View(c);
             s.setBackground(Views.round(swatch, 2));
@@ -293,13 +308,7 @@ final class SetEditor {
         TextView t = value == null ? Views.text(c, placeholder, 15, Emerald.HINT, false) : Views.text(c, value, 15, Emerald.TTL, false);
         t.setSingleLine();
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        if (clear != null) {
-            TextView x = Views.text(c, "✕", 16, Emerald.DIM, false);
-            x.setGravity(Gravity.CENTER);
-            x.setOnClickListener(clear);
-            r.addView(x, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        }
-        r.addView(Views.text(c, "▾", 16, Emerald.DIM, false), new LinearLayout.LayoutParams(dp(20), -2));
+        r.addView(Views.text(c, "›", 20, Emerald.DIM, false));
         r.setClickable(true);
         r.setOnClickListener(open);
         return r;
@@ -314,12 +323,13 @@ final class SetEditor {
         for (String id : Dex.usableItems(sp)) {
             Integer pct = u == null ? null : u.items.get(id);
             String name = Dex.itemName(id);
-            Picker.Entry e = new Picker.Entry(name, name, pct == null ? null : "Used by " + pct + "% of " + set.species);
+            Picker.Entry e = new Picker.Entry(name, name, null);
             e.pct = pct == null ? -1 : pct;
             String mega = Dex.megaStoneFor(id);
             boolean other = mega != null && !(("," + mega + ",").contains("," + baseId + ","));
             (other ? hidden : list).add(e);
         }
+        Picker.mark = set.item;
         Picker.show(c, sp ? "Held item (Champions)" : "Held item", list, true, usageSorts(false),
                 hidden, "Show other Pokémon's Mega Stones", name -> { set.item = name; save(); h.rebuild(); });
     }
@@ -338,11 +348,13 @@ final class SetEditor {
 
     private void pickTera() {
         List<Picker.Entry> list = new ArrayList<>();
+        list.add(new Picker.Entry("", "Default (first type)", null));
         for (String t : TYPES) {
             Picker.Entry e = new Picker.Entry(t, t, null);
             e.swatch = Dex.typeColor(t);
             list.add(e);
         }
+        Picker.mark = set.tera;
         Picker.show(c, "Tera type", list, false, t -> { set.tera = t; save(); h.rebuild(); });
     }
 
@@ -352,7 +364,7 @@ final class SetEditor {
         int[] nat = shownAlignment();
         LinearLayout al = Emerald.hrow(c);
         al.addView(Emerald.label(c, sp ? "Stat alignment" : "Nature"), new LinearLayout.LayoutParams(0, -2, 1));
-        al.addView(Emerald.value(c, "= " + (set.nature.isEmpty() ? "Serious" : set.nature), 15));
+        al.addView(Views.text(c, set.nature.isEmpty() ? "Serious" : set.nature, 15, Emerald.TTL, true));
         w.addView(al);
         LinearLayout pick = Emerald.hrow(c);
         pick.addView(alignButton(true, nat[0]), new LinearLayout.LayoutParams(0, dp(48), 1));
@@ -366,7 +378,7 @@ final class SetEditor {
 
         LinearLayout sh = Emerald.hrow(c);
         sh.addView(Emerald.label(c, sp ? "Stat points" : "EVs"), new LinearLayout.LayoutParams(0, -2, 1));
-        remaining = Emerald.value(c, "", 15);
+        remaining = Emerald.dim(c, "", 13.5f);
         sh.addView(remaining);
         w.addView(sh, Views.full(-1, 18));
         if (mon == null) {
@@ -391,7 +403,7 @@ final class SetEditor {
         col.addView(lbl);
         col.addView(val);
         b.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        b.addView(Views.text(c, "▾", 16, Emerald.DIM, false));
+        b.addView(Views.text(c, "›", 20, Emerald.DIM, false));
         b.setClickable(true);
         b.setOnClickListener(v -> {
             List<Picker.Entry> list = new ArrayList<>();
@@ -421,28 +433,24 @@ final class SetEditor {
         if (mon != null) name.addView(Views.text(c, "base " + mon.base[i], 10, Emerald.DIM, false));
         r.addView(name, new LinearLayout.LayoutParams(dp(50), -2));
 
-        TextView min = Views.text(c, "Min", 13, Emerald.VAL, true);
-        min.setGravity(Gravity.CENTER);
-        min.setBackground(Emerald.rowRipple());
-        r.addView(min, new LinearLayout.LayoutParams(dp(36), dp(40)));
         SeekBar bar = new SeekBar(c);
         int step = sp ? 1 : 4;
         bar.setMax(max / step);
         bar.setProgress(Math.min(max, set.evs[i]) / step);
-        bar.setPadding(dp(10), 0, dp(10), 0);
+        bar.setPadding(dp(12), 0, dp(12), 0);
         int accent = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
         bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
         bars[i] = bar;
         r.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1));
-        TextView mx = Views.text(c, "Max", 13, Emerald.VAL, true);
-        mx.setGravity(Gravity.CENTER);
-        mx.setBackground(Emerald.rowRipple());
-        r.addView(mx, new LinearLayout.LayoutParams(dp(38), dp(40)));
-        TextView pts = Views.text(c, "", 14, Emerald.DIM, false);
-        pts.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        // The points, in a box: tap it to type a number or jump to none or the most.
+        TextView pts = Views.text(c, "", 14, Emerald.TTL, false);
+        pts.setGravity(Gravity.CENTER);
+        pts.setBackground(Emerald.field());
+        pts.setContentDescription("Set " + Team.STAT_NAMES[i] + " " + (sp ? "Stat Points" : "EVs"));
+        pts.setOnClickListener(v -> askPoints(i, max, mon));
         points[i] = pts;
-        r.addView(pts, new LinearLayout.LayoutParams(dp(sp ? 26 : 34), -2));
+        r.addView(pts, new LinearLayout.LayoutParams(dp(sp ? 40 : 48), dp(34)));
         TextView fin = Views.text(c, "", 16, Emerald.TTL, true);
         fin.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
         fin.setTypeface(Typeface.create("sans-serif-medium", Typeface.BOLD));
@@ -457,9 +465,43 @@ final class SetEditor {
             @Override public void onStartTrackingTouch(SeekBar s) { }
             @Override public void onStopTrackingTouch(SeekBar s) { save(); }
         });
-        min.setOnClickListener(v -> { setPoints(i, 0, mon, true); save(); });
-        mx.setOnClickListener(v -> { setPoints(i, max, mon, true); save(); });
         return r;
+    }
+
+    /** Tap a stat's number: type the points, or set none or the most the total still allows. */
+    private void askPoints(int i, int max, Dex.Mon mon) {
+        android.widget.EditText in = new android.widget.EditText(c);
+        in.setInputType(android.text.InputType.TYPE_CLASS_NUMBER);
+        in.setText(String.valueOf(set.evs[i]));
+        in.setSelectAllOnFocus(true);
+        in.setTextColor(Emerald.TTL);
+        in.setTextSize(18);
+        in.setSingleLine();
+        in.setBackground(Emerald.field());
+        in.setPadding(dp(12), 0, dp(12), 0);
+        LinearLayout row = Emerald.hrow(c);
+        row.addView(in, new LinearLayout.LayoutParams(0, dp(48), 1));
+        final android.app.Dialog[] dlg = new android.app.Dialog[1];
+        for (int k = 0; k < 2; k++) {
+            int to = k == 0 ? 0 : max;
+            TextView b = h.winButton(k == 0 ? "None" : "Max", v -> { setPoints(i, to, mon, true); save(); if (dlg[0] != null) dlg[0].dismiss(); });
+            b.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(72), dp(48));
+            bp.leftMargin = dp(8);
+            row.addView(b, bp);
+        }
+        dlg[0] = new Sheet(c).setTitle(Team.STAT_NAMES[i] + (sp ? " Stat Points" : " EVs"))
+                .setMessage("0 to " + max + (sp ? "" : ", in steps of 4") + ". The total can't pass " + (sp ? Team.SP_TOTAL : Team.EV_TOTAL) + ".")
+                .setView(row)
+                .setPositiveButton("Set", (d, x) -> {
+                    int v;
+                    try { v = Integer.parseInt(in.getText().toString().trim()); } catch (NumberFormatException e) { return; }
+                    setPoints(i, Math.min(max, v), mon, true);
+                    save();
+                })
+                .setNegativeButton("Cancel", null).show();
+        in.requestFocus();
+        if (dlg[0].getWindow() != null) dlg[0].getWindow().setSoftInputMode(android.view.WindowManager.LayoutParams.SOFT_INPUT_STATE_VISIBLE | android.view.WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
     }
 
     /** Sets one stat's points, held within what the total allows (66 Stat Points, or 510 EVs). */
@@ -479,8 +521,8 @@ final class SetEditor {
         int total = sp ? Team.SP_TOTAL : Team.EV_TOTAL, used = 0;
         for (int v : set.evs) used += v;
         int left = total - used;
-        remaining.setText(left >= 0 ? left + " remaining" : "over by " + (-left));
-        remaining.setTextColor(left >= 0 ? Emerald.VAL : down());
+        remaining.setText(left >= 0 ? left + " left of " + total : "Over by " + (-left));
+        remaining.setTextColor(left >= 0 ? Emerald.DIM : down());
         int[] nat = Team.natureStats(set.nature);
         int[] fin = mon == null ? null : Team.finalStats(mon.base, set, sp);
         for (int i = 0; i < 6; i++) {
@@ -503,38 +545,45 @@ final class SetEditor {
         h.addWin(w, 12);
     }
 
+    /** A move: its type as a labelled chip, the name, and category · power · accuracy. Tap to change or remove it. */
     private View moveRow(int i, Dex.Mon mon) {
         String name = i < set.moves.size() ? set.moves.get(i) : null;
         Dex.Move m = name == null ? null : Dex.move(Login.toId(name.replace("Hidden Power ", "Hidden Power")), sp);
         LinearLayout r = Emerald.hrow(c);
-        int fill = m == null ? (Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN) : Views.darken(Dex.typeColor(m.type), 0.62f);
-        r.setBackground(Views.ripple(fill, 10));
-        r.setPadding(dp(14), 0, dp(4), 0);
+        r.setBackground(Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
+        r.setPadding(dp(10), 0, dp(10), 0);
+        if (m != null) {
+            TextView chip = Views.text(c, m.type.toUpperCase(), 10, 0xFFFFFFFF, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine();
+            chip.setBackground(Views.round(Views.darken(Dex.typeColor(m.type), 0.8f), 4));
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(62), dp(22));
+            tp.rightMargin = dp(10);
+            r.addView(chip, tp);
+        }
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         if (name == null) {
-            col.addView(Views.text(c, "+ Add move", 15, Emerald.VAL, true));
+            TextView add = Views.text(c, "+  Add move", 15, Emerald.VAL, true);
+            add.setPadding(dp(4), 0, 0, 0);
+            col.addView(add);
         } else {
-            col.addView(Views.text(c, name, 16, m == null ? Emerald.TTL : 0xFFFFFFFF, true));
-            if (m != null) col.addView(Views.text(c, moveInfo(m), 12, 0xDDFFFFFF, false));
+            col.addView(Emerald.title(c, name, 15.5f));
+            if (m != null) col.addView(Emerald.dim(c, moveInfo(m, false), 12), Views.full(-1, 1));
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        if (name != null) {
-            TextView x = Views.text(c, "✕", 16, m == null ? Emerald.DIM : 0xCCFFFFFF, false);
-            x.setGravity(Gravity.CENTER);
-            x.setOnClickListener(v -> { set.moves.remove(i); save(); h.rebuild(); });
-            r.addView(x, new LinearLayout.LayoutParams(dp(44), dp(44)));
-        }
+        if (name != null) r.addView(Views.text(c, "›", 20, Emerald.DIM, false));
         r.setClickable(true);
         r.setOnClickListener(v -> pickMove(i, mon));
         return r;
     }
 
-    static String moveInfo(Dex.Move m) {
+    /** "Ground · Physical · 100 power · 100% acc": the numbers say what they are (the type is left out where a chip shows it). */
+    static String moveInfo(Dex.Move m, boolean withType) {
         String cat = m.cat == 'P' ? "Physical" : m.cat == 'S' ? "Special" : "Status";
-        StringBuilder b = new StringBuilder(m.type).append(" · ").append(cat);
-        if (m.bp > 0) b.append(" · ").append(m.bp);
-        if (!m.acc.equals("-")) b.append(" · ").append(m.acc).append('%');
+        StringBuilder b = new StringBuilder(withType ? m.type + " · " : "").append(cat);
+        if (m.bp > 0) b.append(" · ").append(m.bp).append(" power");
+        if (!m.acc.equals("-")) b.append(" · ").append(m.acc).append("% acc");
         if (m.prio != 0) b.append(" · ").append(m.prio > 0 ? "+" : "").append(m.prio).append(" priority");
         return b.toString();
     }
@@ -552,7 +601,7 @@ final class SetEditor {
             Dex.Move m = Dex.move(id, sp);
             if (m == null) continue;
             Integer pct = u == null ? null : u.moveUse.get(id);
-            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), (pct == null ? "" : pct + "% · ") + moveInfo(m));
+            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), moveInfo(m, true));
             e.swatch = Dex.typeColor(m.type);
             e.search = m.type;
             e.pct = pct == null ? -1 : pct;
@@ -560,8 +609,13 @@ final class SetEditor {
             e.type = m.type;
             list.add(e);
         }
+        if (slot < set.moves.size()) {
+            list.add(0, new Picker.Entry("", "No move (remove this one)", null));
+            Picker.mark = set.moves.get(slot);
+        }
         Picker.show(c, all ? "Moves" : set.species + "'s moves", list, true, usageSorts(true), null, null, name -> {
-            if (slot < set.moves.size()) set.moves.set(slot, name); else set.moves.add(name);
+            if (name.isEmpty()) { if (slot < set.moves.size()) set.moves.remove(slot); }
+            else if (slot < set.moves.size()) set.moves.set(slot, name); else set.moves.add(name);
             save();
             h.rebuild();
         });

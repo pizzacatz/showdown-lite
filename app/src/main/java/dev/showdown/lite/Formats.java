@@ -63,10 +63,18 @@ final class Formats {
 
     static F get(String id) { return all == null ? null : all.get(id); }
 
+    /** Where format names are remembered between runs (set once by the app). */
+    static SharedPreferences names;
+
     static String name(String id) {
         F f = get(id);
-        if (f != null) return f.name.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
-        return id;
+        if (f != null) {
+            String n = f.name.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
+            // Remembered, so the name still shows before the server's format list arrives (offline, or just started).
+            if (names != null && !n.equals(names.getString("fn_" + id, null))) names.edit().putString("fn_" + id, n).apply();
+            return n;
+        }
+        return names == null ? id : names.getString("fn_" + id, id);
     }
 
     static boolean needsTeam(String id) {

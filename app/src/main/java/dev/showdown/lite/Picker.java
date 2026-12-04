@@ -48,6 +48,9 @@ final class Picker {
     static final java.util.Comparator<Entry> BY_NAME = (a, b) -> a.label.compareToIgnoreCase(b.label);
     static final java.util.Comparator<Entry> BY_USAGE = (a, b) -> a.pct != b.pct ? Integer.compare(b.pct, a.pct) : BY_NAME.compare(a, b);
 
+    /** The current choice's id or label: its row gets a tick. Set just before show(), which uses it once. */
+    static String mark;
+
     private Picker() { }
 
     static void show(Context c, String title, List<Entry> all, boolean withSearch, Consumer<String> pick) {
@@ -62,20 +65,30 @@ final class Picker {
     static void show(Context c, String title, List<Entry> given, boolean withSearch, List<Sort> sorts,
                      List<Entry> hidden, String hiddenLabel, Consumer<String> pick) {
         List<Entry> all = new ArrayList<>(given);
+        final String marked = mark;
+        mark = null;
         final boolean[] showHidden = {false};
         final int[] sortIx = {0};
         Dialog d = new Dialog(c);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);
-        box.setBackground(Emerald.window(Emerald.WIN));
-        box.setPadding(dp(14), dp(12), dp(14), dp(10));
+        // A sheet from the bottom, like the app's other dialogs: a handle, the title, and the back gesture closes it.
+        android.graphics.drawable.GradientDrawable sbg = new android.graphics.drawable.GradientDrawable();
+        sbg.setColor(Emerald.WIN);
+        float rad = dp(18);
+        sbg.setCornerRadii(new float[]{rad, rad, rad, rad, 0, 0, 0, 0});
+        if (!Emerald.dark) sbg.setStroke(dp(2), Emerald.FRAME);
+        box.setBackground(sbg);
+        box.setPadding(dp(14), dp(8), dp(14), dp(10));
+        View grab = new View(c);
+        grab.setBackground(Views.round(Emerald.dark ? 0xFF4A5260 : Emerald.DIVIDER, 2));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(dp(36), dp(4));
+        gl.gravity = Gravity.CENTER_HORIZONTAL;
+        gl.bottomMargin = dp(8);
+        box.addView(grab, gl);
         LinearLayout top = Emerald.hrow(c);
         top.addView(Emerald.title(c, title, 18), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView close = Views.text(c, "Close", 15, Emerald.VAL, true);
-        close.setPadding(dp(12), dp(8), dp(4), dp(8));
-        close.setOnClickListener(v -> d.dismiss());
-        top.addView(close);
         box.addView(top);
 
         List<Entry> shown = new ArrayList<>(all);
@@ -85,7 +98,8 @@ final class Picker {
             @Override public long getItemId(int i) { return i; }
             @Override public View getView(int i, View cv, ViewGroup parent) {
                 Row r = cv instanceof Row ? (Row) cv : new Row(c);
-                r.bind(shown.get(i));
+                Entry en = shown.get(i);
+                r.bind(en, marked != null && !marked.isEmpty() && (marked.equalsIgnoreCase(en.id) || marked.equalsIgnoreCase(en.label)));
                 return r;
             }
         };
@@ -190,6 +204,9 @@ final class Picker {
             w.setBackgroundDrawable(new ColorDrawable(Color.TRANSPARENT));
             int h = c.getResources().getDisplayMetrics().heightPixels;
             w.setLayout(WindowManager.LayoutParams.MATCH_PARENT, withSearch || all.size() > 8 ? h * 4 / 5 : WindowManager.LayoutParams.WRAP_CONTENT);
+            w.setGravity(Gravity.BOTTOM);
+            w.setWindowAnimations(android.R.style.Animation_InputMethod);
+            w.setDimAmount(0.7f);
             w.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN);
         }
         d.show();
@@ -198,7 +215,7 @@ final class Picker {
     private static final class Row extends LinearLayout {
         final View swatch;
         final ImageView icon;
-        final TextView label, sub;
+        final TextView label, sub, use;
         Row(Context c) {
             super(c);
             setOrientation(HORIZONTAL);
@@ -221,8 +238,17 @@ final class Picker {
             LayoutParams cp = new LayoutParams(0, -2, 1);
             cp.leftMargin = dp(8);
             addView(col, cp);
+            // Right edge: how often it is used ("53% use"), or a tick on the current choice.
+            use = Views.text(c, "", 12.5f, Emerald.DIM, false);
+            use.setGravity(Gravity.END);
+            use.setPadding(dp(8), 0, dp(4), 0);
+            addView(use);
         }
-        void bind(Entry e) {
+        void bind(Entry e, boolean current) {
+            use.setText(current ? "✓" : e.pct > 0 ? e.pct + "% use" : "");
+            use.setTextColor(current ? Emerald.VAL : Emerald.DIM);
+            use.setTextSize(current ? 18 : 12.5f);
+            label.setTextColor(current ? Emerald.VAL : Emerald.TTL);
             swatch.setVisibility(e.swatch != 0 ? VISIBLE : GONE);
             if (e.swatch != 0) swatch.setBackground(Views.round(e.swatch, 2));
             icon.setVisibility(e.icon != null ? VISIBLE : GONE);

@@ -140,6 +140,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (t != null) for (Team.Set st : t.sets()) sp.add(st.species);
             Icons.preload(sp);
         } catch (Exception ignored) { }
+        Formats.names = prefs;
         Ratings.init(prefs);
         Emerald.apply(prefs.getBoolean("dark", true));
         Battle.hideOwnNicks = prefs.getBoolean("ignoreNicks", false);
@@ -546,7 +547,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
             if (System.currentTimeMillis() - teamCheckAt < 20000 && (msg.contains("valid for") || msg.contains("rejected"))) {
                 teamCheckAt = 0;
-                new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                new Sheet(this)
                         .setTitle(msg.contains("rejected") ? "Team not legal" : "Team is legal")
                         .setMessage(msg).setPositiveButton("OK", null).show();
                 return;
@@ -915,6 +916,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A filled button in the menu's colours (white text on dark fills; the light theme's own look otherwise). */
+    /** The one main action on a page: filled blue in both themes. */
+    private TextView primaryButton(String label, View.OnClickListener l) {
+        TextView b = Views.text(this, label, 15, 0xFFFFFFFF, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, 12));
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        return b;
+    }
+
     private TextView fillButton(String label, int fill, View.OnClickListener l) {
         TextView b = Views.text(this, label, 15, fill == Emerald.ACCENT && Emerald.dark ? Emerald.ON_FILL : Emerald.TTL, true);
         b.setGravity(Gravity.CENTER);
@@ -942,7 +953,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             challengeUser(name);
         });
         r.setOnLongClickListener(v -> {
-            new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+            new Sheet(this)
                     .setMessage("Remove " + name + " from your friends?")
                     .setPositiveButton("Remove", (d, w) -> { Friends.remove(prefs, name); builtMode = -1; refresh(); })
                     .setNegativeButton("Cancel", null).show();
@@ -1254,7 +1265,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         chatRow.setPadding(dp(8), dp(4), dp(8), dp(4));
         chatRow.setGravity(Gravity.CENTER_VERTICAL);
         chatIn = new EditText(this);
-        chatIn.setHint("Chat or /command");
+        chatIn.setHint("Message or /command");
         chatIn.setHintTextColor(0xFF5E6672);
         chatIn.setTextColor(C_TEXT);
         chatIn.setTextSize(15);
@@ -1841,18 +1852,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setContentDescription("Battle menu");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
             topBtn.setOnClickListener(v -> {
-                android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
-                m.getMenu().add(0, 1, 0, "Forfeit");
-                m.getMenu().add(0, 2, 0, "Options");
-                m.setOnMenuItemClickListener(it -> {
-                    if (it.getItemId() == 2) { openFormats(); return true; }
-                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                            .setMessage("Forfeit this battle?")
-                            .setPositiveButton("Forfeit", (d, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
+                new Sheet(this).setItems(new String[]{"Options", "Forfeit"}, (d, i) -> {
+                    if (i == 0) { openFormats(); return; }
+                    new Sheet(this).setTitle("Forfeit this battle?").setMessage("You lose the battle.")
+                            .setPositiveButton("Forfeit", (d2, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
                             .setNegativeButton("Cancel", null).show();
-                    return true;
-                });
-                m.show();
+                }).show();
             });
         } else if (battle != null) {
             topBtn.setVisibility(View.VISIBLE);
@@ -2158,6 +2163,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // Best-of sets (Bo3) are green wherever they are in the list; otherwise the first format is the blue one.
         boolean bestOf = id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
         b.setBackground(Emerald.button(on ? Emerald.SEARCHING : bestOf ? Emerald.BESTOF : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
+        if (!dk && first && !on && !bestOf) b.setBackground(Emerald.selected(Emerald.WIN)); // light theme: an outline marks it
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
         b.setMinimumHeight(dp(60));
         LinearLayout left = new LinearLayout(this);
@@ -2280,11 +2286,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         more.setBackground(Emerald.rowRipple());
         more.setContentDescription("Back up or restore teams");
         more.setOnClickListener(v -> {
-            android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
-            m.getMenu().add(0, 1, 0, "Back up all teams to a file");
-            m.getMenu().add(0, 2, 0, "Restore teams from a file");
-            m.setOnMenuItemClickListener(it -> { if (it.getItemId() == 1) backupTeams(); else restoreTeams(); return true; });
-            m.show();
+            new Sheet(this).setItems(new String[]{"Back up all teams to a file", "Restore teams from a file"},
+                    (d, i) -> { if (i == 0) backupTeams(); else restoreTeams(); }).show();
         });
         LinearLayout hx = Emerald.hrow(this);
         hx.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
@@ -2364,7 +2367,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         paste.setGravity(Gravity.CENTER);
         paste.setContentDescription("Paste a team from the clipboard: Showdown text or a pokepast.es link");
         footBar.addView(paste, new LinearLayout.LayoutParams(dp(92), dp(46)));
-        TextView nw = fillButton("+  New team", Emerald.ACCENT, v -> startEdit(-1, "", ""));
+        TextView nw = primaryButton("+  New team", v -> startEdit(-1, "", ""));
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(150), dp(46));
         np.leftMargin = dp(8);
         footBar.addView(nw, np);
@@ -2446,7 +2449,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String had = known.optString(key, "");
         if (!had.isEmpty()) { shareLink(title, had); return; }
         JSONObject k = known;
-        new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+        new Sheet(this)
                 .setTitle("Share on pokepast.es")
                 .setMessage("Upload “" + title + "” to pokepast.es? Anyone with the link can see the whole team. A paste can't be deleted later.")
                 .setPositiveButton("Upload", (d, w) -> {
@@ -2515,7 +2518,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 }
                 if (found.isEmpty()) { notice("No teams found in that file."); return; }
                 if (add.isEmpty()) { notice("All " + found.size() + " teams in that file are already here."); return; }
-                new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                new Sheet(this)
                         .setMessage("Add " + add.size() + (add.size() == 1 ? " team" : " teams") + " from this backup?"
                                 + (same > 0 ? "\n\n" + same + " already here will be skipped." : "") + "\n\nYour current teams stay as they are.")
                         .setPositiveButton("Add", (d, x) -> {
@@ -2652,9 +2655,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         in.setText(editName);
         in.setSelection(in.getText().length());
         android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-        f.setPadding(dp(20), dp(8), dp(20), 0);
         f.addView(in, new android.widget.FrameLayout.LayoutParams(-1, dp(46)));
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+        new Sheet(this)
                 .setTitle("Rename team").setView(f)
                 .setPositiveButton("Rename", (d, x) -> {
                     editName = in.getText().toString().trim();
@@ -2701,23 +2703,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** The app bar's ⋮ menu: what used to be the buttons under the team. */
     private void teamMenu(View anchor, boolean existing) {
-        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
-        m.getMenu().add(0, 1, 0, "Check team (is it legal for a format?)");
-        m.getMenu().add(0, 2, 0, "Copy Showdown text");
-        m.getMenu().add(0, 3, 0, "Share on pokepast.es");
-        if (existing) m.getMenu().add(0, 4, 0, "Duplicate team");
-        if (existing) m.getMenu().add(0, 5, 0, "Delete team");
-        m.setOnMenuItemClickListener(it -> {
-            switch (it.getItemId()) {
-                case 1: checkTeam(teamIn.getText().toString()); break;
-                case 2: copyTeamText(); break;
-                case 3: sharePaste(editName, teamIn.getText().toString()); break;
-                case 4: duplicateTeam(); break;
-                case 5: deleteTeam(); break;
+        List<String> names = new ArrayList<>(java.util.Arrays.asList("Check legality", "Copy Showdown text", "Share on pokepast.es"));
+        if (existing) { names.add("Duplicate team"); names.add("Delete team"); }
+        new Sheet(this).setItems(names.toArray(new String[0]), (d, i) -> {
+            switch (i) {
+                case 0: checkTeam(teamIn.getText().toString()); break;
+                case 1: copyTeamText(); break;
+                case 2: sharePaste(editName, teamIn.getText().toString()); break;
+                case 3: duplicateTeam(); break;
+                case 4: deleteTeam(); break;
             }
-            return true;
-        });
-        m.show();
+        }).show();
     }
 
     private void duplicateTeam() {
@@ -2737,7 +2733,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void deleteTeam() {
         List<Teams.T> list = Teams.all(prefs);
         if (editIndex < 0 || editIndex >= list.size()) return;
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+        new Sheet(this)
                 .setTitle("Delete team?")
                 .setMessage("“" + list.get(editIndex).name + "” will be removed.")
                 .setPositiveButton("Delete", (d, x) -> {
@@ -2760,7 +2756,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Coverage.Result r = Coverage.of(sets);
         if (r.members == 0) { box.setVisibility(View.GONE); return; }
         box.setVisibility(View.VISIBLE);
-        box.addView(Emerald.dim(this, "Weak / resist for each attacking type", 12));
+        // What the two numbers are, said once, in the numbers' own colours.
+        SpannableStringBuilder key = new SpannableStringBuilder("Against each type: ");
+        int k0 = key.length();
+        key.append("weak");
+        key.setSpan(new ForegroundColorSpan(0xFFE5484D), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        key.append(" / ");
+        k0 = key.length();
+        key.append("resist");
+        key.setSpan(new ForegroundColorSpan(0xFF2E9E4F), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        key.append("  (how many of your Pokémon)");
+        TextView kt = Emerald.dim(this, "", 12);
+        kt.setText(key);
+        box.addView(kt);
         for (int row = 0; row < 6; row++) {
             LinearLayout line = Emerald.hrow(this);
             for (int c = 0; c < 3; c++) {
@@ -2787,6 +2795,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 v.setText(sb);
                 v.setPadding(dp(6), 0, 0, 0);
                 cell.addView(v);
+                if (!bad && wk <= rs) cell.setAlpha(0.5f); // nothing to worry about: fades back
                 line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
             }
             box.addView(line, Views.full(-1, 5));
@@ -2822,7 +2831,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (fmts.size() == 1) { run.accept(fmts.get(0)); return; }
         String[] names = new String[fmts.size()];
         for (int i = 0; i < names.length; i++) names[i] = Formats.name(fmts.get(i));
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+        new Sheet(this)
                 .setTitle("Check the team for")
                 .setItems(names, (d, i) -> run.accept(fmts.get(i)))
                 .setNegativeButton("Cancel", null).show();
@@ -2937,23 +2946,29 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** A member's ⋮ menu: Edit, Move up/down, Remove. */
     private void slotMenu(View anchor, int idx) {
-        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
         List<Team.Set> t = Team.parse(teamIn.getText().toString());
-        m.getMenu().add(0, 1, 0, "Edit");
-        if (idx > 0) m.getMenu().add(0, 2, 0, "Move up");
-        if (idx < t.size() - 1) m.getMenu().add(0, 3, 0, "Move down");
-        m.getMenu().add(0, 5, 0, "Replace");
-        m.getMenu().add(0, 4, 0, "Remove from team");
-        m.setOnMenuItemClickListener(it -> {
+        List<String> names = new ArrayList<>();
+        List<Integer> ids = new ArrayList<>();
+        names.add("Edit"); ids.add(1);
+        if (idx > 0) { names.add("Move up"); ids.add(2); }
+        if (idx < t.size() - 1) { names.add("Move down"); ids.add(3); }
+        names.add("Replace"); ids.add(5);
+        names.add("Remove from team"); ids.add(4);
+        String title = idx < t.size() ? (t.get(idx).name.isEmpty() ? t.get(idx).species : t.get(idx).name) : null;
+        new Sheet(this).setTitle(title).setItems(names.toArray(new String[0]), (dlg, which) -> slotAction(idx, ids.get(which))).show();
+    }
+
+    private boolean slotAction(int idx, int action) {
+        {
             List<Team.Set> now = Team.parse(teamIn.getText().toString());
             if (idx >= now.size()) return true;
-            switch (it.getItemId()) {
+            switch (action) {
                 case 1: openSet(idx); return true;
                 case 2: java.util.Collections.swap(now, idx, idx - 1); break;
                 case 3: java.util.Collections.swap(now, idx, idx + 1); break;
                 case 4: {
                     String who = now.get(idx).name.isEmpty() ? now.get(idx).species : now.get(idx).name;
-                    new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                    new Sheet(this)
                             .setMessage("Remove " + who + " from the team?")
                             .setPositiveButton("Remove", (d, x) -> {
                                 List<Team.Set> cur = Team.parse(teamIn.getText().toString());
@@ -2977,8 +2992,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
             teamIn.setText(Team.export(now));
             return true;
-        });
-        m.show();
+        }
     }
 
     /**
@@ -3035,7 +3049,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void buildSetEdit() {
-        pageHeader("Edit Pokémon", "");
+        pageHeader(setEditor == null ? "Edit Pokémon" : setEditor.title(), "");
         if (setEditor != null) setEditor.build();
     }
 
@@ -3078,7 +3092,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(passIn, Views.full(46, 6));
             w.addView(Emerald.dim(this, "Leave it empty for a name that isn't registered.", 12.5f), Views.full(-1, 6));
             w.addView(loginInfo, Views.full(-1, 8));
-            w.addView(fillButton("Sign in", Emerald.ACCENT, v -> onLoginClicked()), Views.full(48, 10));
+            w.addView(primaryButton("Sign in", v -> onLoginClicked()), Views.full(48, 10));
         }
         addWin(w, 4);
     }
@@ -3148,7 +3162,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     w.setClickable(true);
                     w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
                     w.setOnLongClickListener(v -> {
-                        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                        new Sheet(this)
                                 .setMessage("Delete this replay?\n\n" + title)
                                 .setPositiveButton("Delete", (d, x) -> {
                                     if (!ReplayFiles.delete(this, it.uri)) notice("Couldn't delete it.");
@@ -3346,7 +3360,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addWin(bw, 10);
         }
         if (list.size() > shown) homeCol.addView(Emerald.dim(this, "Showing the newest " + shown + " of " + list.size() + ".", 13), Views.full(-1, 8));
-        addWin(winButton("Delete match history", v -> new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+        addWin(winButton("Delete match history", v -> new Sheet(this)
                 .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
                 .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); builtMode = -1; refresh(); })
                 .setNegativeButton("Cancel", null).show()), 16);
@@ -4141,7 +4155,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (b.bestOfRoom != null) {
             String setRoom = b.bestOfRoom;
             controls.addView(Views.button(this, "Forfeit the set", C_BTN, v ->
-                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                    new Sheet(this)
                             .setMessage("Forfeit the whole best-of-" + b.bestOf + "?")
                             .setPositiveButton("Forfeit", (d, x) -> send(setRoom + "|/forfeit"))
                             .setNegativeButton("Cancel", null).show()), Views.full(50, 6));
@@ -4431,7 +4445,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!calcAtk.species.equals(battle.mine().active[calcSlot] == null ? "" : battle.mine().active[calcSlot].species)) cond.add("after Mega Evolving");
         b.append("\n\n").append(cond.isEmpty() ? "" : "Counted: " + String.join(", ", cond) + ". ")
                 .append("Not counted: Helping Hand, Friend Guard, crits (unless the move always crits).");
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+        new Sheet(this)
                 .setTitle("Damage estimate").setMessage(b.toString()).setPositiveButton("OK", null).show();
     }
 
@@ -4517,6 +4531,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView n = Views.text(this, (tag.isEmpty() ? "" : tag + "   ") + ident, 15, Color.WHITE, true);
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
+        ImageView mi = new ImageView(this);
+        mi.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Icons.load(mi, species);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(30), dp(26));
+        il.rightMargin = dp(4);
+        il.leftMargin = -dp(4);
+        head.addView(mi, il);
         head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         if (!tmp.status.isEmpty() && !tmp.fainted)
             head.addView(Views.text(this, tmp.status.toUpperCase(), 11, Battle.statusColor(tmp.status), true));

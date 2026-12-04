@@ -18,6 +18,21 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.48.0
+
+- Dialogs and menus are the app's own: a sheet that slides up from the bottom, in the app's colours, in place of Android's grey dialogs and popup menus. Buttons that remove, delete or forfeit are red.
+  - This covers the team and Pokémon menus, the battle menu, every confirmation, the damage estimate, the team check and Rename.
+- Pokémon editor:
+  - The title is the Pokémon's name.
+  - EVs / Stat Points: the Min and Max words are gone. Each stat has a wider slider and a number box; tap the box to type a number or choose None or Max.
+  - Moves are plain rows with a labelled type chip. Tap a move to change it; "No move" at the top of the list removes it.
+  - Item and Tera type are rows that open a list; clearing is in the list ("No item", "Default").
+- Pickers slide up from the bottom and close with the back gesture. The current choice has a tick, usage is at the right ("53% use"), and a move's numbers say what they are ("100 power · 100% acc"). The Pokémon list can sort by stat total and searches types.
+- Team editor: the type coverage says what its two numbers are, and types that are no problem are faded. The team menu's first item is "Check legality".
+- Battle: bench Pokémon show their icon; the chat box hint is "Message or /command".
+- A format's name is remembered, so Home no longer shows its raw id while offline.
+- Light theme: the last played format is outlined, and New team and Sign in are filled.
+
 ## 0.47.0
 
 - Navigation: four tabs at the bottom, Battle, Teams, History and More. Pages you go into have a back arrow at the top left; the separate Back and Done buttons are gone.
