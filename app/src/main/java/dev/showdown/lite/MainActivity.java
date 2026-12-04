@@ -2348,7 +2348,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         // Pokémon: one card each, plus Add
         LinearLayout mons = Emerald.win(this);
-        addWin(mons, 12);
+        addWin(mons, 2);
         LinearLayout cov = Emerald.win(this);
         homeCol.addView(section("Type coverage", "teCov", cov, false), Views.full(-1, 14));
         addWin(cov, 4);
@@ -2596,46 +2596,83 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Team.Set> sets = Team.parse(teamIn.getText().toString());
         // Text that can't be Stat Points (a stat over 32, or over 66 in all) is EVs.
         if (editSp && !Team.looksLikeStatPoints(sets)) { editSp = false; if (modeUpd != null) modeUpd.run(); }
-        box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6 · tap to edit · hold to move"));
+        // A full team needs no count; leaving the label out keeps all six cards on one screen.
+        if (sets.size() < 6) box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6"));
         List<View> cards = new ArrayList<>();
         for (int i = 0; i < sets.size(); i++) {
             Team.Set st = sets.get(i);
             int idx = i;
-            LinearLayout card = Emerald.hrow(this);
+            // Compact card (about 88dp, so six fit on one screen): icon, name + item chip + ⋮, ability · nature;
+            // the moves on one line; then the six final stats in one strip.
+            LinearLayout card = new LinearLayout(this);
+            card.setOrientation(LinearLayout.VERTICAL);
             card.setBackground(Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
-            card.setPadding(dp(6), dp(8), dp(4), dp(8));
+            card.setPadding(dp(10), dp(6), dp(4), dp(7));
+            LinearLayout top = Emerald.hrow(this);
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Icons.load(iv, st.species);
-            card.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(48)));
+            top.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(34)));
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
             LinearLayout head = Emerald.hrow(this);
-            TextView ttl = Emerald.title(this, nick + st.species + (st.item.isEmpty() ? "" : " @ " + st.item), 15);
+            TextView ttl = Emerald.title(this, nick + st.species, 14.5f);
             ttl.setSingleLine();
             ttl.setEllipsize(android.text.TextUtils.TruncateAt.END);
             head.addView(ttl, new LinearLayout.LayoutParams(0, -2, 1));
-            TextView dots = Views.text(this, "⋮", 20, Emerald.DIM, true);
+            if (!st.item.isEmpty()) {
+                TextView chip = Views.text(this, st.item, 11, Emerald.DIM, false);
+                chip.setSingleLine();
+                GradientDrawable cb = new GradientDrawable();
+                cb.setColor(Emerald.dark ? 0xFF323A47 : Emerald.INNER);
+                cb.setCornerRadius(dp(10));
+                chip.setBackground(cb);
+                chip.setPadding(dp(7), dp(1), dp(7), dp(2));
+                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
+                clp.leftMargin = dp(6);
+                head.addView(chip, clp);
+            }
+            TextView dots = Views.text(this, "⋮", 18, Emerald.DIM, true);
             dots.setGravity(Gravity.CENTER);
             dots.setBackground(Emerald.rowRipple());
             dots.setContentDescription("Slot options");
             dots.setOnClickListener(v -> slotMenu(v, idx));
-            head.addView(dots, new LinearLayout.LayoutParams(dp(32), dp(28)));
+            head.addView(dots, new LinearLayout.LayoutParams(dp(30), dp(24)));
             col.addView(head);
-            col.addView(Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 12));
-            StringBuilder mv = new StringBuilder();
-            for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }
-            if (mv.length() > 0) col.addView(Emerald.dim(this, mv.toString(), 12));
-            Dex.Mon mon = Dex.mon(st.species);
-            if (mon != null) col.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature), st.evs), Views.full(-1, 4));
+            TextView sub = Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 11.5f);
+            sub.setSingleLine();
+            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            col.addView(sub);
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.leftMargin = dp(8);
-            card.addView(col, lp);
+            top.addView(col, lp);
+            card.addView(top);
+            StringBuilder mv = new StringBuilder();
+            for (String m : st.moves) { if (mv.length() > 0) mv.append(" · "); mv.append(m); }
+            if (mv.length() > 0) {
+                TextView mvt = Views.text(this, mv.toString(), 11.5f, Emerald.TTL, false);
+                mvt.setSingleLine();
+                mvt.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
+                mlp.topMargin = dp(2); mlp.rightMargin = dp(6);
+                card.addView(mvt, mlp);
+            }
+            Dex.Mon mon = Dex.mon(st.species);
+            if (mon != null) {
+                View rule = new View(this);
+                rule.setBackgroundColor(Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
+                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
+                rlp.topMargin = dp(4); rlp.bottomMargin = dp(3); rlp.rightMargin = dp(6);
+                card.addView(rule, rlp);
+                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
+                slp.rightMargin = dp(6);
+                card.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature), st.evs), slp);
+            }
 
             card.setClickable(true);
             card.setOnClickListener(v -> openSet(idx));
-            box.addView(card, Views.full(-1, 8));
+            box.addView(card, Views.full(-1, 6));
             cards.add(card);
         }
         DragSort.attach(box, homeScroll, cards, order -> {
@@ -2707,42 +2744,37 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /**
-     * Final stats in two rows of four equal columns, Atk directly over SpA and Def over SpD:
-     *   HP 202   Atk 183 ▲  Def 110
-     *            SpA 90 ▼   SpD 112   Spe 80
+     * Final stats in one strip of six equal columns: HP 202  Atk 183▲  Def 110  SpA 90▼  SpD 112  Spe 80.
      * A stat with points (or EVs) in it, or raised by the nature, is green; one the nature lowers is red.
-     * Each cell is a fixed-width label, the number right-aligned, then a fixed slot for the arrow (raised
-     * stat green ▲, lowered red ▼; empty when neutral), so numbers line up with or without an arrow.
+     * Only the nature's two stats carry an arrow.
      */
     private View statGrid(int[] st, int[] nat, int[] evs) {
-        LinearLayout g = new LinearLayout(this);
-        g.setOrientation(LinearLayout.VERTICAL);
-        int[][] rows = {{0, 1, 2, -1}, {-1, 3, 4, 5}};
-        for (int[] cells : rows) {
-            LinearLayout row = Emerald.hrow(this);
-            for (int i : cells) {
-                LinearLayout cell = Emerald.hrow(this);
-                cell.setPadding(0, 0, dp(8), 0); // a gap between one stat's arrow and the next label
-                if (i >= 0) {
-                    boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
-                    TextView name = Views.text(this, Team.STAT_NAMES[i], 12, Emerald.DIM, false);
-                    name.setSingleLine();
-                    cell.addView(name, new LinearLayout.LayoutParams(dp(26), -2));
-                    boolean invested = evs != null && evs[i] > 0;
-                    int col = invested || upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
-                    TextView val = Views.text(this, String.valueOf(st[i]), 12.5f, col, true);
-                    val.setSingleLine();
-                    val.setGravity(Gravity.END);
-                    cell.addView(val, new LinearLayout.LayoutParams(0, -2, 1));
-                    TextView arrow = Views.text(this, upS ? "▲" : downS ? "▼" : "", 11, upS ? SetEditor.up() : SetEditor.down(), false);
-                    arrow.setGravity(Gravity.CENTER);
-                    cell.addView(arrow, new LinearLayout.LayoutParams(dp(14), -2)); // kept empty when neutral
-                }
-                row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+        LinearLayout row = Emerald.hrow(this);
+        for (int i = 0; i < 6; i++) {
+            boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
+            boolean invested = evs != null && evs[i] > 0;
+            int col = invested || upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
+            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
+            String name = Team.STAT_NAMES[i] + " ";
+            sb.append(name);
+            sb.setSpan(new android.text.style.ForegroundColorSpan(Emerald.DIM), 0, name.length(), 0);
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), 0, name.length(), 0);
+            int v0 = sb.length();
+            sb.append(String.valueOf(st[i]));
+            sb.setSpan(new android.text.style.ForegroundColorSpan(col), v0, sb.length(), 0);
+            sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), v0, sb.length(), 0);
+            if (upS || downS) {
+                int a0 = sb.length();
+                sb.append(upS ? "▲" : "▼");
+                sb.setSpan(new android.text.style.ForegroundColorSpan(upS ? SetEditor.up() : SetEditor.down()), a0, sb.length(), 0);
+                sb.setSpan(new android.text.style.RelativeSizeSpan(0.7f), a0, sb.length(), 0);
             }
-            g.addView(row);
+            TextView cell = Views.text(this, "", 12, Emerald.TTL, false);
+            cell.setText(sb);
+            cell.setSingleLine();
+            row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
         }
-        return g;
+        return row;
     }
 
     private void openSet(int idx) {

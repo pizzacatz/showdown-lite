@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.45.0
+
+- Team editor: each Pokémon's card is shorter, so all six fit on one screen.
+  - The item is a chip beside the name; ability and nature sit under the name.
+  - The four moves are on one line.
+  - The six final stats are in one strip: HP, Atk, Def, SpA, SpD, Spe. Invested stats are still green and the nature's stats keep their arrow.
+
 ## 0.44.0
 
 - Team editor: the team's name is the title in the top bar, as in VGC Dex. Tap it to rename the team; the Name field is gone.
