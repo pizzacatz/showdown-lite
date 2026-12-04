@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.44.0
+
+- Team editor: the team's name is the title in the top bar, as in VGC Dex. Tap it to rename the team; the Name field is gone.
+- No more Save buttons in the team or Pokémon editor. The team saves automatically when you leave the editor or switch away from the app, and only if something changed.
+  - A new team goes to the top and becomes the one in use.
+  - An edited team keeps its place.
+- Each Pokémon's ⋮ menu: Edit, Move up, Move down, Replace, Remove from team. Replace picks a new Pokémon for that slot, starting on its most used set. Remove asks before removing.
+
 ## 0.43.0
 
 - Team editor cards are back to the compact 0.40.0 layout: name @ item, ability · nature and moves, then the stats in two rows.

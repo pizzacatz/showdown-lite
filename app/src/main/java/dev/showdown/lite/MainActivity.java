@@ -354,6 +354,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
+        if (battle == null && (homeMode == M_EDIT || homeMode == M_SET)) autosaveTeam(false); // leaving the app mid-edit
         if (scene != null) scene.onPause();
         syncService(); // still allowed to start it here, just before the app goes to the background
     }
@@ -1771,6 +1772,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** Switch menu screens instantly (no fade: it flashed black between screens). */
     private void go(int mode) {
         hideKeyboard();
+        boolean editing = homeMode == M_EDIT || homeMode == M_SET;
+        if (editing && mode != M_EDIT && mode != M_SET) autosaveTeam(true);
         if (mode == M_HOME) pickingTeam = false;
         homeMode = mode;
         refresh();
@@ -2313,7 +2316,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Teams.T> list = Teams.all(prefs);
         boolean existing = editIndex >= 0 && editIndex < list.size();
         LinearLayout extra = Emerald.hrow(this);
-        extra.addView(saveIcon(), new LinearLayout.LayoutParams(-2, dp(40)));
         TextView more = Views.text(this, "⋮", 22, Emerald.TTL, true);
         more.setGravity(Gravity.CENTER);
         more.setBackground(Emerald.rowRipple());
@@ -2322,20 +2324,27 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(36), dp(44));
         mp.leftMargin = dp(4);
         extra.addView(more, mp);
-        pageHeader(existing ? "Edit team" : "New team", "", extra);
-        LinearLayout w = Emerald.win(this);
-        w.addView(Emerald.label(this, "Name"));
-        teamNameIn = field("Team name", false);
-        teamNameIn.setText(editName);
-        teamNameIn.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable e) { editName = e.toString(); }
-        });
-        w.addView(teamNameIn, Views.full(46, 6));
+        // As VGC Dex: the team's name is the title; tap it to rename. Changes save when you leave.
+        String shownName = editName.trim().isEmpty() ? "New team" : editName.trim();
+        teamNameIn = null;
+        pageHeader(shownName, "", extra);
+        if (pinBar.getChildCount() > 0 && pinBar.getChildAt(0) instanceof LinearLayout) {
+            LinearLayout h = (LinearLayout) pinBar.getChildAt(0);
+            for (int i = 0; i < h.getChildCount(); i++) {
+                View c = h.getChildAt(i);
+                if (c instanceof TextView && shownName.contentEquals(((TextView) c).getText())) {
+                    TextView tv = (TextView) c;
+                    tv.setSingleLine();
+                    tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
+                    tv.setBackground(Emerald.rowRipple());
+                    tv.setContentDescription("Team name: " + shownName + ". Tap to rename.");
+                    tv.setOnClickListener(v -> renameTeam());
+                    break;
+                }
+            }
+        }
         int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).name) : null;
-        if (rec != null) w.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 6));
-        addWin(w, 12);
+        if (rec != null) homeCol.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 2));
 
         // Pokémon: one card each, plus Add
         LinearLayout mons = Emerald.win(this);
@@ -2358,7 +2367,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String t = r[1];
             editSp = Team.looksLikeStatPoints(Team.parse(t));
             teamIn.setText(t);
-            if (!r[0].isEmpty() && editName.trim().isEmpty() && teamNameIn != null) teamNameIn.setText(r[0]);
+            if (!r[0].isEmpty() && editName.trim().isEmpty()) { editName = r[0]; builtMode = -1; refresh(); }
             if (modeUpd != null) modeUpd.run();
         })), Views.weight(1));
         LinearLayout.LayoutParams cp = Views.weight(1);
@@ -2398,6 +2407,52 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         h.setOnClickListener(v -> { prefs.edit().putBoolean(key, !prefs.getBoolean(key, def)).apply(); apply.run(); });
         h.post(apply);
         return h;
+    }
+
+    private void renameTeam() {
+        EditText in = field("Team name", false);
+        in.setText(editName);
+        in.setSelection(in.getText().length());
+        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
+        f.setPadding(dp(20), dp(8), dp(20), 0);
+        f.addView(in, new android.widget.FrameLayout.LayoutParams(-1, dp(46)));
+        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setTitle("Rename team").setView(f)
+                .setPositiveButton("Rename", (d, x) -> {
+                    editName = in.getText().toString().trim();
+                    builtMode = -1;
+                    refresh();
+                })
+                .setNegativeButton("Cancel", null).show();
+        in.requestFocus();
+    }
+
+    /**
+     * Saves the team being edited when you leave the editor (no Save button). Only when something changed:
+     * an edited team keeps its place and whether it's in use; a new team goes to the top and becomes the
+     * one in use, as Save did. A team with no Pokémon isn't saved (a new one is just dropped).
+     */
+    private void autosaveTeam(boolean tell) {
+        String text = teamIn.getText().toString().trim();
+        if (Team.parse(text).isEmpty()) return;
+        List<Teams.T> list = Teams.all(prefs);
+        String name = editName.trim();
+        if (editIndex >= 0 && editIndex < list.size()) {
+            Teams.T t = list.get(editIndex);
+            if (name.isEmpty()) name = t.name;
+            if (t.text.trim().equals(text) && t.name.equals(name)) return;
+            t.name = name;
+            t.text = text;
+            Teams.save(prefs, list);
+        } else {
+            if (name.isEmpty()) name = "Team " + (list.size() + 1);
+            list.add(0, new Teams.T(name, text)); // the newest team goes to the top
+            Teams.save(prefs, list);
+            Teams.setInUse(prefs, 0);
+            editIndex = 0;
+        }
+        editName = name;
+        if (tell) notice("Saved “" + name + "”.");
     }
 
     private void copyTeamText() {
@@ -2453,6 +2508,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     Teams.save(prefs, l2);
                     int u = Teams.inUse(prefs);
                     if (u >= editIndex && u > 0) Teams.setInUse(prefs, u - 1);
+                    editIndex = -1;
+                    teamIn.setText(""); // nothing left for the autosave on leaving
                     go(M_TEAMS);
                 })
                 .setNegativeButton("Cancel", null).show();
@@ -2610,6 +2667,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         m.getMenu().add(0, 1, 0, "Edit");
         if (idx > 0) m.getMenu().add(0, 2, 0, "Move up");
         if (idx < t.size() - 1) m.getMenu().add(0, 3, 0, "Move down");
+        m.getMenu().add(0, 5, 0, "Replace");
         m.getMenu().add(0, 4, 0, "Remove from team");
         m.setOnMenuItemClickListener(it -> {
             List<Team.Set> now = Team.parse(teamIn.getText().toString());
@@ -2618,7 +2676,29 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case 1: openSet(idx); return true;
                 case 2: java.util.Collections.swap(now, idx, idx - 1); break;
                 case 3: java.util.Collections.swap(now, idx, idx + 1); break;
-                case 4: now.remove(idx); break;
+                case 4: {
+                    String who = now.get(idx).name.isEmpty() ? now.get(idx).species : now.get(idx).name;
+                    new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                            .setMessage("Remove " + who + " from the team?")
+                            .setPositiveButton("Remove", (d, x) -> {
+                                List<Team.Set> cur = Team.parse(teamIn.getText().toString());
+                                if (idx < cur.size()) { cur.remove(idx); teamIn.setText(Team.export(cur)); }
+                            })
+                            .setNegativeButton("Cancel", null).show();
+                    return true;
+                }
+                case 5: // a new Pokémon in this slot, starting on its most used set (as Add does)
+                    SetEditor.pickSpecies(this, editSp, name -> {
+                        List<Team.Set> cur = Team.parse(teamIn.getText().toString());
+                        if (idx >= cur.size()) return;
+                        Team.Set ns = new Team.Set();
+                        ns.level = cur.get(idx).level;
+                        cur.set(idx, ns);
+                        SetEditor.newPokemon(ns, name, editSp, cur);
+                        teamIn.setText(Team.export(cur));
+                        openSet(idx);
+                    });
+                    return true;
             }
             teamIn.setText(Team.export(now));
             return true;
@@ -2685,11 +2765,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void buildSetEdit() {
-        pageHeader("Edit Pokémon", "", saveIcon());
+        pageHeader("Edit Pokémon", "");
         if (setEditor != null) setEditor.build();
     }
 
-    private void saveTeam() { if (persistTeam()) go(M_TEAMS); }
 
     /** Saves the team being edited (and makes it the one in use), staying on the page. */
     private boolean persistTeam() {
@@ -2705,30 +2784,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Teams.setInUse(prefs, idx);
         editIndex = idx; // a new team is now a saved one: later saves update it
         return true;
-    }
-
-    /** The app bar's Save button (disk icon): saves the team, then goes back to the previous screen. */
-    private View saveIcon() {
-        LinearLayout b = Emerald.hrow(this);
-        int fill = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
-        b.setBackground(Views.ripple(fill, 20));
-        b.setPadding(dp(12), 0, dp(14), 0);
-        ImageView ic = new ImageView(this);
-        ic.setImageResource(R.drawable.ic_save);
-        ic.setColorFilter(0xFFFFFFFF);
-        b.addView(ic, new LinearLayout.LayoutParams(dp(20), dp(20)));
-        TextView t = Views.text(this, "Save", 14, 0xFFFFFFFF, true);
-        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-        tp.leftMargin = dp(6);
-        b.addView(t, tp);
-        b.setContentDescription("Save team");
-        b.setClickable(true);
-        b.setOnClickListener(v -> {
-            if (!persistTeam()) return;
-            Views.haptic(v, android.view.HapticFeedbackConstants.CONFIRM);
-            go(homeMode == M_SET ? M_EDIT : M_TEAMS); // saved: back to the previous screen
-        });
-        return b;
     }
 
     private void buildAccount() {
