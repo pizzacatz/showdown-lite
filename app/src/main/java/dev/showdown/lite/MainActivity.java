@@ -2546,11 +2546,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int idx = i;
             LinearLayout card = Emerald.hrow(this);
             card.setBackground(Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
-            card.setPadding(dp(6), dp(8), dp(4), dp(8));
+            card.setPadding(dp(6), dp(8), dp(10), dp(8));
+            card.setGravity(Gravity.TOP);
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Icons.load(iv, st.species);
-            card.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(48)));
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(52), dp(48));
+            ip.gravity = Gravity.CENTER_VERTICAL;
+            card.addView(iv, ip);
             LinearLayout col = new LinearLayout(this);
             col.setOrientation(LinearLayout.VERTICAL);
             String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
@@ -2566,15 +2569,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             dots.setOnClickListener(v -> slotMenu(v, idx));
             head.addView(dots, new LinearLayout.LayoutParams(dp(32), dp(28)));
             col.addView(head);
-            col.addView(Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 12));
-            StringBuilder mv = new StringBuilder();
-            for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }
-            if (mv.length() > 0) col.addView(Emerald.dim(this, mv.toString(), 12));
-            Dex.Mon mon = Dex.mon(st.species);
-            if (mon != null) col.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature)), Views.full(-1, 4));
+            if (!st.ability.isEmpty()) col.addView(cardLine(st.ability));
+            col.addView(cardLine(st.nature.isEmpty() ? "Serious" : st.nature));
+            for (int k = 0; k < 4; k++) {
+                String m = k < st.moves.size() ? st.moves.get(k) : "";
+                TextView ml = cardLine(m.isEmpty() ? "—" : m);
+                if (m.isEmpty()) ml.setTextColor(Emerald.HINT);
+                col.addView(ml, Views.full(-1, k == 0 ? 3 : 0));
+            }
             LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
             lp.leftMargin = dp(8);
             card.addView(col, lp);
+            Dex.Mon mon = Dex.mon(st.species);
+            if (mon != null) {
+                LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(dp(78), -2);
+                sp.leftMargin = dp(6);
+                sp.topMargin = dp(4);
+                card.addView(statColumn(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature), st.evs), sp);
+            }
 
             card.setClickable(true);
             card.setOnClickListener(v -> openSet(idx));
@@ -2626,38 +2638,36 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         m.show();
     }
 
+    private TextView cardLine(String text) {
+        TextView t = Emerald.dim(this, text, 12.5f);
+        t.setSingleLine();
+        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        return t;
+    }
+
     /**
-     * Final stats in two rows of four equal columns, Atk directly over SpA and Def over SpD:
-     *   HP 202   Atk 183 ▲  Def 110
-     *            SpA 90 ▼   SpD 112   Spe 80
-     * Each cell is a fixed-width label, the number right-aligned, then a fixed slot for the arrow (raised
-     * stat green ▲, lowered red ▼; empty when neutral), so numbers line up with or without an arrow.
+     * A member card's third column, one stat per line:  HP 202 / Atk 183 ▲ / … / Spe 80.
+     * A stat with points (or EVs) in it, or raised by the nature, is green; one lowered by the nature
+     * is red. Only the nature's (Stat Alignment's) two stats get an arrow: ▲ raised, ▼ lowered.
      */
-    private View statGrid(int[] st, int[] nat) {
+    private View statColumn(int[] st, int[] nat, int[] evs) {
         LinearLayout g = new LinearLayout(this);
         g.setOrientation(LinearLayout.VERTICAL);
-        int[][] rows = {{0, 1, 2, -1}, {-1, 3, 4, 5}};
-        for (int[] cells : rows) {
+        for (int i = 0; i < 6; i++) {
+            boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
+            boolean invested = evs != null && evs[i] > 0;
             LinearLayout row = Emerald.hrow(this);
-            for (int i : cells) {
-                LinearLayout cell = Emerald.hrow(this);
-                cell.setPadding(0, 0, dp(8), 0); // a gap between one stat's arrow and the next label
-                if (i >= 0) {
-                    boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
-                    TextView name = Views.text(this, Team.STAT_NAMES[i], 12, Emerald.DIM, false);
-                    name.setSingleLine();
-                    cell.addView(name, new LinearLayout.LayoutParams(dp(26), -2));
-                    int col = upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
-                    TextView val = Views.text(this, String.valueOf(st[i]), 12.5f, col, true);
-                    val.setSingleLine();
-                    val.setGravity(Gravity.END);
-                    cell.addView(val, new LinearLayout.LayoutParams(0, -2, 1));
-                    TextView arrow = Views.text(this, upS ? "▲" : downS ? "▼" : "", 11, col, false);
-                    arrow.setGravity(Gravity.CENTER);
-                    cell.addView(arrow, new LinearLayout.LayoutParams(dp(14), -2)); // kept empty when neutral
-                }
-                row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
-            }
+            TextView name = Views.text(this, Team.STAT_NAMES[i], 12, Emerald.DIM, false);
+            name.setSingleLine();
+            row.addView(name, new LinearLayout.LayoutParams(dp(28), -2));
+            int col = invested || upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
+            TextView val = Views.text(this, String.valueOf(st[i]), 12.5f, col, true);
+            val.setSingleLine();
+            val.setGravity(Gravity.END);
+            row.addView(val, new LinearLayout.LayoutParams(0, -2, 1));
+            TextView arrow = Views.text(this, upS ? "▲" : downS ? "▼" : "", 10, upS ? SetEditor.up() : SetEditor.down(), false);
+            arrow.setGravity(Gravity.CENTER);
+            row.addView(arrow, new LinearLayout.LayoutParams(dp(14), -2)); // kept empty without an arrow
             g.addView(row);
         }
         return g;

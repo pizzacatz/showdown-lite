@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.41.0
+
+- Team editor cards have three columns: the icon; name @ item, ability, nature and the four moves (one per line); then HP, Atk, Def, SpA, SpD and Spe in a column.
+- Every stat raised by Stat Points/EVs or by the nature is green, and the one the nature lowers is red. Only the nature's two stats get an arrow (▲/▼).
+
 ## 0.40.0
 
 - Team editor: a mix of the old editor and VGC Dex's.
