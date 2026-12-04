@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.40.0
+
+- Team editor: a mix of the old editor and VGC Dex's.
+  - Unchanged: the name field and the member cards with their final stats.
+  - Each member card has a ⋮ menu: Edit, Move up/down, Remove from team.
+  - Every empty slot shows "+ Add member".
+  - Check team, Copy Showdown text, Share on pokepast.es, Duplicate and Delete moved into the top bar's ⋮ menu. This replaces the buttons at the bottom.
+  - Type coverage and Showdown text are collapsible sections, and the app remembers which are open.
+
 ## 0.39.0
 
 - Reverted the team editor to its 0.37.0 look. The VGC Dex-style editor from 0.38.0 was rolled back.
