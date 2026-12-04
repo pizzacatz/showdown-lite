@@ -75,7 +75,7 @@ final class SetEditor {
         details(mon);
         stats(mon);
         moves(mon);
-        h.addWin(h.winButton("Done", v -> h.done()), 12);
+        // No Done button: every change is already in the team, and the back arrow returns to it.
         if (h.team().size() < 6) h.addWin(h.winButton("Duplicate (add a copy to the team)", v -> {
             List<Team.Set> t = h.team();
             if (index >= t.size() || t.size() >= 6) return;
@@ -85,12 +85,20 @@ final class SetEditor {
             h.commit(t);
             h.done();
         }), 12);
-        h.addWin(h.winButton("Remove from team", v -> {
-            List<Team.Set> t = h.team();
-            if (index < t.size()) t.remove(index);
-            h.commit(t);
-            h.done();
-        }), 12);
+        android.widget.TextView rm = h.winButton("Remove from team", v -> {
+            String who = set.name.isEmpty() ? set.species : set.name;
+            new android.app.AlertDialog.Builder(h.ctx(), Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
+                    .setMessage("Remove " + who + " from the team?")
+                    .setPositiveButton("Remove", (d, x) -> {
+                        List<Team.Set> t = h.team();
+                        if (index < t.size()) t.remove(index);
+                        h.commit(t);
+                        h.done();
+                    })
+                    .setNegativeButton("Cancel", null).show();
+        });
+        rm.setTextColor(Emerald.ERR);
+        h.addWin(rm, 12);
     }
 
     private void save() { h.commit(team); }

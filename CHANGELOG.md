@@ -18,6 +18,21 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.47.0
+
+- Navigation: four tabs at the bottom, Battle, Teams, History and More. Pages you go into have a back arrow at the top left; the separate Back and Done buttons are gone.
+  - More holds Options, Account, Trainer card, Replays, and Chat and log.
+  - Page titles are plain text at the same place on every page.
+- Home, rearranged to fit one screen:
+  - Your name with the connection in words (Online, Offline · reconnecting, Not signed in).
+  - The team in use as a card; tap it to choose another.
+  - Formats show a rating only once you have one. The format you played last is the filled one.
+  - Tapping a format while offline says so.
+- Teams: tap a team to edit it; "Use" makes another team the one in use. New team and Paste float above the tabs. Back up and Restore are in the ⋮ menu.
+- Options: each section's settings share one card, and explanations sit on a second line under the title.
+- Account: Sign in is the main button; the password help is its own line.
+- Pokémon editor: the Done button is gone (changes are already saved to the team), and Remove from team asks first.
+
 ## 0.46.0
 
 - Battle screen, rearranged so the battle log is always easy to read. The battle scene is unchanged.

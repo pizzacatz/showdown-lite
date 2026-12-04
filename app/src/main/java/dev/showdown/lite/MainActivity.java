@@ -80,7 +80,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9;
+    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9, M_MORE = 10;
     private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
@@ -97,6 +97,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private int timerWarned = Integer.MAX_VALUE, timerWarnRqid = -1;
     private EditText teamNameIn;
     private TextView doneBtn;
+    private ImageView overlayBack;
+    private LinearLayout navBar, optGroup;
     private String searchingFmt;
     private long searchStart;
     private int editIndex = -1;
@@ -174,11 +176,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         home.setBackgroundColor(Emerald.BG);
         pinBar.setBackgroundColor(Emerald.BG);
         footBar.setBackgroundColor(Emerald.BG);
+        if (navBar != null) navBar.setBackgroundColor(Emerald.dark ? Emerald.WIN : Emerald.NAVY);
         overlayBox.setBackgroundColor(Emerald.BG);
         overlayTitle.setTextColor(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
         loginInfo.setTextColor(Emerald.ERR);
         doneBtn.setBackground(Emerald.button(Emerald.WIN));
         doneBtn.setTextColor(Emerald.TTL);
+        if (overlayBack != null) overlayBack.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
         for (EditText e : new EditText[]{nameIn, passIn, overlaySearch, teamIn}) {
             e.setBackground(Emerald.field());
             e.setTextColor(Emerald.TTL);
@@ -304,7 +308,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
         if (battle == null && homeMode != M_HOME) {
-            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS || homeMode == M_HISTORY ? M_ACCOUNT : M_HOME);
+            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_CARD || homeMode == M_REPLAYS || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME);
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -761,6 +765,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void search(String fmt) {
         lastFormat = fmt;
+        prefs.edit().putString("lastFormat", fmt).apply(); // Home marks it "Last played"
         if (!named) {
             if (challstr == null) { notice("Still connecting. The dot turns green when it's ready."); return; }
             pendingSearch = fmt;
@@ -901,7 +906,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             fw.addView(Emerald.dim(this, "Tap a friend to challenge them in the format above. Hold to remove.", 12), Views.full(-1, 8));
         }
         addWin(fw, 12);
-        addWin(winButton("Back", v -> go(M_HOME)), 12);
     }
 
     private List<String> namesOf(List<String> fmts) {
@@ -1298,6 +1302,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         footBar.setVisibility(View.GONE);
         home.addView(footBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
+        // The four top-level pages. Hidden on pages you go into (they have a back arrow instead).
+        navBar = new LinearLayout(this);
+        navBar.setOrientation(LinearLayout.HORIZONTAL);
+        navBar.setBackgroundColor(Emerald.dark ? Emerald.WIN : Emerald.NAVY);
+        navBar.setPadding(dp(4), dp(2), dp(4), dp(2));
+        home.addView(navBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+
         // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
         nameIn = field("Username", false);
         passIn = field("Password (optional)", true);
@@ -1398,19 +1409,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildOverlay() {
         overlayBox = new LinearLayout(this);
         overlayBox.setOrientation(LinearLayout.VERTICAL);
-        overlayBox.setPadding(dp(14), dp(12), dp(14), dp(8));
+        overlayBox.setPadding(dp(14), dp(10), dp(14), dp(8));
         overlayBox.setBackgroundColor(Emerald.BG);
         overlayBox.setVisibility(View.GONE);
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         overlayTitle = Views.text(this, "", 22, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
+        ImageView oback = new ImageView(this);
+        oback.setImageResource(R.drawable.ic_back);
+        oback.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
+        oback.setPadding(dp(8), dp(10), dp(8), dp(10));
+        oback.setBackground(Emerald.rowRipple());
+        oback.setContentDescription("Back");
+        oback.setOnClickListener(v -> closeOverlay());
+        overlayBack = oback;
+        head.addView(oback, new LinearLayout.LayoutParams(dp(44), dp(44)));
         head.addView(overlayTitle, Views.weight(1));
-        TextView done = winButton("Done", v -> closeOverlay());
-        doneBtn = done;
-        done.setGravity(Gravity.CENTER);
-        done.setMinHeight(dp(40));
-        head.addView(done, new LinearLayout.LayoutParams(dp(96), dp(40)));
+        doneBtn = winButton("Done", v -> closeOverlay()); // kept for the theme code; settings apply at once, so it isn't shown
         overlayBox.addView(head, Views.full(44, 0));
 
         overlaySearch = field("Search formats", false);
@@ -1490,11 +1506,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderFormatList() {
         overlayList.removeAllViews();
+        optGroup = null;
         List<String> sel = Formats.home(prefs);
 
         if (overlay != OV_PICK) {
             sectionHeader("Home screen");
-            overlayList.addView(optionRow("Formats", sel.size() + " on home  ›", null, v -> openFormatPicker()), Views.full(52, 0));
+            addOpt(optionRow("Formats", sel.size() + " on home  ›", null, v -> openFormatPicker()));
             renderOptions();
             versionFooter();
             return;
@@ -1604,12 +1621,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         sectionHeader("Replays");
         toggleRow("Save replays", "replaySave", false, "On (after each battle)", "Off", null);
-        overlayList.addView(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + "  ›", null, v -> pickReplayFolder()), Views.full(52, 6));
+        addOpt(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + "  ›", null, v -> pickReplayFolder()));
         if (ReplayFiles.tree(prefs) != null)
-            overlayList.addView(winButton("Use the app folder instead", v -> {
+            addOpt(optionRow("Use the app folder instead", null, null, v -> {
                 prefs.edit().remove("replayTree").apply();
                 renderFormatList();
-            }), Views.full(48, 6));
+            }));
         toggleRow("Upload replays", "replayUpload", false, "On (replay.pokemonshowdown.com)", "Off", null);
 
         sectionHeader("Names and chat");
@@ -1631,16 +1648,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** Which build this is (versions and changes: CHANGELOG.md in the repo). */
     private void versionFooter() {
         sectionHeader("About");
-        LinearLayout w = Emerald.win(this);
-        w.addView(Emerald.title(this, "Showdown Lite " + appVersion(), 15));
-        w.addView(Emerald.dim(this, "Changes per version: CHANGELOG.md in the repository", 13), Views.full(-1, 4));
-        overlayList.addView(w, Views.full(-1, 6));
-        if (update != null) overlayList.addView(updateWindow(), Views.full(-1, 6));
-        else overlayList.addView(optionRow("Check for updates", updateStatus != null ? updateStatus : "", null,
-                v -> checkForUpdate(true)), Views.full(52, 6));
+        View about = optionRow("Showdown Lite (changes per version: CHANGELOG.md in the repository)", appVersion(), null, null);
+        about.setClickable(false);
+        addOpt(about);
+        if (update != null) addOpt(updateWindow());
+        else addOpt(optionRow("Check for updates", updateStatus != null ? updateStatus : "", null,
+                v -> checkForUpdate(true)));
         toggleRow("Check on start", "autoUpdate", true, "On (once an hour at most)", "Off", null);
         String um = Dex.usageMonth();
-        overlayList.addView(optionRow("Usage stats" + (um.isEmpty() ? "" : " (" + um + ")"),
+        addOpt(optionRow("Usage stats" + (um.isEmpty() ? "" : " (" + um + ")"),
                 usageStatus != null ? usageStatus : "Check for newer", null, v -> {
                     usageStatus = "Checking…";
                     renderFormatList();
@@ -1649,7 +1665,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         prefs.edit().putLong("usageCheckedAt", System.currentTimeMillis()).apply();
                         if (overlay != OV_NONE) renderFormatList();
                     }));
-                }), Views.full(52, 6));
+                }));
     }
 
     private String usageStatus;
@@ -1669,35 +1685,63 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean v = opt(key, def);
         // On/Off settings get a switch; two-way choices (Dark/Light, Show/Hide…) show the current value.
         boolean isSwitch = on.startsWith("On") && off.startsWith("Off");
-        overlayList.addView(optionRow(label, isSwitch ? null : (v ? on : off), isSwitch ? v : null, x -> {
+        addOpt(optionRow(label, isSwitch ? null : (v ? on : off), isSwitch ? v : null, x -> {
             prefs.edit().putBoolean(key, !opt(key, def)).apply();
             if (after != null) after.run();
             renderFormatList();
             refresh();
-        }), Views.full(52, 6));
+        }));
     }
 
     private void volumeRow(String label, String key) {
         int v = prefs.getInt(key, 0);
-        overlayList.addView(optionRow(label, v == 0 ? "Off" : v + "%", null, x -> {
+        addOpt(optionRow(label, v == 0 ? "Off" : v + "%", null, x -> {
             prefs.edit().putInt(key, (prefs.getInt(key, 0) + 25) % 125).apply();
             sendSceneOpts();
             renderFormatList();
-        }), Views.full(52, 6));
+        }));
     }
 
-    /** A settings row: label on the left; a value (or a switch, when on != null) on the right. */
+    /** Adds a settings row to the current section's card (rows share one card, split by thin lines). */
+    private void addOpt(View row) {
+        if (optGroup == null) { overlayList.addView(row, Views.full(-1, 6)); return; }
+        addRow(optGroup, row);
+    }
+
+    /**
+     * A settings row: label on the left; a value (or a switch, when on != null) on the right. A label
+     * written "Title (explanation)" shows the explanation as a smaller second line.
+     */
     private View optionRow(String label, String value, Boolean on, View.OnClickListener l) {
+        String sub = "";
+        java.util.regex.Matcher pm = java.util.regex.Pattern.compile("^(.*?) \\((.*)\\)$").matcher(label);
+        if (pm.find()) { label = pm.group(1); sub = pm.group(2); sub = Character.toUpperCase(sub.charAt(0)) + sub.substring(1); }
         LinearLayout r = Emerald.hrow(this);
-        r.setBackground(Emerald.button(Emerald.BTN));
-        r.setPadding(dp(16), 0, dp(14), 0);
-        TextView t = Views.text(this, label, 15, Emerald.TTL, true);
-        r.addView(t, textWeight());
+        r.setBackground(Emerald.rowRipple());
+        r.setPadding(dp(16), dp(8), dp(14), dp(8));
+        r.setMinimumHeight(dp(52));
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView t = Views.text(this, label, 15, Emerald.TTL, false);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(t);
+        if (!sub.isEmpty()) {
+            TextView st = Emerald.dim(this, sub, 12.5f);
+            st.setSingleLine(false);
+            st.setMaxLines(2);
+            col.addView(st, Views.full(-1, 2));
+        }
+        r.addView(col, textWeight());
         if (on != null) {
-            r.addView(Emerald.toggle(this, on), new LinearLayout.LayoutParams(dp(38), dp(22)));
+            LinearLayout.LayoutParams tl = new LinearLayout.LayoutParams(dp(38), dp(22));
+            tl.leftMargin = dp(10);
+            r.addView(Emerald.toggle(this, on), tl);
         } else if (value != null) {
-            TextView v = Views.text(this, value, 14, Emerald.dark ? Emerald.DIM : Emerald.VAL, true);
+            // The same "(explanation)" rule for a value: "On (starts it every battle)" shows just "On".
+            int par = value.indexOf(" (");
+            TextView v = Views.text(this, par > 0 ? value.substring(0, par) : value, 14, Emerald.DIM, false);
             v.setGravity(Gravity.END);
+            v.setPadding(dp(10), 0, 0, 0);
             r.addView(v);
         }
         r.setClickable(true);
@@ -1707,10 +1751,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void sectionHeader(String s) {
-        TextView t = Views.text(this, s.toUpperCase(), 12, Emerald.NAVY, true);
+        TextView t = Views.text(this, s.toUpperCase(), 11.5f, Emerald.NAVY, true);
         t.setLetterSpacing(0.09f);
-        t.setPadding(dp(2), dp(14), 0, dp(2));
+        t.setPadding(dp(4), dp(16), 0, dp(4));
         overlayList.addView(t, Views.full(-1, 0));
+        if (overlay != OV_PICK) { // Options: this section's rows go in one card
+            optGroup = groupCard();
+            overlayList.addView(optGroup, Views.full(-1, 0));
+        }
     }
 
     private TextView formatRow(String label, boolean selected, View.OnClickListener l) {
@@ -1785,7 +1833,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("Back");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
-            topBtn.setOnClickListener(v -> go(M_HOME));
+            topBtn.setOnClickListener(v -> go(M_MORE));
         } else if (battle != null && !battle.ended) {
             topBtn.setVisibility(View.VISIBLE);
             // Forfeit is in a menu, not a button: it is rarely wanted and easy to hit by mistake.
@@ -1863,11 +1911,111 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_REPLAYS: buildReplays(); break;
                 case M_HISTORY: buildHistory(); break;
                 case M_CHALLENGE: buildChallenge(); break;
+                case M_MORE: buildMore(); break;
                 default: buildMenu();
             }
             builtMode = homeMode;
             builtNamed = named;
         }
+        updateNav();
+    }
+
+    /** The bottom tabs: Battle, Teams, History, More. */
+    private void updateNav() {
+        boolean top = homeMode == M_HOME || homeMode == M_TEAMS || homeMode == M_HISTORY || homeMode == M_MORE;
+        navBar.setVisibility(top ? View.VISIBLE : View.GONE);
+        navBar.removeAllViews();
+        if (!top) return;
+        navBar.addView(navButton(R.drawable.ic_battle, "Battle", homeMode == M_HOME, v -> go(M_HOME)), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_teams, "Teams", homeMode == M_TEAMS, v -> { pickingTeam = false; go(M_TEAMS); }), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_history, "History", homeMode == M_HISTORY, v -> go(M_HISTORY)), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_more, "More", homeMode == M_MORE, v -> go(M_MORE)), Views.weight(1));
+    }
+
+    private View navButton(int icon, String label, boolean on, View.OnClickListener l) {
+        int col = Emerald.dark ? (on ? Emerald.VAL : Emerald.DIM) : (on ? 0xFFFFFFFF : 0xFFB9BEE8);
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, dp(6), 0, dp(5));
+        b.setBackground(Emerald.rowRipple());
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(icon);
+        ic.setColorFilter(col);
+        b.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView t = Views.text(this, label, 11.5f, col, on);
+        t.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+        tp.topMargin = dp(2);
+        b.addView(t, tp);
+        b.setContentDescription(label + (on ? ", selected" : ""));
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        b.setMinimumHeight(dp(52));
+        return b;
+    }
+
+    /** A card that holds rows separated by thin lines (addRow). */
+    private LinearLayout groupCard() {
+        LinearLayout g = new LinearLayout(this);
+        g.setOrientation(LinearLayout.VERTICAL);
+        g.setBackground(Emerald.window(Emerald.dark ? Emerald.BTN : Emerald.WIN));
+        if (!Emerald.dark) g.setPadding(dp(6), dp(6), dp(6), dp(6)); // inside the light theme's frame
+        return g;
+    }
+
+    private void addRow(LinearLayout group, View row) {
+        if (group.getChildCount() > 0) {
+            View d = new View(this);
+            d.setBackgroundColor(Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
+            LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
+            dl.leftMargin = dp(16);
+            group.addView(d, dl);
+        }
+        group.addView(row, Views.full(-1, 0));
+    }
+
+    /** A row for a group card: a title, an optional second line, an optional value, and a chevron when it opens something. */
+    private LinearLayout listRow(String title, String sub, String value, View.OnClickListener l) {
+        LinearLayout r = Emerald.hrow(this);
+        r.setPadding(dp(16), dp(8), dp(12), dp(8));
+        r.setMinimumHeight(dp(52));
+        r.setBackground(Emerald.rowRipple());
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        TextView t = Views.text(this, title, 15, Emerald.TTL, false);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        col.addView(t);
+        if (sub != null && !sub.isEmpty()) col.addView(Emerald.dim(this, sub, 12.5f), Views.full(-1, 2));
+        r.addView(col, textWeight());
+        if (value != null && !value.isEmpty()) {
+            TextView v = Emerald.dim(this, value, 13.5f);
+            v.setPadding(dp(8), 0, 0, 0);
+            r.addView(v);
+        }
+        if (l != null) {
+            TextView ch = Views.text(this, "›", 20, Emerald.DIM, false);
+            ch.setPadding(dp(8), 0, 0, dp(2));
+            r.addView(ch);
+            r.setClickable(true);
+            r.setOnClickListener(l);
+        }
+        return r;
+    }
+
+    /** More: everything that isn't Battle, Teams or History. */
+    private void buildMore() {
+        pageHeader("More", "");
+        LinearLayout g = groupCard();
+        addRow(g, listRow("Options", "", "", v -> openFormats()));
+        addRow(g, listRow("Account", "", named ? shownName(username) : "Not signed in", v -> go(M_ACCOUNT)));
+        addRow(g, listRow("Trainer card", "", "", v -> go(M_CARD)));
+        addRow(g, listRow("Replays", "", "", v -> go(M_REPLAYS)));
+        addRow(g, listRow("Chat and log", "", "", v -> go(M_LOG)));
+        addWin(g, 10);
+        TextView ver = Emerald.dim(this, "Showdown Lite " + appVersion(), 12.5f);
+        ver.setPadding(dp(4), 0, 0, 0);
+        homeCol.addView(ver, Views.full(-1, 14));
     }
 
     private void addWin(View v, int topMarginDp) {
@@ -1910,42 +2058,51 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Teams.T team = Teams.current(prefs);
         String shown = homeName();
         String me = shown == null ? "" : Login.toId(shown);
+        if (update != null) addWin(updateWindow(), 0);
 
-        // ---- BATTLE: biggest, first, and the status panel ----
-        LinearLayout bw = Emerald.win(this);
+        // ---- who you are, and the connection in words ----
         LinearLayout r1 = Emerald.hrow(this);
-        r1.addView(Emerald.title(this, "Battle", 24), textWeight());
+        r1.setPadding(dp(4), 0, dp(2), 0);
+        r1.setBackground(Emerald.rowRipple());
         int fill = dotColor();
         int rim = fill == Emerald.DOT_GREEN ? Emerald.RIM_GREEN : fill == Emerald.DOT_GRAY ? Emerald.RIM_GRAY : Emerald.RIM_RED;
-        View dot = Emerald.dot(this, fill, rim);
-        dot.setContentDescription(statusLine());
-        r1.addView(dot, new LinearLayout.LayoutParams(dp(14), dp(14)));
-        bw.addView(r1, Views.full(34, 0));
+        r1.addView(Emerald.dot(this, fill, rim), new LinearLayout.LayoutParams(dp(12), dp(12)));
+        TextView nm = Emerald.title(this, shown != null ? shownName(shown) : "Not signed in", 18);
+        if (!Emerald.dark) nm.setTextColor(Emerald.NAVY);
+        nm.setPadding(dp(10), 0, 0, 0);
+        r1.addView(nm, textWeight());
+        String st = !connected ? "Offline · reconnecting" : named ? "Online" : shown != null ? "Signing in…" : "Not signed in";
+        int sc = !connected ? 0xFFF0655C : named ? 0xFF3FCF7A : 0xFF9AA3AE;
+        TextView pill = Views.text(this, st, 11.5f, Emerald.dark ? sc : Emerald.NAVY, true);
+        pill.setPadding(dp(9), dp(4), dp(9), dp(4));
+        pill.setBackground(Views.round(Emerald.dark ? (sc & 0x00FFFFFF) | 0x26000000 : 0x40FFFFFF, 12));
+        r1.addView(pill);
+        r1.setContentDescription(statusLine());
+        r1.setClickable(true);
+        r1.setOnClickListener(v -> go(M_ACCOUNT));
+        addWin(r1, update != null ? 8 : 0);
+        ((LinearLayout.LayoutParams) r1.getLayoutParams()).height = dp(40);
 
-        LinearLayout r2 = Emerald.hrow(this);
-        TextView pl = Emerald.label(this, "Player");
-        r2.addView(pl, new LinearLayout.LayoutParams(dp(84), LinearLayout.LayoutParams.WRAP_CONTENT));
-        TextView nm = Emerald.value(this, shown != null ? shownName(shown) : "-----", 16);
-        nm.setGravity(Gravity.END);
-        r2.addView(nm, textWeight());
-        bw.addView(r2, Views.full(28, 2));
-
-        // team in use (one team for every format that needs one)
-        LinearLayout tr = new LinearLayout(this);
-        tr.setOrientation(LinearLayout.VERTICAL);
-        tr.setBackground(Emerald.rowRipple());
-        tr.setPadding(dp(4), dp(6), dp(4), dp(6));
+        // ---- team in use (one team for every format that needs one) ----
+        LinearLayout tr = Emerald.win(this);
+        tr.setBackground(Emerald.button(Emerald.WIN));
         LinearLayout th = Emerald.hrow(this);
-        th.addView(Emerald.label(this, "Team"), new LinearLayout.LayoutParams(dp(80), LinearLayout.LayoutParams.WRAP_CONTENT));
-        th.addView(Emerald.value(this, team == null ? "None yet" : team.name, 16), textWeight());
-        th.addView(Emerald.dim(this, team == null ? "Add" : "Change", 13));
+        LinearLayout tc = new LinearLayout(this);
+        tc.setOrientation(LinearLayout.VERTICAL);
+        tc.addView(Emerald.label(this, "Team in use"));
+        tc.addView(Emerald.title(this, team == null ? "None yet. Tap to add one" : team.name, 16), Views.full(-1, 3));
+        th.addView(tc, textWeight());
+        th.addView(Views.text(this, "›", 22, Emerald.DIM, false));
         tr.addView(th, Views.full(-1, 0));
-        if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(52, 4));
+        if (team != null) tr.addView(iconRow(team.sets(), 6), Views.full(46, 6));
         tr.setClickable(true);
+        tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
         tr.setOnClickListener(v -> { pickingTeam = true; go(M_TEAMS); });
-        LinearLayout.LayoutParams tp = Views.full(-1, 4);
-        tp.setMargins(-dp(4), dp(4), -dp(4), 0);
-        bw.addView(tr, tp);
+        addWin(tr, 8);
+
+        // ---- things waiting on you: challenges, a best-of set's next game ----
+        LinearLayout bw = Emerald.win(this);
+        bw.setPadding(dp(14), dp(2), dp(14), dp(12));
 
         // incoming challenges
         if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
@@ -1970,34 +2127,22 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             bw.addView(winButton("Cancel challenge", v -> send("|/cancelchallenge " + who)), Views.full(50, 6));
         }
 
-        View div = new View(this);
-        div.setBackgroundColor(Emerald.DIVIDER);
-        bw.addView(div, Views.full(2, 10));
-        bw.addView(Emerald.label(this, "Find a match"), Views.full(-1, 10));
+        if (bw.getChildCount() > 0) addWin(bw, 8);
 
-        if (fmts.isEmpty()) bw.addView(winButton("Choose formats in Options", v -> openFormats()), Views.full(56, 8));
-        for (int fi = 0; fi < fmts.size(); fi++) bw.addView(formatButton(fmts.get(fi), team, me, fi == 0), Views.full(-1, 8));
+        TextView fl = Emerald.label(this, "Find a match");
+        if (!Emerald.dark) fl.setTextColor(Emerald.NAVY);
+        fl.setPadding(dp(4), 0, 0, 0);
+        homeCol.addView(fl, Views.full(-1, 16));
+        if (fmts.isEmpty()) addWin(winButton("Choose formats in Options", v -> openFormats()), 8);
+        // The format you played last is the filled one (the first, until you have played).
+        int hl = Math.max(0, fmts.indexOf(prefs.getString("lastFormat", "")));
+        for (int fi = 0; fi < fmts.size(); fi++) addWin(formatButton(fmts.get(fi), team, me, fi == hl), 8);
 
-        LinearLayout ch = Emerald.hrow(this);
-        ch.setBackground(Emerald.rowRipple());
-        ch.setPadding(dp(4), 0, dp(4), 0);
-        ch.addView(Emerald.title(this, "Challenge and friends", 16), textWeight());
         int nf = Friends.all(prefs).size(), on = Friends.online(prefs);
         if (nf > 0 && System.currentTimeMillis() - friendsAskedAt > 60_000) main.post(this::queryFriends); // keep "N online" fresh
-        ch.addView(Emerald.dim(this, nf == 0 ? "By name" : on > 0 ? on + " online  ›" : nf + (nf == 1 ? " friend  ›" : " friends  ›"), 13));
-        ch.setClickable(true);
-        ch.setOnClickListener(v -> openChallenge(null));
-        LinearLayout.LayoutParams cp = Views.full(44, 8);
-        cp.setMargins(-dp(4), dp(8), -dp(4), 0);
-        bw.addView(ch, cp);
-        if (update != null) addWin(updateWindow(), 0);
-        addWin(bw, update != null ? 10 : 0);
-
-        // ---- the other choices, equal size ----
-        addWin(menuWindow("Teams", "", v -> { pickingTeam = false; go(M_TEAMS); }), 12);
-        addWin(menuWindow("Options", "", v -> openFormats()), 12);
-        addWin(menuWindow("Account", "", v -> go(M_ACCOUNT)), 12);
-        addWin(menuWindow("Chat and log", "", v -> go(M_LOG)), 12);
+        LinearLayout ch = listRow("Challenge a player", nf == 0 ? "Friends or by name" : on > 0 ? on + " online" : nf + (nf == 1 ? " friend" : " friends"), "", v -> openChallenge(null));
+        ch.setBackground(Emerald.button(Emerald.BTN));
+        addWin(ch, 12);
     }
 
     /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
@@ -2014,17 +2159,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean bestOf = id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
         b.setBackground(Emerald.button(on ? Emerald.SEARCHING : bestOf ? Emerald.BESTOF : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
-        b.setMinimumHeight(dp(68));
+        b.setMinimumHeight(dp(60));
         LinearLayout left = new LinearLayout(this);
         left.setOrientation(LinearLayout.VERTICAL);
         TextView ttl = Emerald.title(this, on ? "Cancel search" : Formats.name(id), 17);
         if (dk) ttl.setTextColor(Emerald.ON_FILL);
         left.addView(ttl, Views.full(-1, 0));
         String sub = on ? Formats.name(id) + " · searching"
-                : challengeOnly ? "Challenge a player"
-                : !needsTeam ? "Brings its own team"
-                : team == null ? "No team yet: tap to add one"
-                : "With " + team.name;
+                : challengeOnly ? "Challenge only"
+                : team == null && needsTeam ? "No team yet: tap to add one"
+                : (first && id.equals(prefs.getString("lastFormat", "")) ? "Last played · " : "") + (needsTeam ? "Ladder" : "Random team");
         TextView subv = Emerald.dim(this, sub, 13);
         if (dk) subv.setTextColor(0xC8FFFFFF);
         left.addView(subv, Views.full(-1, 3));
@@ -2033,7 +2177,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout right = new LinearLayout(this);
         right.setOrientation(LinearLayout.VERTICAL);
         right.setGravity(Gravity.END);
-        TextView big = Emerald.value(this, on ? elapsed() : r != null ? String.valueOf(r.elo) : "—", 21);
+        // No rating yet: nothing on the right (a row of dashes said nothing).
+        right.setVisibility(on || r != null ? View.VISIBLE : View.GONE);
+        TextView big = Emerald.value(this, on ? elapsed() : r != null ? String.valueOf(r.elo) : "", 21);
         big.setGravity(Gravity.END);
         big.setFontFeatureSettings("tnum");
         if (dk) { big.setTextColor(Emerald.ON_FILL); big.setTypeface(Typeface.DEFAULT_BOLD); }
@@ -2055,6 +2201,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 searchingFmt = null;
                 refresh();
             } else if (challengeOnly) openChallenge(id);
+            else if (!connected) notice("Offline. Reconnecting; try again in a moment.");
             else {
                 if (searching) send("|/cancelsearch");
                 search(id);
@@ -2066,38 +2213,50 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** The page title window, with the search chip while a search is running. */
     private void pageHeader(String title, String value) { pageHeader(title, value, null); }
 
-    /** The page title window; extra (e.g. the Save button) goes at its right end. */
+    /**
+     * The page title: plain text on the background, the same on every page. Pages you go into (editors,
+     * Account, Replays…) pin it above the scrolling page with a back arrow; extra goes at its right end.
+     */
     private void pageHeader(String title, String value, View extra) {
+        boolean pushed = homeMode == M_EDIT || homeMode == M_SET || homeMode == M_ACCOUNT || homeMode == M_CARD
+                || homeMode == M_REPLAYS || homeMode == M_CHALLENGE;
+        int ink = Emerald.dark ? Emerald.TTL : Emerald.NAVY;
         LinearLayout h = Emerald.hrow(this);
-        h.setBackground(Emerald.window(Emerald.WIN));
-        h.setPadding(dp(16), 0, dp(16), 0);
-        h.setMinimumHeight(dp(54));
-        h.addView(Emerald.title(this, title, 22), textWeight());
+        h.setMinimumHeight(dp(48));
+        TextView ttl = Emerald.title(this, title, 21);
+        ttl.setTextColor(ink);
+        h.addView(ttl, textWeight());
         if (searching) {
             TextView chip = Emerald.value(this, "Searching " + elapsed(), 13);
             searchTimer = null;
             h.addView(chip);
             chip.setOnClickListener(v -> go(M_HOME));
-        } else if (!value.isEmpty()) h.addView(Emerald.value(this, value, 14));
+        } else if (!value.isEmpty()) {
+            TextView v = Emerald.dim(this, value, 13.5f);
+            if (!Emerald.dark) v.setTextColor(Emerald.NAVY);
+            h.addView(v);
+        }
         if (extra != null) {
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(40));
             p.leftMargin = dp(10);
             h.addView(extra, p);
         }
-        if (homeMode == M_EDIT || homeMode == M_SET) {
-            // Editors: the header is an app bar pinned above the scrolling page, with a back arrow.
-            TextView back = Views.text(this, "←", 22, Emerald.TTL, true);
-            back.setGravity(Gravity.CENTER);
+        if (pushed) {
+            ImageView back = new ImageView(this);
+            back.setImageResource(R.drawable.ic_back);
+            back.setColorFilter(ink);
+            back.setPadding(dp(8), dp(10), dp(8), dp(10));
             back.setBackground(Emerald.rowRipple());
             back.setContentDescription("Back");
             back.setOnClickListener(v -> onBack());
-            h.addView(back, 0, new LinearLayout.LayoutParams(dp(40), dp(44)));
-            h.setPadding(dp(6), 0, dp(12), 0);
+            h.addView(back, 0, new LinearLayout.LayoutParams(dp(44), dp(48)));
+            h.setPadding(0, 0, dp(2), 0);
             pinBar.removeAllViews();
             pinBar.addView(h, Views.full(-1, 0));
             pinBar.setVisibility(View.VISIBLE);
             return;
         }
+        h.setPadding(dp(4), 0, dp(2), 0);
         addWin(h, 0);
     }
 
@@ -2113,7 +2272,23 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamRecords = History.byTeam(prefs);
         List<Teams.T> list = Teams.all(prefs);
         int inUse = Teams.inUse(prefs);
-        pageHeader("Teams", list.size() + " on this phone");
+        // Back up and Restore are rare, so they live in the title's menu.
+        ImageView more = new ImageView(this);
+        more.setImageResource(R.drawable.ic_dots);
+        more.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
+        more.setPadding(dp(8), dp(8), dp(8), dp(8));
+        more.setBackground(Emerald.rowRipple());
+        more.setContentDescription("Back up or restore teams");
+        more.setOnClickListener(v -> {
+            android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
+            m.getMenu().add(0, 1, 0, "Back up all teams to a file");
+            m.getMenu().add(0, 2, 0, "Restore teams from a file");
+            m.setOnMenuItemClickListener(it -> { if (it.getItemId() == 1) backupTeams(); else restoreTeams(); return true; });
+            m.show();
+        });
+        LinearLayout hx = Emerald.hrow(this);
+        hx.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        pageHeader(pickingTeam ? "Choose a team" : "Teams", "", hx);
         List<View> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             Teams.T t = list.get(i);
@@ -2123,27 +2298,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.setBackground(i == inUse ? Emerald.selected(Emerald.WIN) : Emerald.button(Emerald.WIN));
             w.setPadding(dp(14), dp(10), dp(10), dp(10));
             LinearLayout top = Emerald.hrow(this);
-            TextView name = i == inUse ? Emerald.value(this, t.name, 17) : Emerald.title(this, t.name, 17);
+            TextView name = Emerald.title(this, t.name, 16.5f);
             top.addView(name, textWeight());
-            if (i == inUse) {
-                TextView use = Emerald.label(this, "In use");
-                use.setTextColor(Emerald.VAL);
-                top.addView(use);
-            }
-            TextView edit = Views.text(this, "Edit", 14, Emerald.VAL, true);
-            edit.setGravity(Gravity.CENTER);
-            edit.setPadding(dp(14), 0, dp(8), 0);
-            edit.setBackground(Emerald.rowRipple());
-            edit.setOnClickListener(v -> {
-                startEdit(idx, t.name, t.text);
-            });
-            top.addView(edit, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)));
-            w.addView(top, Views.full(40, 0));
-            w.addView(iconRow(t.sets(), 6), Views.full(52, 2));
-            int[] rec = teamRecords.get(t.name);
-            if (rec != null) w.addView(Emerald.dim(this, teamRecordText(rec), 13), Views.full(-1, 2));
-            w.setClickable(true);
-            w.setOnClickListener(v -> {
+            // "In use" is a status; "Use" on the others is a button.
+            boolean cur = i == inUse;
+            TextView pill = Views.text(this, cur ? "IN USE" : "USE", 11, cur ? Emerald.VAL : Emerald.DIM, true);
+            pill.setLetterSpacing(0.06f);
+            pill.setGravity(Gravity.CENTER);
+            pill.setPadding(dp(11), 0, dp(11), 0);
+            pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
+                    : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
+            Runnable use = () -> {
                 if (Teams.inUse(prefs) == idx) { if (pickingTeam) go(M_HOME); return; }
                 Teams.setInUse(prefs, idx);
                 if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
@@ -2152,8 +2317,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     searchingFmt = null;
                     notice("Search cancelled: the team changed, so it would have used the old one.");
                 }
-                if (pickingTeam) go(M_HOME); else refresh();
-            });
+                if (pickingTeam) go(M_HOME); else { builtMode = -1; refresh(); }
+            };
+            if (!cur) {
+                pill.setContentDescription("Use " + t.name);
+                pill.setOnClickListener(v -> use.run());
+            }
+            top.addView(pill, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26)));
+            w.addView(top, Views.full(34, 0));
+            w.addView(iconRow(t.sets(), 6), Views.full(46, 2));
+            int[] rec = teamRecords.get(t.name);
+            w.addView(Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games yet", 12.5f), Views.full(-1, 4));
+            w.setClickable(true);
+            // Coming from Home's team card, a tap chooses the team; otherwise it opens the editor.
+            w.setOnClickListener(v -> { if (pickingTeam) use.run(); else startEdit(idx, t.name, t.text); });
             addWin(w, 12);
             rows.add(w);
         }
@@ -2171,33 +2348,42 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             refresh();
         });
         if (list.size() > 1) {
-            TextView hint = Views.text(this, "Hold a team and drag to reorder.", 13, Emerald.DIM, false);
-            homeCol.addView(hint, Views.full(-1, 8));
+            TextView hint = Views.text(this, pickingTeam ? "Tap a team to use it." : "Tap a team to edit it. Hold and drag to reorder.", 12.5f, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
+            hint.setPadding(dp(4), 0, 0, 0);
+            homeCol.addView(hint, Views.full(-1, 10));
         }
         if (list.isEmpty()) {
-            TextView t = Views.text(this, "No teams yet. Make one in Showdown's teambuilder, export it, and paste it here.", 15, Emerald.NAVY, false);
+            TextView t = Views.text(this, "No teams yet. Tap New team to build one, or copy a team's Showdown text or a pokepast.es link and tap Paste.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
+            t.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(t, Views.full(-1, 14));
         }
-        TextView bh = Views.text(this, "Paste takes Showdown text or a pokepast.es link. Back up saves every team as one text file in Showdown's backup format (to your phone or Google Drive); Restore adds teams from one, here or in Showdown's teambuilder.", 13, Emerald.DIM, false);
-        homeCol.addView(bh, Views.full(-1, 14));
-        // The page's actions float at the bottom so they're reachable without scrolling past every team.
-        footBar.addView(footButton(R.drawable.ic_back, "Back", v -> go(M_HOME)), Views.weight(1));
-        footBar.addView(footButton(R.drawable.ic_add, "New", v -> startEdit(-1, "", "")), Views.weight(1));
-        footBar.addView(footButton(R.drawable.ic_paste, "Paste", v -> pasteTeam(t -> startEdit(-1, t[0], t[1]))), Views.weight(1));
-        footBar.addView(footButton(R.drawable.ic_backup, "Back up", v -> {
-            if (Teams.all(prefs).isEmpty()) { notice("No teams to back up yet."); return; }
-            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
-                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
-                    .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite teams " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt");
-            try { startActivityForResult(i, REQ_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
-        }), Views.weight(1));
-        footBar.addView(footButton(R.drawable.ic_restore, "Restore", v -> {
-            android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
-                    .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
-            try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
-        }), Views.weight(1));
+        // The two common actions float above the tabs: New is the main one.
+        footBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
+        footBar.setPadding(dp(14), dp(6), dp(14), dp(8));
+        TextView paste = winButton("Paste", v -> pasteTeam(t -> startEdit(-1, t[0], t[1])));
+        paste.setGravity(Gravity.CENTER);
+        paste.setContentDescription("Paste a team from the clipboard: Showdown text or a pokepast.es link");
+        footBar.addView(paste, new LinearLayout.LayoutParams(dp(92), dp(46)));
+        TextView nw = fillButton("+  New team", Emerald.ACCENT, v -> startEdit(-1, "", ""));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(150), dp(46));
+        np.leftMargin = dp(8);
+        footBar.addView(nw, np);
         footBar.setVisibility(View.VISIBLE);
+    }
+
+    private void backupTeams() {
+        if (Teams.all(prefs).isEmpty()) { notice("No teams to back up yet."); return; }
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
+                .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite teams " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt");
+        try { startActivityForResult(i, REQ_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
+    }
+
+    private void restoreTeams() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
+        try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
     }
 
     /** A footer bar button: an icon over a short label. */
@@ -2810,7 +2996,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String name = Team.STAT_NAMES[i] + " ";
             sb.append(name);
             sb.setSpan(new android.text.style.ForegroundColorSpan(Emerald.DIM), 0, name.length(), 0);
-            sb.setSpan(new android.text.style.RelativeSizeSpan(0.8f), 0, name.length(), 0);
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.78f), 0, name.length(), 0);
             int v0 = sb.length();
             sb.append(String.valueOf(st[i]));
             sb.setSpan(new android.text.style.ForegroundColorSpan(col), v0, sb.length(), 0);
@@ -2821,7 +3007,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 sb.setSpan(new android.text.style.ForegroundColorSpan(upS ? SetEditor.up() : SetEditor.down()), a0, sb.length(), 0);
                 sb.setSpan(new android.text.style.RelativeSizeSpan(0.7f), a0, sb.length(), 0);
             }
-            TextView cell = Views.text(this, "", 12, Emerald.TTL, false);
+            TextView cell = Views.text(this, "", 11.5f, Emerald.TTL, false); // six fit across a 360dp screen
             cell.setText(sb);
             cell.setSingleLine();
             row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
@@ -2888,16 +3074,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (loginInfo.getParent() != null) ((android.view.ViewGroup) loginInfo.getParent()).removeView(loginInfo);
             w.addView(Emerald.label(this, "Name"));
             w.addView(nameIn, Views.full(46, 6));
-            w.addView(Emerald.label(this, "Password (only for registered names)"), Views.full(-1, 12));
+            w.addView(Emerald.label(this, "Password"), Views.full(-1, 12));
             w.addView(passIn, Views.full(46, 6));
+            w.addView(Emerald.dim(this, "Leave it empty for a name that isn't registered.", 12.5f), Views.full(-1, 6));
             w.addView(loginInfo, Views.full(-1, 8));
-            w.addView(winButton("Sign in", v -> onLoginClicked()), Views.full(50, 10));
+            w.addView(fillButton("Sign in", Emerald.ACCENT, v -> onLoginClicked()), Views.full(48, 10));
         }
-        addWin(w, 12);
-        addWin(menuWindow("Trainer card", "", v -> go(M_CARD)), 12);
-        addWin(menuWindow("Match history", "", v -> go(M_HISTORY)), 12);
-        addWin(menuWindow("Replays", "", v -> go(M_REPLAYS)), 12);
-        addWin(winButton("Back", v -> go(M_HOME)), 12);
+        addWin(w, 4);
     }
 
     /** The replays page's filters: the search text and All / Won / Lost (0/1/2). */
@@ -2922,7 +3105,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeCol.addView(list, Views.full(-1, 0));
         TextView loading = Emerald.dim(this, "Loading…", 14);
         list.addView(loading, Views.full(-1, 12));
-        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
         new Thread(() -> {
             List<ReplayFiles.Item> items = ReplayFiles.list(this, prefs);
             org.json.JSONObject cache;
@@ -3049,7 +3231,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (all.isEmpty()) {
             TextView t = Views.text(this, "No battles yet. Every battle you finish from now on shows up here, with your Elo after it on rated ladders.", 15, Emerald.NAVY, false);
             homeCol.addView(t, Views.full(-1, 12));
-            addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
             return;
         }
         // Formats, most played first
@@ -3169,7 +3350,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
                 .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); builtMode = -1; refresh(); })
                 .setNegativeButton("Cancel", null).show()), 16);
-        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
     }
 
     /**
@@ -3283,7 +3463,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(row, Views.full(36, 4));
         }
         addWin(w, 12);
-        addWin(winButton("Back", v -> go(M_ACCOUNT)), 12);
     }
 
     private static LinearLayout.LayoutParams textWeight() {
