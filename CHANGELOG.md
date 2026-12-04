@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.38.0
+
+- The team editor now looks like VGC Dex's:
+  - Each Pokémon is a three-column row (sprite and name · types, item, ability · four moves), with its nature and spread underneath. Rows have a ⋮ menu: Edit, Move up/down, Remove.
+  - Every empty slot shows "+ Add member".
+  - Tap the team name in the top bar to rename it. Check team is a chip at the top.
+  - Copy, Share on pokepast.es, Duplicate and Delete are in the top bar's ⋮ menu.
+  - Type coverage and Showdown text are collapsible sections; the app remembers which are open.
+
 ## 0.37.0
 
 - Battle tooltips (long press) list stat changes, e.g. "+2 Atk (2×), −1 Spe (0.67×)", including accuracy and evasion. Showdown only shows these on the scene's status bar.
