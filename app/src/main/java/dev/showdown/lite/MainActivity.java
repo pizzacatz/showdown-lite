@@ -2312,217 +2312,81 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void buildTeamEdit() {
         List<Teams.T> list = Teams.all(prefs);
         boolean existing = editIndex >= 0 && editIndex < list.size();
-        teamNameIn = null; // the name is renamed from the app bar (VGC Dex's team editor)
-        // App bar: ←, the team name (tap to rename, pencil), Save, and an overflow menu for the rest.
-        LinearLayout title = Emerald.hrow(this);
-        TextView tn = Emerald.title(this, editName.trim().isEmpty() ? (existing ? "Team" : "New team") : editName.trim(), 20);
-        tn.setSingleLine();
-        tn.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        title.addView(tn, new LinearLayout.LayoutParams(0, -2, 1));
-        TextView pen = Views.text(this, "✎", 16, Emerald.DIM, false);
-        pen.setPadding(dp(6), 0, dp(4), 0);
-        title.addView(pen);
-        title.setBackground(Emerald.rowRipple());
-        title.setClickable(true);
-        title.setContentDescription("Rename team");
-        title.setOnClickListener(v -> renameTeam());
-        LinearLayout extra = Emerald.hrow(this);
-        extra.addView(saveIcon(), new LinearLayout.LayoutParams(-2, dp(40)));
-        TextView more = Views.text(this, "⋮", 22, Emerald.TTL, true);
-        more.setGravity(Gravity.CENTER);
-        more.setBackground(Emerald.rowRipple());
-        more.setContentDescription("More team options");
-        more.setOnClickListener(v -> teamMenu(v, existing));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(36), dp(44));
-        mp.leftMargin = dp(4);
-        extra.addView(more, mp);
-        pageHeader("", "", extra);
-        // put the tappable name where the header's (empty) title sits
-        if (pinBar.getChildCount() > 0 && pinBar.getChildAt(0) instanceof LinearLayout) {
-            LinearLayout h = (LinearLayout) pinBar.getChildAt(0);
-            for (int i = 0; i < h.getChildCount(); i++) {
-                View c = h.getChildAt(i);
-                if (c instanceof TextView && ((TextView) c).getText().length() == 0) {
-                    h.removeViewAt(i);
-                    h.addView(title, i, new LinearLayout.LayoutParams(0, dp(44), 1));
-                    break;
-                }
-            }
-        }
-
-        // Top row: Check team (a chip, as VGC Dex's validator chip) and this team's record.
-        LinearLayout top = Emerald.hrow(this);
-        TextView check = pill("✓  Check team", v -> checkTeam(teamIn.getText().toString()));
-        top.addView(check, new LinearLayout.LayoutParams(-2, dp(36)));
+        pageHeader(existing ? "Edit team" : "New team", "", saveIcon());
+        LinearLayout w = Emerald.win(this);
+        w.addView(Emerald.label(this, "Name"));
+        teamNameIn = field("Team name", false);
+        teamNameIn.setText(editName);
+        teamNameIn.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence x, int a, int b, int c) { }
+            @Override public void afterTextChanged(Editable e) { editName = e.toString(); }
+        });
+        w.addView(teamNameIn, Views.full(46, 6));
         int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).name) : null;
-        if (rec != null) {
-            TextView r = Emerald.dim(this, teamRecordText(rec), 13);
-            r.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-            top.addView(r, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        homeCol.addView(top, Views.full(-1, 2));
+        if (rec != null) w.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 6));
+        addWin(w, 12);
 
-        // The six slots: a build row per member, "+ Add member" for each empty one.
-        LinearLayout mons = new LinearLayout(this);
-        mons.setOrientation(LinearLayout.VERTICAL);
-        homeCol.addView(mons, Views.full(-1, 4));
-
-        // Type coverage and the Showdown text: collapsible sections under the slots.
-        LinearLayout cov = card(false);
-        cov.setPadding(dp(12), dp(10), dp(12), dp(10));
-        homeCol.addView(section("Type coverage", "teCov", cov, false), Views.full(-1, 16));
-        homeCol.addView(cov, Views.full(-1, 6));
+        // Pokémon: one card each, plus Add
+        LinearLayout mons = Emerald.win(this);
+        addWin(mons, 12);
+        LinearLayout cov = Emerald.win(this);
+        addWin(cov, 12);
 
         // Stat Points vs EVs is read from the text (Team.looksLikeStatPoints), with no control: Champions
         // teams are Stat Points; a classic EV team (a stat over 32 or over 66 in all) still gets the right math.
         modeUpd = null;
 
-        LinearLayout tw = card(false);
-        tw.setPadding(dp(12), dp(10), dp(12), dp(12));
+        LinearLayout tw = Emerald.win(this);
+        tw.addView(Emerald.label(this, "Showdown text"));
         if (teamIn.getParent() != null) ((android.view.ViewGroup) teamIn.getParent()).removeView(teamIn);
-        teamIn.setMinLines(8);
+        teamIn.setMinLines(10);
         teamIn.setMaxLines(Integer.MAX_VALUE); // grows with the team, so the page scrolls through all of it
-        tw.addView(teamIn, Views.full(-1, 0));
+        tw.addView(teamIn, Views.full(-1, 6));
         LinearLayout row = Emerald.hrow(this);
-        row.addView(pill("Paste", v -> pasteTeam(r -> {
+        row.addView(winButton("Paste", v -> pasteTeam(r -> {
             String t = r[1];
             editSp = Team.looksLikeStatPoints(Team.parse(t));
             teamIn.setText(t);
-            if (!r[0].isEmpty() && editName.trim().isEmpty()) { editName = r[0]; tn.setText(r[0]); }
+            if (!r[0].isEmpty() && editName.trim().isEmpty() && teamNameIn != null) teamNameIn.setText(r[0]);
             if (modeUpd != null) modeUpd.run();
-        })), new LinearLayout.LayoutParams(0, dp(36), 1));
-        LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(36), 1);
-        cp.leftMargin = dp(8);
-        row.addView(pill("Copy", v -> copyTeamText()), cp);
-        LinearLayout.LayoutParams cp2 = new LinearLayout.LayoutParams(0, dp(36), 1);
-        cp2.leftMargin = dp(8);
-        row.addView(pill("Clear", v -> teamIn.setText("")), cp2);
-        tw.addView(row, Views.full(-1, 10));
-        homeCol.addView(section("Showdown text", "teText", tw, false), Views.full(-1, 10));
-        homeCol.addView(tw, Views.full(-1, 6));
+        })), Views.weight(1));
+        LinearLayout.LayoutParams cp = Views.weight(1);
+        cp.leftMargin = dp(10);
+        row.addView(winButton("Copy", v -> {
+            android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+            if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("team", teamIn.getText().toString()));
+        }), cp);
+        LinearLayout.LayoutParams cp2 = Views.weight(1);
+        cp2.leftMargin = dp(10);
+        row.addView(winButton("Clear", v -> teamIn.setText("")), cp2);
+        tw.addView(row, Views.full(50, 12));
+        addWin(tw, 12);
 
-        teamInfoUpd = () -> {
-            drawMembers(mons);
-            drawCoverage(cov);
-            if (!prefs.getBoolean("teCov", false)) cov.setVisibility(View.GONE); // collapsed
-        };
+        teamInfoUpd = () -> { drawMembers(mons); drawCoverage(cov); };
         teamInfoUpd.run();
-    }
 
-    /** A collapsible section header ("▸ Type coverage"); open/closed is remembered under key. */
-    private View section(String label, String key, View body, boolean def) {
-        LinearLayout h = Emerald.hrow(this);
-        h.setPadding(dp(4), dp(6), dp(4), dp(6));
-        h.setBackground(Emerald.rowRipple());
-        TextView arrow = Views.text(this, "", 13, Emerald.dark ? Emerald.DIM : Emerald.NAVY, true);
-        h.addView(arrow, new LinearLayout.LayoutParams(dp(18), -2));
-        TextView t = Views.text(this, label.toUpperCase(java.util.Locale.ROOT), 12.5f, Emerald.dark ? Emerald.DIM : Emerald.NAVY, true);
-        t.setLetterSpacing(0.06f);
-        h.addView(t);
-        Runnable apply = () -> {
-            boolean open = prefs.getBoolean(key, def);
-            arrow.setText(open ? "▾" : "▸");
-            body.setVisibility(open && (!"teCov".equals(key) || Coverage.of(Team.parse(teamIn.getText().toString())).members > 0) ? View.VISIBLE : View.GONE);
-        };
-        h.setOnClickListener(v -> { prefs.edit().putBoolean(key, !prefs.getBoolean(key, def)).apply(); apply.run(); });
-        h.post(apply);
-        return h;
-    }
-
-    /** A rounded, thinly outlined card (VGC Dex's build rows and panels); clickable adds a touch ripple. */
-    private LinearLayout card(boolean clickable) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(Emerald.WIN);
-        g.setCornerRadius(dp(12));
-        g.setStroke(Math.max(1, dp(1)), Emerald.dark ? 0xFF2C3440 : 0xFFC9CCD8);
-        c.setBackground(clickable ? new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Emerald.dark ? 0x30FFFFFF : 0x2231527B), g, null) : g);
-        if (clickable) c.setClickable(true);
-        return c;
-    }
-
-    /** An outlined pill button (VGC Dex's chips and outlined buttons). */
-    private TextView pill(String label, View.OnClickListener l) {
-        TextView t = Views.text(this, label, 13.5f, Emerald.VAL, true);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(14), 0, dp(14), 0);
-        android.graphics.drawable.GradientDrawable g = new android.graphics.drawable.GradientDrawable();
-        g.setColor(Emerald.WIN);
-        g.setCornerRadius(dp(18));
-        g.setStroke(Math.max(1, dp(1)), Emerald.dark ? 0xFF3A4352 : 0xFFAEB6D8);
-        t.setBackground(new android.graphics.drawable.RippleDrawable(
-                android.content.res.ColorStateList.valueOf(Emerald.dark ? 0x30FFFFFF : 0x2231527B), g, null));
-        t.setOnClickListener(l);
-        return t;
-    }
-
-    private void copyTeamText() {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("team", teamIn.getText().toString()));
-        notice("Copied the team's Showdown text.");
-    }
-
-    private void renameTeam() {
-        EditText in = field("Team name", false);
-        in.setText(editName);
-        in.setSelection(in.getText().length());
-        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-        f.setPadding(dp(20), dp(8), dp(20), 0);
-        f.addView(in, new android.widget.FrameLayout.LayoutParams(-1, dp(46)));
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Rename team").setView(f)
-                .setPositiveButton("Rename", (d, x) -> {
-                    editName = in.getText().toString().trim();
-                    builtMode = -1;
-                    refresh();
-                })
-                .setNegativeButton("Cancel", null).show();
-        in.requestFocus();
-    }
-
-    /** The app bar's ⋮ menu: what used to be the buttons under the team. */
-    private void teamMenu(View anchor, boolean existing) {
-        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
-        m.getMenu().add(0, 1, 0, "Check team (is it legal for a format?)");
-        m.getMenu().add(0, 2, 0, "Copy Showdown text");
-        m.getMenu().add(0, 3, 0, "Share on pokepast.es");
-        if (existing) m.getMenu().add(0, 4, 0, "Duplicate team");
-        if (existing) m.getMenu().add(0, 5, 0, "Delete team");
-        m.setOnMenuItemClickListener(it -> {
-            switch (it.getItemId()) {
-                case 1: checkTeam(teamIn.getText().toString()); break;
-                case 2: copyTeamText(); break;
-                case 3: sharePaste(editName, teamIn.getText().toString()); break;
-                case 4: duplicateTeam(); break;
-                case 5: deleteTeam(); break;
-            }
-            return true;
-        });
-        m.show();
-    }
-
-    private void duplicateTeam() {
-        if (!persistTeam()) return; // the copy includes unsaved edits, and so does the original
-        List<Teams.T> l = Teams.all(prefs);
-        if (editIndex < 0 || editIndex >= l.size()) return;
-        Teams.T src = l.get(editIndex);
-        l.add(0, new Teams.T(src.name + " (copy)", src.text)); // the newest team goes to the top
-        Teams.save(prefs, l);
-        Teams.setInUse(prefs, Teams.inUse(prefs) + 1);
-        notice("Copied: now editing “" + src.name + " (copy)”.");
-        startEdit(0, src.name + " (copy)", src.text);
-        builtMode = -1;
-        refresh();
-    }
-
-    private void deleteTeam() {
-        List<Teams.T> list = Teams.all(prefs);
-        if (editIndex < 0 || editIndex >= list.size()) return;
-        new AlertDialog.Builder(this, Emerald.dark ? android.R.style.Theme_Material_Dialog_Alert : android.R.style.Theme_Material_Light_Dialog_Alert)
-                .setTitle("Delete team?")
-                .setMessage("“" + list.get(editIndex).name + "” will be removed.")
+        TextView save = winButton("Save team", v -> saveTeam());
+        save.setTextSize(18);
+        addWin(save, 12);
+        addWin(winButton("Check team (is it legal for a format?)", v -> checkTeam(teamIn.getText().toString())), 12);
+        addWin(winButton("Share on pokepast.es", v -> sharePaste(teamNameIn == null ? editName : teamNameIn.getText().toString(),
+                teamIn.getText().toString())), 12);
+        if (existing) addWin(winButton("Duplicate team", v -> {
+            if (!persistTeam()) return; // the copy includes unsaved edits, and so does the original
+            List<Teams.T> l = Teams.all(prefs);
+            if (editIndex < 0 || editIndex >= l.size()) return;
+            Teams.T src = l.get(editIndex);
+            l.add(0, new Teams.T(src.name + " (copy)", src.text)); // the newest team goes to the top
+            Teams.save(prefs, l);
+            Teams.setInUse(prefs, Teams.inUse(prefs) + 1);
+            notice("Copied: now editing “" + src.name + " (copy)”.");
+            startEdit(0, src.name + " (copy)", src.text);
+            builtMode = -1;
+            refresh();
+        }), 12);
+        if (existing) addWin(winButton("Delete team", v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Light_Dialog_Alert)
+                .setMessage("Delete “" + list.get(editIndex).name + "”?")
                 .setPositiveButton("Delete", (d, x) -> {
                     List<Teams.T> l2 = Teams.all(prefs);
                     if (editIndex < l2.size()) l2.remove(editIndex);
@@ -2531,7 +2395,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     if (u >= editIndex && u > 0) Teams.setInUse(prefs, u - 1);
                     go(M_TEAMS);
                 })
-                .setNegativeButton("Cancel", null).show();
+                .setNegativeButton("Cancel", null).show()), 12);
+        addWin(winButton("Back", v -> go(M_TEAMS)), 12);
     }
 
     /** Team page → Type coverage: weak / resist counts per attacking type, the main problems, and missing coverage. */
@@ -2541,7 +2406,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Coverage.Result r = Coverage.of(sets);
         if (r.members == 0) { box.setVisibility(View.GONE); return; }
         box.setVisibility(View.VISIBLE);
-        box.addView(Emerald.dim(this, "Weak / resist for each attacking type", 12));
+        box.addView(Emerald.label(this, "Type coverage · weak / resist for each attacking type"));
         for (int row = 0; row < 6; row++) {
             LinearLayout line = Emerald.hrow(this);
             for (int c = 0; c < 3; c++) {
@@ -2610,96 +2475,40 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** The team page's Pokémon cards: icon, name, item, ability, moves and final stats; tap to edit. */
-    /**
-     * The team's six slots, as VGC Dex's build rows:
-     *   [sprite]  │ TYPE TYPE     │ Move 1
-     *    Name     │ @ Item        │ Move 2
-     *             │ Ability       │ Move 3 / Move 4
-     *   ─────────────────────────────────────────
-     *   Adamant (+Atk / −SpA) · 32 Atk / 2 SpD / 32 Spe
-     * Tap a row to edit it, ⋮ for Edit / Remove, hold to drag; each empty slot is "+ Add member".
-     */
     private void drawMembers(LinearLayout box) {
         box.removeAllViews();
         List<Team.Set> sets = Team.parse(teamIn.getText().toString());
         // Text that can't be Stat Points (a stat over 32, or over 66 in all) is EVs.
         if (editSp && !Team.looksLikeStatPoints(sets)) { editSp = false; if (modeUpd != null) modeUpd.run(); }
+        box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6 · tap to edit · hold to move"));
         List<View> cards = new ArrayList<>();
-        int line = Emerald.dark ? 0xFF2C3440 : 0xFFDDDFE8;
         for (int i = 0; i < sets.size(); i++) {
             Team.Set st = sets.get(i);
             int idx = i;
-            LinearLayout card = card(true);
-            card.setPadding(dp(10), dp(10), dp(4), dp(8));
-            LinearLayout cols = Emerald.hrow(this);
-            cols.setGravity(Gravity.TOP);
-            // C1: sprite, name under it (nickname, then species)
-            LinearLayout c1 = new LinearLayout(this);
-            c1.setOrientation(LinearLayout.VERTICAL);
-            c1.setGravity(Gravity.CENTER_HORIZONTAL);
+            LinearLayout card = Emerald.hrow(this);
+            card.setBackground(Emerald.button(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN));
+            card.setPadding(dp(6), dp(8), dp(12), dp(8));
             ImageView iv = new ImageView(this);
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             Icons.load(iv, st.species);
-            c1.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(44)));
-            boolean nick = !st.name.isEmpty() && !st.name.equals(st.species);
-            TextView n1 = Views.text(this, nick ? st.name : st.species, 13.5f, Emerald.TTL, true);
-            n1.setSingleLine(); n1.setEllipsize(android.text.TextUtils.TruncateAt.END); n1.setGravity(Gravity.CENTER);
-            c1.addView(n1, Views.full(-1, 2));
-            if (nick) {
-                TextView n2 = Views.text(this, st.species, 11.5f, Emerald.DIM, false);
-                n2.setSingleLine(); n2.setEllipsize(android.text.TextUtils.TruncateAt.END); n2.setGravity(Gravity.CENTER);
-                c1.addView(n2);
-            }
-            cols.addView(c1, new LinearLayout.LayoutParams(0, -2, 5));
-            cols.addView(vline(line), new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1));
-            // C2: types, @ item, ability
-            LinearLayout c2 = new LinearLayout(this);
-            c2.setOrientation(LinearLayout.VERTICAL);
-            c2.setPadding(dp(8), 0, dp(6), 0);
-            LinearLayout types = Emerald.hrow(this);
-            Dex.Species sp = Dex.species(st.species);
-            if (sp != null) for (String t : sp.types) {
-                TextView chip = Views.text(this, t.toUpperCase(java.util.Locale.ROOT), 10, 0xFFFFFFFF, true);
-                chip.setPadding(dp(6), dp(1), dp(6), dp(1));
-                chip.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.8f), 4));
-                LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-                tp.rightMargin = dp(4);
-                types.addView(chip, tp);
-            }
-            c2.addView(types);
-            if (!st.item.isEmpty()) c2.addView(small("@ " + st.item, Emerald.TTL), Views.full(-1, 4));
-            if (!st.ability.isEmpty()) c2.addView(small(st.ability, Emerald.TTL), Views.full(-1, 2));
-            cols.addView(c2, new LinearLayout.LayoutParams(0, -2, 6));
-            cols.addView(vline(line), new LinearLayout.LayoutParams(Math.max(1, dp(1)), -1));
-            // C3: four moves, one per line
-            LinearLayout c3 = new LinearLayout(this);
-            c3.setOrientation(LinearLayout.VERTICAL);
-            c3.setPadding(dp(8), 0, 0, 0);
-            for (int k = 0; k < 4; k++) {
-                String mv = k < st.moves.size() ? st.moves.get(k) : "";
-                c3.addView(small(mv.isEmpty() ? "—" : mv, mv.isEmpty() ? Emerald.HINT : Emerald.TTL), Views.full(-1, k == 0 ? 0 : 2));
-            }
-            cols.addView(c3, new LinearLayout.LayoutParams(0, -2, 5));
-            // ⋮ slot menu
-            TextView dots = Views.text(this, "⋮", 18, Emerald.DIM, true);
-            dots.setGravity(Gravity.CENTER);
-            dots.setBackground(Emerald.rowRipple());
-            dots.setContentDescription("Slot options");
-            dots.setOnClickListener(v -> slotMenu(v, idx));
-            cols.addView(dots, new LinearLayout.LayoutParams(dp(28), dp(36)));
-            card.addView(cols);
-            // bottom strip: nature (Stat Alignment) with its stats, then the spread without zeros
-            View hl = new View(this);
-            hl.setBackgroundColor(line);
-            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1)));
-            hp.topMargin = dp(6); hp.rightMargin = dp(6);
-            card.addView(hl, hp);
-            TextView strip = Views.text(this, "", 12, Emerald.TTL, false);
-            strip.setText(stripText(st));
-            strip.setPadding(0, dp(6), dp(6), 0);
-            card.addView(strip);
+            card.addView(iv, new LinearLayout.LayoutParams(dp(52), dp(48)));
+            LinearLayout col = new LinearLayout(this);
+            col.setOrientation(LinearLayout.VERTICAL);
+            String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
+            col.addView(Emerald.title(this, nick + st.species + (st.item.isEmpty() ? "" : " @ " + st.item), 15));
+            col.addView(Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 12));
+            StringBuilder mv = new StringBuilder();
+            for (String m : st.moves) { if (mv.length() > 0) mv.append(" / "); mv.append(m); }
+            if (mv.length() > 0) col.addView(Emerald.dim(this, mv.toString(), 12));
+            Dex.Mon mon = Dex.mon(st.species);
+            if (mon != null) col.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature)), Views.full(-1, 4));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
+            lp.leftMargin = dp(8);
+            card.addView(col, lp);
+            card.addView(Views.text(this, "›", 22, Emerald.DIM, false));
+            card.setClickable(true);
             card.setOnClickListener(v -> openSet(idx));
-            box.addView(card, Views.full(-1, i == 0 ? 6 : 10));
+            box.addView(card, Views.full(-1, 8));
             cards.add(card);
         }
         DragSort.attach(box, homeScroll, cards, order -> {
@@ -2709,78 +2518,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             for (int o : order) out.add(now.get(o));
             teamIn.setText(Team.export(out)); // redraws the cards in the new order
         });
-        for (int i = sets.size(); i < 6; i++) {
-            LinearLayout add = card(true);
-            add.setGravity(Gravity.CENTER);
-            TextView t = Views.text(this, "+  Add member", 14, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
-            t.setGravity(Gravity.CENTER);
-            add.addView(t, Views.full(-1, 0));
-            add.setOnClickListener(v -> SetEditor.pickSpecies(this, editSp, name -> {
-                List<Team.Set> tm = Team.parse(teamIn.getText().toString());
+        if (sets.size() < 6) {
+            TextView add = winButton("+ Add Pokémon", v -> SetEditor.pickSpecies(this, editSp, name -> {
+                List<Team.Set> t = Team.parse(teamIn.getText().toString());
                 Team.Set ns = new Team.Set();
-                if (!tm.isEmpty()) ns.level = tm.get(0).level;
-                tm.add(ns);
-                SetEditor.newPokemon(ns, name, editSp, tm); // its most used set on Showdown
-                teamIn.setText(Team.export(tm));
-                openSet(tm.size() - 1);
+                if (!t.isEmpty()) ns.level = t.get(0).level;
+                t.add(ns);
+                SetEditor.newPokemon(ns, name, editSp, t); // its most used set on Showdown
+                teamIn.setText(Team.export(t));
+                openSet(t.size() - 1);
             }));
-            box.addView(add, Views.full(48, sets.isEmpty() && i == 0 ? 6 : 10));
+            add.setTextColor(Emerald.VAL);
+            box.addView(add, Views.full(-1, 8));
         }
-    }
-
-    private View vline(int color) {
-        View v = new View(this);
-        v.setBackgroundColor(color);
-        return v;
-    }
-
-    private TextView small(String text, int color) {
-        TextView t = Views.text(this, text, 12, color, false);
-        t.setSingleLine();
-        t.setEllipsize(android.text.TextUtils.TruncateAt.END);
-        return t;
-    }
-
-    /** "Adamant (+Atk / −SpA) · 32 Atk / 2 SpD / 32 Spe" (bold nature; stat points or EVs, zeros left out). */
-    private CharSequence stripText(Team.Set st) {
-        SpannableStringBuilder b = new SpannableStringBuilder();
-        int[] nat = Team.natureStats(st.nature);
-        String nn = st.nature.isEmpty() ? "Serious" : st.nature;
-        b.append(nat[0] > 0 ? nn + " (+" + Team.STAT_NAMES[nat[0]] + " / −" + Team.STAT_NAMES[nat[1]] + ")" : nn);
-        b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        StringBuilder sp = new StringBuilder();
-        if (st.evs != null) for (int i = 0; i < 6; i++) if (st.evs[i] > 0) {
-            if (sp.length() > 0) sp.append(" / ");
-            sp.append(st.evs[i]).append(' ').append(Team.STAT_NAMES[i]);
-        }
-        int at = b.length();
-        b.append("  ·  ");
-        b.setSpan(new ForegroundColorSpan(Emerald.DIM), at, b.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        b.append(sp.length() == 0 ? (editSp ? "(no stat points)" : "(no EVs)") : sp.toString());
-        return b;
-    }
-
-    /** A member's ⋮ menu: Edit, Move up/down, Remove. */
-    private void slotMenu(View anchor, int idx) {
-        android.widget.PopupMenu m = new android.widget.PopupMenu(this, anchor);
-        List<Team.Set> t = Team.parse(teamIn.getText().toString());
-        m.getMenu().add(0, 1, 0, "Edit");
-        if (idx > 0) m.getMenu().add(0, 2, 0, "Move up");
-        if (idx < t.size() - 1) m.getMenu().add(0, 3, 0, "Move down");
-        m.getMenu().add(0, 4, 0, "Remove from team");
-        m.setOnMenuItemClickListener(it -> {
-            List<Team.Set> now = Team.parse(teamIn.getText().toString());
-            if (idx >= now.size()) return true;
-            switch (it.getItemId()) {
-                case 1: openSet(idx); return true;
-                case 2: java.util.Collections.swap(now, idx, idx - 1); break;
-                case 3: java.util.Collections.swap(now, idx, idx + 1); break;
-                case 4: now.remove(idx); break;
-            }
-            teamIn.setText(Team.export(now));
-            return true;
-        });
-        m.show();
     }
 
     /**
