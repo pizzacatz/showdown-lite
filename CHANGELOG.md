@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.42.0
+
+- Team editor cards: the name now has its own row across the top, with the ⋮ menu.
+- Under the name are three columns:
+  - the icon;
+  - @ item, ability, a gap, then the four moves;
+  - the alignment (e.g. "Careful +SpD −SpA"), then HP to Spe.
+- Rows in the second and third columns line up, so each move sits beside a stat.
+
 ## 0.41.0
 
 - Team editor cards have three columns: the icon; name @ item, ability, nature and the four moves (one per line); then HP, Atk, Def, SpA, SpD and Spe in a column.
