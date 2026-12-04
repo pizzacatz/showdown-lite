@@ -273,6 +273,48 @@ function psRequest(r) {
   }
   B.myPokemon = ps;
 }
+/**
+ * Stat changes (Showdown shows these only on the battle scene's status bar, not in its tooltips): each
+ * stage with its multiplier, and for an opposing Pokémon, its speed range after them (and paralysis).
+ * Your own Pokémon's exact modified stats come from Showdown's own "(After stat modifiers:)" line.
+ */
+var STAT_SHORT = {atk: 'Atk', def: 'Def', spa: 'SpA', spd: 'SpD', spe: 'Spe', accuracy: 'Accuracy', evasion: 'Evasion', spc: 'Spc'};
+function stageMult(n, accEva) {
+  var b = accEva ? 3 : 2;
+  return n >= 0 ? (b + n) / b : b / (b - n);
+}
+function boostsHtml(poke, foe) {
+  if (!poke || !poke.boosts) return '';
+  var parts = [], k;
+  for (k in STAT_SHORT) {
+    var n = poke.boosts[k];
+    if (!n) continue;
+    var m = stageMult(n, k === 'accuracy' || k === 'evasion');
+    var mt = (Math.round(m * 100) / 100) + '\u00d7';
+    parts.push('<strong class="' + (n > 0 ? 'stat-boosted' : 'stat-lowered') + '">' + (n > 0 ? '+' : '\u2212') + Math.abs(n) + ' ' + STAT_SHORT[k] + '</strong> <small>(' + mt + ')</small>');
+  }
+  var buf = parts.length ? '<p><small>Stat changes: </small>' + parts.join(', ') + '</p>' : '';
+  if (foe && B.gen >= 3 && (poke.boosts.spe || (poke.status === 'par' && B.gen >= 7))) {
+    try {
+      var r = B.scene.tooltips.getSpeedRange(poke), f = function (v) {
+        if (poke.boosts.spe) v = Math.floor(v * stageMult(poke.boosts.spe));
+        if (poke.status === 'par') v = Math.floor(v / 2);
+        return v;
+      };
+      buf += '<p><small>Spe </small>' + f(r.min) + ' to ' + f(r.max) + ' <small>(after ' +
+        (poke.boosts.spe && poke.status === 'par' ? 'stat changes and paralysis' : poke.boosts.spe ? 'stat changes' : 'paralysis') +
+        '; before items, abilities and Tailwind)</small></p>';
+    } catch (e) {}
+  }
+  return buf;
+}
+function withBoosts(html, poke, foe) {
+  var add = boostsHtml(poke, foe);
+  if (!add || !html) return html;
+  var at = html.lastIndexOf('<p class="tooltip-section">');
+  if (at < 0) at = html.lastIndexOf('</div>');
+  return at < 0 ? html + add : html.slice(0, at) + add + html.slice(at);
+}
 /** Tooltip HTML for the element under (x, y) in page pixels, or null. */
 function psTip(x, y) {
   if (!B || !B.scene || !B.scene.tooltips) return null;
@@ -288,7 +330,7 @@ function psTip(x, y) {
       for (var i = 0; i < B.myPokemon.length; i++) {
         var sp = B.myPokemon[i];
         if (sp.ident === poke.ident || (sp.speciesForme && sp.speciesForme === poke.speciesForme)) {
-          return '<div class="tooltip tooltip-pokemon">' + tt.showPokemonTooltip(poke, sp) + '</div>';
+          return withBoosts('<div class="tooltip tooltip-pokemon">' + tt.showPokemonTooltip(poke, sp) + '</div>', poke, false);
         }
       }
     }
@@ -296,12 +338,20 @@ function psTip(x, y) {
   try {
     if (tt.showTooltip(el) && BattleTooltips.elem) html = BattleTooltips.elem.outerHTML;
   } catch (e) {}
+  try { // your own active Pokémon: its stat stages too (accuracy and evasion aren't in Showdown's stat line)
+    var o = (el.dataset.tooltip || '').split('|');
+    if (html && o[0] === 'activepokemon') {
+      var os = B.sides[(+B.viewpointSwitched) ^ (+o[1])];
+      if (os === B.mySide) html = withBoosts(html, os.active[+o[2]], false);
+    }
+  } catch (e) {}
   try { // an opposing Pokémon: tell the app its species, which adds Showdown's usage stats for it
     var f = (el.dataset.tooltip || '').split('|');
     // as in BattleTooltips: an active slot's side index is relative to the viewpoint, a team icon's isn't
     var fs = f[0] === 'activepokemon' ? B.sides[(+B.viewpointSwitched) ^ (+f[1])] : B.sides[+f[1]];
     if (html && fs && fs !== B.mySide && (f[0] === 'pokemon' || f[0] === 'activepokemon')) {
       var fp = f[0] === 'pokemon' ? fs.pokemon[+f[2]] : fs.active[+f[2]];
+      if (fp && f[3] !== 'illusion') html = withBoosts(html, fp, true);
       if (fp && f[3] !== 'illusion') html += '<!--foe:' + (fp.speciesForme || fp.species || '').replace(/-->/g, '') + '-->';
     }
   } catch (e) {}

@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.37.0
+
+- Battle tooltips (long press) list stat changes, e.g. "+2 Atk (2×), −1 Spe (0.67×)", including accuracy and evasion. Showdown only shows these on the scene's status bar.
+- An opposing Pokémon's tooltip also gives its speed range after stat changes and paralysis.
+- Your own Pokémon still show Showdown's exact "(After stat modifiers:)" stats.
+
 ## 0.36.0
 
 - Teams: new, pasted, duplicated and restored teams go to the top of the list (you can still drag to reorder).
