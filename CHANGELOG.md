@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.48.1
+
+- Battle: the Mega / Tera chip no longer gains a tick when it is on. The tick made the chip wider and resized the Left and Right chips; the colour change alone shows it is on.
+
 ## 0.48.0
 
 - Dialogs and menus are the app's own: a sheet that slides up from the bottom, in the app's colours, in place of Android's grey dialogs and popup menus. Buttons that remove, delete or forfeit are red.

@@ -3793,7 +3793,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView gchip = null;
         if (gimmickCmd != null && !anyGimmickPicked() && !showSwitch) {
             int col = gimmickCmd.equals("terastallize") ? Dex.typeColor(tera) : 0xFF9B59D0;
-            gchip = Views.text(this, (gimmick ? "✓ " : "") + gimmickLabel, 12.5f, gimmick ? Color.WHITE : lighten(col), true);
+            gchip = Views.text(this, gimmickLabel, 12.5f, // no tick when on: it widened the chip and shrank the Left / Right chips
+                    gimmick ? Color.WHITE : lighten(col), true);
             gchip.setGravity(Gravity.CENTER);
             gchip.setSingleLine();
             gchip.setPadding(dp(11), 0, dp(11), 0);
