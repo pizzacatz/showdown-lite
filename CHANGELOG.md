@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.43.0
+
+- Team editor cards are back to the compact 0.40.0 layout: name @ item, ability · nature and moves, then the stats in two rows.
+- Kept from 0.41.0: every stat raised by Stat Points/EVs or by the nature is green, and only the nature's two stats get an arrow.
+
 ## 0.42.0
 
 - Team editor cards: the name now has its own row across the top, with the ⋮ menu.
