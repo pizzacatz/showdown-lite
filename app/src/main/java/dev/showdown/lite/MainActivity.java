@@ -91,7 +91,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private ScrollView homeScroll;
     private TextView searchTimer;
     /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
-    private TextView turnTimer;
+    private TextView timerPill, logToggle;
+    private LinearLayout logHead;
+    private boolean logFull; // the log covers the battle controls ("Full log")
     private int timerWarned = Integer.MAX_VALUE, timerWarnRqid = -1;
     private EditText teamNameIn;
     private TextView doneBtn;
@@ -1096,10 +1098,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Battle b = battle;
         int left = b == null ? -1 : b.timeLeft();
         boolean choosing = left >= 0 && b.request != null && !b.request.optBoolean("wait") && !b.waiting;
-        if (turnTimer != null) {
-            turnTimer.setText(timerText(left));
-            turnTimer.setTextColor(left <= 30 ? 0xFFE5484D : C_TEXT);
-        }
+        updateTimerPill();
         if (!choosing) return;
         if (b.rqid != timerWarnRqid) { timerWarnRqid = b.rqid; timerWarned = Integer.MAX_VALUE; }
         for (int at : new int[]{30, 10}) {
@@ -1112,7 +1111,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private static String timerText(int left) {
-        return "⏱ " + (left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60) + " left this turn";
+        return (left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60);
+    }
+
+    /** The turn's countdown, in the battle header (red under 30 seconds). Hidden when there is no timer. */
+    private void updateTimerPill() {
+        if (timerPill == null) return;
+        Battle b = battle;
+        int left = b == null || overlay != OV_NONE ? -1 : b.timeLeft();
+        timerPill.setVisibility(left >= 0 ? View.VISIBLE : View.GONE);
+        if (left < 0) return;
+        timerPill.setText(timerText(left));
+        timerPill.setTextColor(left <= 30 ? 0xFFFF8A80 : C_TEXT);
+        timerPill.setBackground(Views.round(left <= 30 ? 0xFF4A1F1D : C_BTN, 13));
     }
 
     @SuppressWarnings("deprecation")
@@ -1156,6 +1167,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         status.setGravity(Gravity.CENTER_VERTICAL);
         status.setEllipsize(TextUtils.TruncateAt.END);
         top.addView(status, Views.weight(1));
+        timerPill = Views.text(this, "", 13, C_TEXT, true);
+        timerPill.setGravity(Gravity.CENTER);
+        timerPill.setPadding(dp(9), 0, dp(9), 0);
+        timerPill.setBackground(Views.round(C_BTN, 13));
+        timerPill.setVisibility(View.GONE);
+        timerPill.setContentDescription("Time left this turn");
+        LinearLayout.LayoutParams tpl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26));
+        tpl.rightMargin = dp(8);
+        top.addView(timerPill, tpl);
         topBtn = Views.text(this, "", 14, Color.WHITE, true);
         topBtn.setGravity(Gravity.CENTER);
         topBtn.setPadding(dp(14), 0, dp(14), 0);
@@ -1182,9 +1202,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logScroll.setFocusable(false);
         logScroll.setBackgroundColor(PsLog.BG); // Showdown's dark log
         logScroll.setFillViewport(true);
-        logView = Views.text(this, "", 13.5f, PsLog.TEXT, false);
-        logView.setPadding(dp(12), dp(8), dp(12), dp(8));
-        logView.setLineSpacing(dp(2), 1f);
+        logView = Views.text(this, "", 12.5f, PsLog.TEXT, false);
+        logView.setPadding(dp(12), dp(4), dp(12), dp(6));
+        logView.setLineSpacing(dp(1.5f), 1f);
         logView.setText("", TextView.BufferType.EDITABLE);
         logScroll.addView(logView);
         // After every layout pass, pin the log to the bottom unless the user scrolled up.
@@ -1206,13 +1226,28 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             logTouching = a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE;
             return false;
         });
+        // "BATTLE LOG" with a toggle that lets the log cover the battle controls.
+        logHead = new LinearLayout(this);
+        logHead.setGravity(Gravity.CENTER_VERTICAL);
+        logHead.setPadding(dp(12), dp(2), dp(4), 0);
+        logHead.setBackgroundColor(PsLog.BG);
+        TextView lhl = Views.text(this, "BATTLE LOG", 10.5f, C_DIM, true);
+        lhl.setLetterSpacing(0.09f);
+        logHead.addView(lhl, wrapWeight());
+        logToggle = Views.text(this, "Full log", 12.5f, C_DIM, false);
+        logToggle.setGravity(Gravity.CENTER);
+        logToggle.setPadding(dp(12), 0, dp(10), 0);
+        logToggle.setBackground(Views.ripple(C_PANEL, 8));
+        logToggle.setOnClickListener(v -> { logFull = !logFull; refresh(); });
+        logHead.addView(logToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24)));
+        root.addView(logHead, Views.full(-1, 0));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0);
         lp.weight = 1;
         root.addView(logScroll, lp);
 
         chatRow = new LinearLayout(this);
         chatRow.setBackgroundColor(C_PANEL);
-        chatRow.setPadding(dp(8), dp(6), dp(8), dp(6));
+        chatRow.setPadding(dp(8), dp(4), dp(8), dp(4));
         chatRow.setGravity(Gravity.CENTER_VERTICAL);
         chatIn = new EditText(this);
         chatIn.setHint("Chat or /command");
@@ -1222,13 +1257,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         chatIn.setSingleLine();
         chatIn.setImeOptions(EditorInfo.IME_ACTION_SEND);
         chatIn.setBackground(Views.round(0xFF0F1115, 8));
-        chatIn.setPadding(dp(10), dp(8), dp(10), dp(8));
+        chatIn.setPadding(dp(10), dp(6), dp(10), dp(6));
         chatIn.setOnEditorActionListener((v, id, ev) -> { sendChat(); return true; });
         chatRow.addView(chatIn, Views.weight(1));
         TextView sendBtn = Views.button(this, "Send", C_BTN, v -> sendChat());
-        sendBtn.setMinHeight(dp(40));
+        sendBtn.setMinHeight(dp(36));
         sendBtn.setTextSize(14);
-        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40));
+        LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
         sp.leftMargin = dp(6);
         chatRow.addView(sendBtn, sp);
         root.addView(chatRow, Views.full(-1, 0));
@@ -1355,7 +1390,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
-        controls.setPadding(dp(8), dp(4), dp(8), dp(6));
+        controls.setPadding(dp(8), 0, dp(8), dp(2));
         battleView.addView(controls, Views.full(-1, 0));
     }
 
@@ -1712,6 +1747,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         overlayBox.setVisibility(ov ? View.VISIBLE : View.GONE);
         boolean logWasHidden = logScroll.getVisibility() != View.VISIBLE;
         logScroll.setVisibility(inBattle || logMode ? View.VISIBLE : View.GONE);
+        logHead.setVisibility(inBattle ? View.VISIBLE : View.GONE);
+        if (!inBattle) logFull = false;
+        logToggle.setText(logFull ? "Close log" : "Full log");
+        controls.setVisibility(logFull ? View.GONE : View.VISIBLE);
         if (logWasHidden && (inBattle || logMode)) {
             // It was hidden while text arrived: re-measure, then show the newest lines.
             logStick = true;
@@ -1730,12 +1769,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         SpannableStringBuilder s = new SpannableStringBuilder("● ");
         s.setSpan(new ForegroundColorSpan(dotColor()), 0, 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         if (!connected) s.append("Connecting…");
+        else if (battle != null && !battle.foe().name.isEmpty()) s.append("vs ").append(battle.foe().name); // the opponent leads in a battle
         else s.append(username.isEmpty() ? "Showdown Lite" : shownName(username));
         if (battle != null) {
             if (battle.isBestOf()) s.append("  ·  Game ").append(String.valueOf(battle.game)).append(" of ").append(String.valueOf(battle.bestOf));
             if (battle.turn > 0) s.append("  ·  Turn ").append(String.valueOf(battle.turn));
-            if (!battle.foe().name.isEmpty()) s.append("  ·  vs ").append(battle.foe().name);
         } else if (searching) s.append("  ·  Searching…");
+        updateTimerPill();
         status.setText(s);
         status.setTextColor(connected ? C_TEXT : C_DIM);
 
@@ -1748,12 +1788,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setOnClickListener(v -> go(M_HOME));
         } else if (battle != null && !battle.ended) {
             topBtn.setVisibility(View.VISIBLE);
-            topBtn.setText("Forfeit");
-            topBtn.setBackground(Views.ripple(C_RED, 8));
-            topBtn.setOnClickListener(v -> new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
-                    .setMessage("Forfeit this battle?")
-                    .setPositiveButton("Forfeit", (d, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
-                    .setNegativeButton("Cancel", null).show());
+            // Forfeit is in a menu, not a button: it is rarely wanted and easy to hit by mistake.
+            topBtn.setText("⋮");
+            topBtn.setContentDescription("Battle menu");
+            topBtn.setBackground(Views.ripple(C_BTN, 8));
+            topBtn.setOnClickListener(v -> {
+                android.widget.PopupMenu m = new android.widget.PopupMenu(this, v);
+                m.getMenu().add(0, 1, 0, "Forfeit");
+                m.getMenu().add(0, 2, 0, "Options");
+                m.setOnMenuItemClickListener(it -> {
+                    if (it.getItemId() == 2) { openFormats(); return true; }
+                    new AlertDialog.Builder(this, android.R.style.Theme_Material_Dialog_Alert)
+                            .setMessage("Forfeit this battle?")
+                            .setPositiveButton("Forfeit", (d, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
+                            .setNegativeButton("Cancel", null).show();
+                    return true;
+                });
+                m.show();
+            });
         } else if (battle != null) {
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("Leave");
@@ -3339,6 +3391,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void resetPicksIfNewRequest() {
         if (battle.rqid != pickRqid) {
             pickRqid = battle.rqid;
+            if (logFull) { logFull = false; controls.setVisibility(View.VISIBLE); logToggle.setText("Full log"); } // your turn: the controls come back
             picks.clear();
             previewOrder.clear();
             targetMove = -1;
@@ -3391,7 +3444,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderControls() {
         controls.removeAllViews();
-        turnTimer = null;
         JSONObject req = battle.request;
         if (opt("turnSummary", false)) turnSummary();
         if (battle.ended) {
@@ -3414,7 +3466,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 w = (setWinner.isEmpty() ? "The set is tied" : Login.toId(setWinner).equals(Login.toId(username)) ? "You won the set" : setWinner + " won the set")
                         + (forfeited ? " by forfeit (" + mine + "–" + theirs + ")." : " " + Math.max(mine, theirs) + "–" + Math.min(mine, theirs) + "!");
             }
-            prompt(w);
+            {
+                // The result as a banner: green for a win, red for a loss, plain when watching or tied.
+                boolean mePlaying = battle.request != null;
+                String won = battle.isBestOf() ? (battle.bestOfRoom != null && boEnded.containsKey(battle.bestOfRoom) ? boEnded.get(battle.bestOfRoom) : battle.winner) : battle.winner;
+                int res = won == null || won.isEmpty() || !mePlaying ? 0 : Login.toId(won).equals(Login.toId(username)) ? 1 : -1;
+                TextView bn = Views.text(this, w, 18, res > 0 ? 0xFF3FCF7A : res < 0 ? 0xFFF0655C : C_TEXT, true);
+                bn.setGravity(Gravity.CENTER);
+                bn.setPadding(dp(10), dp(10), dp(10), dp(10));
+                bn.setBackground(Views.round(res > 0 ? 0xFF16301E : res < 0 ? 0xFF3A1A18 : C_PANEL, 10));
+                controls.addView(bn, Views.full(-1, 6));
+            }
             String f = battle.formatId().isEmpty() ? lastFormat : battle.formatId();
             Formats.F ff = Formats.get(f);
             String opp = battle.foe().name;
@@ -3456,33 +3518,27 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     if (rematchBtn != null) fp.leftMargin = dp(8);
                     row.addView(friendBtn, fp);
                 }
-                controls.addView(row, Views.full(58, 6));
+                controls.addView(row, Views.full(48, 6));
             }
             if (!f.isEmpty() && (ff == null || ff.searchable()))
                 controls.addView(Views.button(this, "Play again · " + Formats.name(f), rematch ? C_BTN : C_ACCENT,
-                        v -> { leaveBattle(); search(f); }), Views.full(56, 6));
-            controls.addView(Views.button(this, "Back to menu", C_BTN, v -> leaveBattle()), Views.full(54, 8));
+                        v -> { leaveBattle(); search(f); }), Views.full(46, 6));
+            controls.addView(Views.button(this, "Back to menu", C_BTN, v -> leaveBattle()), Views.full(44, 6));
             return;
         }
         if (req == null) { prompt("Waiting for the battle to start…"); return; }
         if (req.optBoolean("wait")) { prompt("Waiting for opponent…"); return; }
         if (battle.waiting) {
-            prompt("Waiting for opponent…");
-            controls.addView(Views.button(this, "Undo choice", C_BTN, v -> {
+            waitingSummary(req);
+            controls.addView(Views.button(this, "Change my choice", C_BTN, v -> {
                 send(battle.room + "|/undo");
                 battle.waiting = false;
                 pickRqid = Integer.MIN_VALUE; // start this request's picks over
                 refresh();
-            }), Views.full(54, 6));
+            }), Views.full(44, 6));
             return;
         }
         resetPicksIfNewRequest();
-        int left = battle.timeLeft();
-        if (left >= 0) {
-            turnTimer = Views.text(this, timerText(left), 14, left <= 30 ? 0xFFE5484D : C_TEXT, true);
-            turnTimer.setGravity(Gravity.CENTER);
-            controls.addView(turnTimer, Views.full(-1, 2));
-        }
         JSONObject side = req.optJSONObject("side");
         JSONArray mons = side == null ? null : side.optJSONArray("pokemon");
 
@@ -3521,75 +3577,197 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 self.optString("details").split(",")[0], true);
         boolean hasPrev = false;
         for (String p : picks) if (!p.equals("pass")) { hasPrev = true; break; }
-        if (n > 1 || hasPrev) slotHeader((n > 1 ? (slot == 0 ? "Left · " : "Right · ") : "") + selfName, hasPrev);
-
         if (fs != null) {
-            if (n == 1) prompt("Choose a Pokémon to send in");
+            if (n > 1) stepRow(n, slot, mons, selfName, null);
+            hint(n == 1 ? "Choose a Pokémon to send in" : "Choose who replaces " + selfName);
             addSwitches(mons);
             return;
         }
         JSONObject a0 = act.optJSONObject(slot);
 
-        if (targetMove >= 0) { renderTargets(a0, slot, mons); return; }
+        if (targetMove >= 0) {
+            if (n > 1) stepRow(n, slot, mons, selfName, null);
+            renderTargets(a0, slot, mons);
+            return;
+        }
+
+        // Mega / Tera / Dynamax: a toggle chip at the right of the Left / Right chips.
+        String gimmickCmd = null, gimmickLabel = null;
+        String tera = a0.optString("canTerastallize", "");
+        if (!tera.isEmpty() && !tera.equals("false")) { gimmickCmd = "terastallize"; gimmickLabel = "Tera " + tera; }
+        else if (a0.optBoolean("canMegaEvo")) { gimmickCmd = "mega"; gimmickLabel = "Mega Evolve"; }
+        else if (a0.optBoolean("canDynamax")) { gimmickCmd = "dynamax"; gimmickLabel = "Dynamax"; }
+        TextView gchip = null;
+        if (gimmickCmd != null && !anyGimmickPicked() && !showSwitch) {
+            int col = gimmickCmd.equals("terastallize") ? Dex.typeColor(tera) : 0xFF9B59D0;
+            gchip = Views.text(this, (gimmick ? "✓ " : "") + gimmickLabel, 12.5f, gimmick ? Color.WHITE : lighten(col), true);
+            gchip.setGravity(Gravity.CENTER);
+            gchip.setSingleLine();
+            gchip.setPadding(dp(11), 0, dp(11), 0);
+            gchip.setBackground(Views.ripple(gimmick ? Views.darken(col, 0.8f) : Views.darken(col, 0.28f), 15));
+            gchip.setContentDescription(gimmickLabel + (gimmick ? ", on" : ", off"));
+            gchip.setOnClickListener(v -> { gimmick = !gimmick; refresh(); });
+        }
+        if (n > 1 || gchip != null) stepRow(n, slot, mons, selfName, gchip);
 
         boolean trapped = a0.optBoolean("trapped");
         int avail = benchAvailable(mons);
         LinearLayout tabs = new LinearLayout(this);
         TextView fight = Views.button(this, "Fight", showSwitch ? C_BTN : C_ACCENT, v -> { showSwitch = false; refresh(); });
-        TextView sw = Views.button(this, "Switch (" + avail + ")", showSwitch ? C_ACCENT : C_BTN, v -> { showSwitch = true; refresh(); });
-        fight.setMinHeight(dp(42));
-        sw.setMinHeight(dp(42));
+        TextView sw = Views.button(this, "Switch · " + avail, showSwitch ? C_ACCENT : C_BTN, v -> { showSwitch = true; refresh(); });
+        fight.setMinHeight(dp(36));
+        sw.setMinHeight(dp(36));
+        fight.setTextSize(15);
+        sw.setTextSize(15);
+        fight.setPadding(0, 0, 0, 0);
+        sw.setPadding(0, 0, 0, 0);
         tabs.addView(fight, Views.weight(1));
         LinearLayout.LayoutParams swp = Views.weight(1);
         swp.leftMargin = dp(8);
         tabs.addView(sw, swp);
         Views.enable(sw, !trapped && avail > 0);
-        controls.addView(tabs, Views.full(42, 2));
+        controls.addView(tabs, Views.full(36, 6));
 
         if (showSwitch) { addSwitches(mons); return; }
 
-        String gimmickCmd = null, gimmickLabel = null;
-        String tera = a0.optString("canTerastallize", "");
-        if (!tera.isEmpty() && !tera.equals("false")) { gimmickCmd = "terastallize"; gimmickLabel = "Terastallize · " + tera; }
-        else if (a0.optBoolean("canMegaEvo")) { gimmickCmd = "mega"; gimmickLabel = "Mega Evolve"; }
-        else if (a0.optBoolean("canDynamax")) { gimmickCmd = "dynamax"; gimmickLabel = "Dynamax"; }
-        if (gimmickCmd != null && !anyGimmickPicked()) {
-            int col = gimmickCmd.equals("terastallize") ? Dex.typeColor(tera) : 0xFF9B59D0;
-            TextView gb = Views.button(this, (gimmick ? "✓ " : "") + gimmickLabel, gimmick ? Views.darken(col, 0.8f) : C_PANEL, v -> { gimmick = !gimmick; refresh(); });
-            gb.setMinHeight(dp(36));
-            gb.setTextSize(15);
-            if (!gimmick) gb.setTextColor(col);
-            controls.addView(gb, Views.full(36, 6));
-        }
         final String gSuffix = gimmick && gimmickCmd != null && !anyGimmickPicked() ? " " + gimmickCmd : "";
         prepareCalc(slot, self, gSuffix.isEmpty() ? null : gimmickCmd, tera);
         if (opt("speedCheck", true)) speedCheck();
 
+        // Moves in two columns, so the battle log below keeps most of the screen's lower half.
         JSONArray moves = a0.optJSONArray("moves");
-        int h = battle.activeCount > 1 ? 52 : 56;
+        List<View> tiles = new ArrayList<>();
         if (moves != null) for (int i = 0; i < moves.length(); i++) {
             JSONObject mv = moves.optJSONObject(i);
             int idx = i;
             View b = moveButton(mv, v -> onMove(slot, idx, mv, gSuffix));
             if (calcAtk != null && opt("calc", true)) b.setOnLongClickListener(v -> { showCalc(mv); return true; });
-            controls.addView(b, Views.full(h, 6));
+            tiles.add(b);
+        }
+        addGrid(tiles, battle.activeCount > 1 ? 80 : 62);
+    }
+
+    /** A colour moved 45% of the way to white, so it reads as text on its own dark tint. */
+    private static int lighten(int c) {
+        return Color.rgb(Color.red(c) + (255 - Color.red(c)) * 45 / 100, Color.green(c) + (255 - Color.green(c)) * 45 / 100, Color.blue(c) + (255 - Color.blue(c)) * 45 / 100);
+    }
+
+    /** Tiles two to a row. */
+    private void addGrid(List<View> tiles, int heightDp) {
+        for (int i = 0; i < tiles.size(); i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            row.addView(tiles.get(i), Views.weight(1));
+            LinearLayout.LayoutParams rp = Views.weight(1);
+            rp.leftMargin = dp(6);
+            row.addView(i + 1 < tiles.size() ? tiles.get(i + 1) : new View(this), rp);
+            controls.addView(row, Views.full(heightDp, 6));
         }
     }
 
-    private void slotHeader(String text, boolean canBack) {
+    /** A small left-aligned line above a set of choices. */
+    private void hint(CharSequence s) {
+        TextView t = Views.text(this, s, 12.5f, C_DIM, false);
+        t.setPadding(dp(4), 0, dp(4), 0);
+        controls.addView(t, Views.full(-1, 6));
+    }
+
+    private static String monName(JSONObject p) {
+        return p == null ? "?" : Battle.shown(Battle.identName(p.optString("ident")), p.optString("details").split(",")[0], true);
+    }
+
+    /**
+     * Doubles: a chip for each of your active Pokémon ("Left · Delphox", "Right · Vaporeon"). The one you
+     * are choosing for is outlined; one already chosen has a tick and takes you back to it. A Mega / Tera
+     * chip, if any, sits at the right. Singles: the Pokémon's name and that chip.
+     */
+    private void stepRow(int n, int slot, JSONArray mons, String selfName, View chip) {
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        TextView t = Views.text(this, text, 15, C_TEXT, true);
-        t.setSingleLine();
-        t.setEllipsize(TextUtils.TruncateAt.END);
-        row.addView(t, Views.weight(1));
-        if (canBack) {
-            TextView back = Views.button(this, "‹ Back", C_BTN, v -> undoPick());
-            back.setTextSize(13);
-            back.setMinHeight(dp(32));
-            row.addView(back, new LinearLayout.LayoutParams(dp(84), dp(32)));
+        if (n > 1) {
+            String[] pos = n == 2 ? new String[]{"Left", "Right"} : new String[]{"Left", "Middle", "Right"};
+            for (int k = 0; k < n && k < pos.length; k++) {
+                boolean cur = k == slot, done = k < slot && k < picks.size() && !picks.get(k).equals("pass");
+                String nm = cur ? selfName : monName(mons == null ? null : mons.optJSONObject(k));
+                TextView c = Views.text(this, (done ? "✓ " : "") + pos[k] + " · " + nm, 13, cur ? C_TEXT : done ? 0xFF3FCF7A : C_DIM, cur);
+                c.setSingleLine();
+                c.setEllipsize(TextUtils.TruncateAt.END);
+                c.setGravity(Gravity.CENTER);
+                c.setPadding(dp(10), 0, dp(10), 0);
+                GradientDrawable g = Views.round(cur ? C_BTN : C_PANEL, 15);
+                if (cur) g.setStroke(dp(1.5f), C_ACCENT);
+                c.setBackground(g);
+                if (done) {
+                    c.setContentDescription("Change " + nm + "'s choice");
+                    c.setOnClickListener(v -> undoPick());
+                }
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(30), 1);
+                if (k > 0) cp.leftMargin = dp(6);
+                row.addView(c, cp);
+            }
+        } else {
+            TextView t = Views.text(this, selfName, 14, C_TEXT, true);
+            t.setSingleLine();
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setPadding(dp(4), 0, 0, 0);
+            row.addView(t, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         }
-        controls.addView(row, Views.full(34, 2));
+        if (chip != null) {
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30));
+            gp.leftMargin = dp(6);
+            row.addView(chip, gp);
+        }
+        controls.addView(row, Views.full(30, 6));
+    }
+
+    /** After choosing: what was sent for each Pokémon, while waiting for the opponent. */
+    private void waitingSummary(JSONObject req) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        box.setBackground(Views.round(C_PANEL, 10));
+        box.setPadding(dp(12), dp(9), dp(12), dp(10));
+        TextView h = Views.text(this, "WAITING FOR OPPONENT", 10.5f, C_DIM, true);
+        h.setLetterSpacing(0.09f);
+        box.addView(h);
+        try {
+            JSONObject side = req.optJSONObject("side");
+            JSONArray mons = side == null ? null : side.optJSONArray("pokemon");
+            JSONArray act = req.optJSONArray("active");
+            if (mons != null && !req.optBoolean("teamPreview")) for (int i = 0; i < picks.size(); i++) {
+                String d = describePick(i, picks.get(i), mons, act);
+                if (d == null) continue;
+                LinearLayout r = new LinearLayout(this);
+                TextView who = Views.text(this, monName(mons.optJSONObject(i)), 13, C_DIM, false);
+                who.setSingleLine();
+                who.setEllipsize(TextUtils.TruncateAt.END);
+                r.addView(who, new LinearLayout.LayoutParams(dp(104), LinearLayout.LayoutParams.WRAP_CONTENT));
+                TextView what = Views.text(this, d, 13, C_TEXT, true);
+                r.addView(what, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+                box.addView(r, Views.full(-1, 5));
+            }
+        } catch (RuntimeException ignored) { } // an unusual pick: the heading alone still says what's happening
+        controls.addView(box, Views.full(-1, 6));
+    }
+
+    /** "Psychic on Conkeldurr · Terastallize", "Switch to Muk", or null for a slot that had no choice. */
+    private String describePick(int i, String p, JSONArray mons, JSONArray act) {
+        if (p.equals("pass")) return null;
+        String[] t = p.split(" ");
+        if (t[0].equals("switch") && t.length > 1) return "Switch to " + monName(mons.optJSONObject(Integer.parseInt(t[1]) - 1));
+        if (!t[0].equals("move") || t.length < 2) return p;
+        int mi = Integer.parseInt(t[1]) - 1;
+        JSONObject a = act == null ? null : act.optJSONObject(i);
+        JSONArray mvs = a == null ? null : a.optJSONArray("moves");
+        JSONObject mv = mvs == null ? null : mvs.optJSONObject(mi);
+        StringBuilder out = new StringBuilder(mv == null ? "Move " + (mi + 1) : mv.optString("move"));
+        for (int j = 2; j < t.length; j++) {
+            if (t[j].matches("-?\\d+")) {
+                int loc = Integer.parseInt(t[j]);
+                Battle.Mon[] arr = loc > 0 ? battle.foe().active : battle.mine().active;
+                int k = Math.abs(loc) - 1;
+                if (k < arr.length && arr[k] != null) out.append(" on ").append(Battle.shown(arr[k], loc < 0));
+            } else out.append(t[j].equals("terastallize") ? " · Terastallize" : t[j].equals("mega") ? " · Mega Evolve" : " · Dynamax");
+        }
+        return out.toString();
     }
 
     // ---- targeting (doubles) ----
@@ -3651,30 +3829,70 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private String pendingSuffix = "";
     private Runnable teamInfoUpd;
 
+    /** Targets laid out as on the field: the two foes above, your own two below. One that can't be chosen is dimmed. */
     private void renderTargets(JSONObject a0, int slot, JSONArray mons) {
         JSONObject mv = a0.optJSONArray("moves").optJSONObject(targetMove);
-        prompt(mv.optString("move") + " → target?");
+        SpannableStringBuilder hd = new SpannableStringBuilder(mv.optString("move"));
+        hd.setSpan(new StyleSpan(Typeface.BOLD), 0, hd.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        hd.setSpan(new ForegroundColorSpan(C_TEXT), 0, hd.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        hd.append(" · choose a target");
+        hint(hd);
         int moveNo = targetMove + 1;
         Dex.Move d = Dex.move(mv.optString("id"), battle != null && battle.formatId().contains("champions"));
-        for (Target t : targetsFor(mv.optString("target", "normal"), slot)) {
-            String label = t.foe ? "Foe · " + t.label : t.label;
-            if (t.foe && d != null && d.cat != '-') {
-                Battle.Mon m = battle.foe().active[t.loc - 1];
+        List<Target> ts = targetsFor(mv.optString("target", "normal"), slot);
+        // On screen the foe's first Pokémon stands on the right and yours on the left.
+        int[] locs = battle.activeCount == 2 ? new int[]{2, 1, -1, -2} : null;
+        List<View> tiles = new ArrayList<>();
+        if (locs == null) { locs = new int[ts.size()]; for (int i = 0; i < locs.length; i++) locs[i] = ts.get(i).loc; }
+        for (int loc : locs) {
+            Target t = null;
+            for (Target x : ts) if (x.loc == loc) t = x;
+            Battle.Mon[] arr = loc > 0 ? battle.foe().active : battle.mine().active;
+            int k = Math.abs(loc) - 1;
+            Battle.Mon m = k < arr.length ? arr[k] : null;
+            LinearLayout b = new LinearLayout(this);
+            b.setOrientation(LinearLayout.VERTICAL);
+            b.setPadding(dp(10), dp(7), dp(10), dp(7));
+            b.setBackground(Views.ripple(C_BTN, 10));
+            TextView nm = Views.text(this, m == null || m.fainted ? "—" : Battle.shown(m, loc < 0), 15, Color.WHITE, true);
+            nm.setSingleLine();
+            nm.setEllipsize(TextUtils.TruncateAt.END);
+            b.addView(nm);
+            b.addView(Views.text(this, loc > 0 ? "Foe" : k == slot ? "You" : "Ally", 11, C_DIM, false), Views.full(-1, 2));
+            boolean immune = false;
+            if (t != null && t.foe && d != null && d.cat != '-') {
                 float e = Dex.effectiveness(d.type, m == null ? null : m.types());
-                Calc.Result r = opt("calc", true) ? estimate(mv, t.loc - 1) : null;
+                Calc.Result r = opt("calc", true) ? estimate(mv, k) : null;
+                String txt = null;
                 if (r != null) {
-                    if (r.immune) label += "   No effect";
+                    immune = r.immune;
+                    if (r.immune) txt = "Immune";
                     else {
-                        String ko = r.ko(calcFoes[t.loc - 1].hpFrac);
-                        label += "   " + (e != 1f ? effText(e) + " " : "") + r.pct() + (ko.isEmpty() ? "" : " · " + ko);
+                        String ko = r.ko(calcFoes[k].hpFrac);
+                        txt = (e != 1f ? effText(e) + " " : "") + r.pct() + (ko.isEmpty() ? "" : " · " + ko);
                     }
-                } else if (e != 1f) label += "   " + effText(e);
+                } else if (e != 1f) { txt = e == 0 ? "Immune" : effText(e); immune = e == 0; }
+                if (txt != null) {
+                    b.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+                    TextView c = Views.text(this, txt, 11, immune ? C_DIM : e > 1 ? 0xFF7CFF9B : e < 1 ? 0xFFFFB0A8 : Color.WHITE, true);
+                    c.setSingleLine();
+                    c.setBackground(Views.round(0x59000000, 8));
+                    c.setPadding(dp(6), dp(1), dp(6), dp(2));
+                    b.addView(c, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+                }
             }
-            TextView b = Views.button(this, label, t.foe ? Views.darken(C_RED, 0.75f) : C_BTN,
-                    v -> addPick("move " + moveNo + " " + t.loc + pendingSuffix));
-            controls.addView(b, Views.full(58, 6));
+            if (t != null) {
+                Target ft = t;
+                b.setClickable(true);
+                b.setOnClickListener(v -> addPick("move " + moveNo + " " + ft.loc + pendingSuffix));
+                if (immune) b.setAlpha(0.55f);
+            } else Views.enable(b, false);
+            tiles.add(b);
         }
-        controls.addView(Views.button(this, "Cancel", C_PANEL, v -> { targetMove = -1; refresh(); }), Views.full(46, 8));
+        addGrid(tiles, 66);
+        TextView cancel = Views.button(this, "Cancel", C_PANEL, v -> { targetMove = -1; refresh(); });
+        cancel.setTextSize(15);
+        controls.addView(cancel, Views.full(40, 6));
     }
 
     private static String effText(float e) {
@@ -3804,6 +4022,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void addSwitches(JSONArray mons) {
         if (mons == null) return;
         List<Integer> taken = pickedSwitches();
+        List<View> tiles = new ArrayList<>();
         for (int i = 0; i < mons.length(); i++) {
             JSONObject p = mons.optJSONObject(i);
             if (p.optBoolean("active")) continue; // can't switch to an active mon
@@ -3811,81 +4030,105 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (taken.contains(idx)) continue;
             View b = monButton(p, "", v -> addPick("switch " + idx));
             Views.enable(b, !fainted(p));
-            controls.addView(b, Views.full(50, 6));
+            tiles.add(b);
         }
+        addGrid(tiles, 62);
     }
 
+    /**
+     * A move tile: name and PP, then category · power · accuracy, then one chip per live foe with the damage
+     * estimate ("Conkeldurr 108–128% KO"), or the type effectiveness when estimates are off.
+     */
     private View moveButton(JSONObject mv, View.OnClickListener l) {
         String id = mv.optString("id"), name = mv.optString("move");
         Dex.Move d = Dex.move(id, battle != null && battle.formatId().contains("champions"));
         String type = d == null ? null : d.type;
         int base = type == null ? C_BTN : Views.darken(Dex.typeColor(type), 0.62f);
+        boolean dbl = battle.activeCount > 1;
 
         LinearLayout b = new LinearLayout(this);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        b.setBackground(Views.ripple(base, 12));
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
+        b.setBackground(Views.ripple(base, 10));
         b.setClickable(true);
         b.setOnClickListener(l);
 
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        TextView n = Views.text(this, name, 18, Color.WHITE, true);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = Views.text(this, name, 15, Color.WHITE, true);
         n.setSingleLine();
-        left.addView(n);
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        if (mv.has("maxpp")) {
+            TextView pp = Views.text(this, mv.optInt("pp") + "/" + mv.optInt("maxpp"), 11, 0xCCFFFFFF, false);
+            pp.setContentDescription(mv.optInt("pp") + " of " + mv.optInt("maxpp") + " PP");
+            LinearLayout.LayoutParams ppl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            ppl.leftMargin = dp(6);
+            head.addView(pp, ppl);
+        }
+        b.addView(head);
         if (d != null) {
             String cat = d.cat == 'P' ? "Physical" : d.cat == 'S' ? "Special" : "Status";
             String sub = type + " · " + cat + (d.bp > 0 ? " · " + d.bp : "") + (d.acc.equals("-") ? "" : " · " + d.acc + "%");
-            if (battle.activeCount > 1 && isSpread(mv.optString("target"))) sub += " · spread";
-            TextView s = Views.text(this, sub, 12, 0xD9FFFFFF, false);
-            s.setPadding(0, dp(3), 0, 0);
-            left.addView(s);
+            if (dbl && isSpread(mv.optString("target"))) sub += " · spread";
+            TextView s = Views.text(this, sub, 11, 0xD9FFFFFF, false);
+            s.setSingleLine();
+            s.setEllipsize(TextUtils.TruncateAt.END);
+            b.addView(s, Views.full(-1, 2));
         }
-        b.addView(left, wrapWeight());
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setGravity(Gravity.END);
-        SpannableStringBuilder est = d != null && d.cat != '-' && opt("calc", true) ? estimateTags(mv) : null;
-        if (est != null) {
-            TextView ev = Views.text(this, "", 13.5f, Color.WHITE, true);
-            ev.setText(est);
-            ev.setGravity(Gravity.END);
-            ev.setSingleLine();
-            right.addView(ev);
-        } else if (d != null && d.cat != '-') {
-            // one tag per live foe (left / right in doubles)
-            StringBuilder et = new StringBuilder();
-            float best = -1;
-            boolean any = false;
-            for (int j = 0; j < battle.activeCount; j++) {
-                Battle.Mon f = battle.foe().active[j];
-                if (f == null || f.fainted) continue;
-                float e = Dex.effectiveness(type, f.types());
-                if (et.length() > 0) et.append(" | ");
-                et.append(e == 1f ? "1×" : effText(e));
-                if (e != 1f) any = true;
-                best = Math.max(best, e);
-            }
-            if (any) {
-                TextView ev = Views.text(this, et.toString(), 15, best > 1 ? 0xFF7CFF9B : 0xFFFFB0A8, true);
-                ev.setGravity(Gravity.END);
-                right.addView(ev);
+        List<CharSequence> chips = d != null && d.cat != '-' ? estimateChips(mv, type) : new ArrayList<>();
+        if (!chips.isEmpty()) {
+            b.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1)); // pushes the chips to the bottom
+            for (CharSequence c : chips) {
+                TextView ev = Views.text(this, c, 11, Color.WHITE, true);
+                ev.setSingleLine();
+                ev.setEllipsize(TextUtils.TruncateAt.END);
+                ev.setBackground(Views.round(0x59000000, 8));
+                ev.setPadding(dp(6), dp(1), dp(6), dp(2));
+                LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+                cl.topMargin = dp(1.5f);
+                b.addView(ev, cl);
             }
         }
-        if (mv.has("maxpp")) {
-            TextView pp = Views.text(this, mv.optInt("pp") + "/" + mv.optInt("maxpp"), 12, 0xD9FFFFFF, false);
-            pp.setGravity(Gravity.END);
-            pp.setPadding(0, dp(3), 0, 0);
-            right.addView(pp);
-        }
-        b.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         Object dis = mv.opt("disabled");
         boolean disabled = Boolean.TRUE.equals(dis) || (dis instanceof String && !((String) dis).isEmpty())
                 || (mv.has("maxpp") && mv.optInt("pp") <= 0);
         Views.enable(b, !disabled);
         return b;
+    }
+
+    /**
+     * One line per live foe: its name (doubles), then the damage estimate coloured by effectiveness and
+     * "KO" when it would faint; with estimates off, just the effectiveness (nothing for a neutral hit in singles).
+     */
+    private List<CharSequence> estimateChips(JSONObject mv, String type) {
+        List<CharSequence> out = new ArrayList<>();
+        boolean dbl = battle.activeCount > 1;
+        for (int j = 0; j < battle.activeCount; j++) {
+            Battle.Mon f = battle.foe().active[j];
+            if (f == null || f.fainted) continue;
+            Calc.Result r = calcAtk != null && opt("calc", true) && j < calcFoes.length && calcFoes[j] != null ? estimate(mv, j) : null;
+            float e = r != null ? (r.immune ? 0 : Dex.effectiveness(r.type, f.types())) : Dex.effectiveness(type, f.types());
+            if (r == null && !dbl && e == 1f) continue;
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            if (dbl) {
+                String nm = Battle.shown(f, false);
+                sb.append(nm.length() > 11 ? nm.substring(0, 10) + "…" : nm).append(' ');
+            }
+            int col = e == 0 ? 0xFFB8B8B8 : e > 1 ? 0xFF7CFF9B : e < 1 ? 0xFFFFB0A8 : Color.WHITE;
+            int st = sb.length();
+            sb.append(r != null ? (r.immune ? "immune" : r.pct()) : e == 0 ? "immune" : e == 1f ? "1×" : effText(e));
+            sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            String ko = r == null || r.immune ? "" : r.ko(calcFoes[j].hpFrac);
+            if (!ko.isEmpty()) {
+                int k = sb.length();
+                sb.append(ko.equals("KO") ? " KO" : " KO?");
+                sb.setSpan(new ForegroundColorSpan(0xFFFFD34D), k, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            out.add(sb);
+        }
+        return out;
     }
 
     // ---- damage estimates and speed check (Options → Damage estimates / Speed check) ----
@@ -4045,33 +4288,38 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int sure = mine > max ? 1 : mine < min ? -1 : 2;
             int likely = Integer.compare(mine, usual);
             if (fl.trickRoom) { sure = sure == 2 ? 2 : -sure; likely = -likely; }
+            // One line for both foes: "Speed 123 · ▼ Tentacruel 216 · ▲ Araquanid 119". ▲ = you move first,
+            // ▼ = it does; a "?" marks a likely (not certain) order, "=" a likely tie.
             String who = Battle.shown(m, false);
-            String text;
+            String mark;
             int col;
-            if (sure == 1) { text = "▲ You move before " + who; col = C_GREEN; }
-            else if (sure == -1) { text = "▼ " + who + " moves first"; col = C_RED; }
-            else if (likely > 0) { text = "▲ Probably before " + who; col = 0xFF9BD3A8; }
-            else if (likely < 0) { text = "▼ " + who + " probably first"; col = 0xFFE8A0A0; }
-            else { text = "= Speed tie with " + who + " (probably)"; col = 0xFFFFD34D; }
+            if (sure == 1) { mark = "▲ "; col = 0xFF3FCF7A; }
+            else if (sure == -1) { mark = "▼ "; col = 0xFFF0655C; }
+            else if (likely > 0) { mark = "▲? "; col = 0xFF9BD3A8; }
+            else if (likely < 0) { mark = "▼? "; col = 0xFFE8A0A0; }
+            else { mark = "= "; col = 0xFFFFD34D; }
             String range = min == max ? String.valueOf(min) : min + "–" + max;
-            if (sb.length() > 0) sb.append("\n");
+            sb.append("  ·  ");
             int st = sb.length();
-            sb.append(text);
+            sb.append(mark).append(who);
             sb.setSpan(new ForegroundColorSpan(col), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.append("   ").append(String.valueOf(mine)).append(" vs ").append(range).append(sure == 2 && min != max ? " (usually " + usual + ")" : "");
+            sb.append(' ').append(range);
         }
         if (sb.length() == 0) return;
-        if (fl.trickRoom) sb.insert(0, "Trick Room · ");
+        sb.insert(0, (fl.trickRoom ? "Trick Room · " : "") + "Speed " + mine);
         TextView t = Views.text(this, "", 12.5f, C_DIM, false);
         t.setText(sb);
-        t.setPadding(dp(4), dp(2), dp(4), dp(2));
-        controls.addView(t, Views.full(-1, 4));
+        t.setSingleLine();
+        t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setPadding(dp(4), 0, dp(4), 0);
+        controls.addView(t, Views.full(-1, 6));
     }
 
     private static boolean isSpread(String t) {
         return t.equals("allAdjacent") || t.equals("allAdjacentFoes");
     }
 
+    /** A bench tile: name and status, types · item, then the HP bar and percentage. */
     private View monButton(JSONObject p, String tag, View.OnClickListener l) {
         String species = p.optString("details").split(",")[0];
         String ident = Battle.shown(Battle.identName(p.optString("ident")), species, true);
@@ -4079,40 +4327,42 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Battle.applyCondition(tmp, p.optString("condition"));
 
         LinearLayout b = new LinearLayout(this);
-        b.setGravity(Gravity.CENTER_VERTICAL);
-        b.setPadding(dp(14), 0, dp(14), 0);
-        b.setBackground(Views.ripple(C_BTN, 12));
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setPadding(dp(10), dp(7), dp(10), dp(8));
+        b.setBackground(Views.ripple(C_BTN, 10));
         b.setClickable(true);
         b.setOnClickListener(l);
 
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        TextView n = Views.text(this, (tag.isEmpty() ? "" : tag + "   ") + ident, 17, Color.WHITE, true);
-        left.addView(n);
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        TextView n = Views.text(this, (tag.isEmpty() ? "" : tag + "   ") + ident, 15, Color.WHITE, true);
+        n.setSingleLine();
+        n.setEllipsize(TextUtils.TruncateAt.END);
+        head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        if (!tmp.status.isEmpty() && !tmp.fainted)
+            head.addView(Views.text(this, tmp.status.toUpperCase(), 11, Battle.statusColor(tmp.status), true));
+        b.addView(head);
         Dex.Species sp = Dex.species(species);
         String item = p.optString("item", "");
         if (!item.isEmpty()) item = Dex.itemName(item);
         String sub = (sp != null ? TextUtils.join(" / ", sp.types) : "") + (item.isEmpty() ? "" : " · " + item);
         if (!sub.isEmpty()) {
-            TextView t = Views.text(this, sub, 12, C_DIM, false);
-            t.setPadding(0, dp(3), 0, 0);
-            left.addView(t);
+            TextView t = Views.text(this, sub, 11, C_DIM, false);
+            t.setSingleLine();
+            t.setEllipsize(TextUtils.TruncateAt.END);
+            b.addView(t, Views.full(-1, 2));
         }
-        b.addView(left, wrapWeight());
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        String hpTxt = tmp.fainted ? "Fainted" : Math.round(tmp.frac() * 100) + "%" + (tmp.status.isEmpty() ? "" : "  " + tmp.status.toUpperCase());
-        TextView hp = Views.text(this, hpTxt, 14, tmp.status.isEmpty() ? C_TEXT : Battle.statusColor(tmp.status), true);
-        hp.setGravity(Gravity.END);
-        right.addView(hp);
+        b.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
+        LinearLayout hpRow = new LinearLayout(this);
+        hpRow.setGravity(Gravity.CENTER_VERTICAL);
         Views.HpBar bar = new Views.HpBar(this);
         bar.set(tmp.frac());
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(dp(80), dp(6));
-        bp.topMargin = dp(5);
-        right.addView(bar, bp);
-        b.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+        hpRow.addView(bar, new LinearLayout.LayoutParams(0, dp(5), 1));
+        TextView hp = Views.text(this, tmp.fainted ? "Fainted" : Math.round(tmp.frac() * 100) + "%", 11, C_TEXT, true);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hl.leftMargin = dp(8);
+        hpRow.addView(hp, hl);
+        b.addView(hpRow);
         return b;
     }
 

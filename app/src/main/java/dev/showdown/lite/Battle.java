@@ -488,7 +488,7 @@ final class Battle {
                 case "error": log.line(a[1], K_ERR); if (a[1].startsWith("[Invalid choice]") || a[1].startsWith("[Unavailable choice]")) waiting = false; break;
                 case "message": case "-message": log.line(a[1], K_MINOR); break;
                 case "rated": rated = true; break;
-                case "inactive": log.line(join(a, 1), K_MINOR); timerLine(join(a, 1)); break;
+                case "inactive": if (!PsLog.COUNTDOWN.matcher(join(a, 1)).find()) log.line(join(a, 1), K_MINOR); timerLine(join(a, 1)); break;
                 case "inactiveoff": log.line(join(a, 1), K_MINOR); timerSec = -1; break;
                 case "raw": case "html": log.line(stripHtml(join(a, 1)), K_MINOR); break;
                 case "-hint": log.line("(" + a[1] + ")", K_MINOR); break;

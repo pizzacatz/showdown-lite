@@ -18,6 +18,21 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.46.0
+
+- Battle screen, rearranged so the battle log is always easy to read. The battle scene is unchanged.
+  - Top bar: the opponent's name and the turn, then the turn timer (red under 30 seconds). Forfeit moved into the ⋮ menu.
+  - Doubles: "Left · Name" and "Right · Name" chips show which Pokémon you are choosing for. Tap the ticked Left chip to change its choice. Mega / Tera is a chip on the same row.
+  - Moves are two to a row. Each damaging move has one line per foe with its name and the damage estimate.
+  - Targets are laid out like the field: the two foes above, your two below. Switch choices are two to a row.
+  - The speed check is one line: your Speed, then ▲ (you move first) or ▼ (it does) and each foe's Speed. A "?" marks a likely order.
+  - While waiting, the screen shows what you chose for each Pokémon.
+  - The result is a banner: green for a win, red for a loss.
+- Battle log: "Full log" expands it over the controls; it closes when your next turn starts.
+  - The timer's countdown lines ("has 30 seconds left") no longer fill the log; the timer is in the top bar.
+  - The log uses the app's dark panel colour, and turn headings are slimmer.
+- The chat box still follows Options → Chat box.
+
 ## 0.45.0
 
 - Team editor: each Pokémon's card is shorter, so all six fit on one screen.

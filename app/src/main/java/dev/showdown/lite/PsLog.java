@@ -23,11 +23,14 @@ import org.json.JSONArray;
  * **bold** move names, a full-width #555 band for each turn, chat as a coloured bold name and #8097BA text.
  */
 final class PsLog {
-    static final int BG = 0xFF333333, TEXT = 0xFFCCCCCC;
-    private static final int ERR = 0xFFF4776E, TIMER = 0xFF992222, CHAT = 0xFF8097BA, GRAY = 0xFF888888;
+    static final int BG = 0xFF161A21, TEXT = 0xFFD5D9E0; // the app's panel colour, not Showdown's grey
+    private static final int ERR = 0xFFF4776E, TIMER = 0xFFC98A86, CHAT = 0xFF8097BA, GRAY = 0xFF888888;
     private static final int X = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
     private static final float SMALL = 0.83f; // a browser's <small>
     private static final float CHAT_SIZE = 0.9f; // .chat is 9pt in a 10pt log
+
+    /** "Name has 30 seconds left." and "Time left: 150 sec this turn | …". */
+    static final java.util.regex.Pattern COUNTDOWN = java.util.regex.Pattern.compile("( has \\d+ seconds left)|(^Time left: )");
 
     private PsLog() { }
 
@@ -45,7 +48,10 @@ final class PsLog {
                     case "chat": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), false); break;
                     case "emote": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), true); break;
                     case "err": colored(sb, e.optString(1), ERR, 1f); break;
-                    case "timer": colored(sb, e.optString(1), TIMER, CHAT_SIZE); break;
+                    case "timer":
+                        // The countdown is in the battle header; its lines would only crowd the log.
+                        if (!COUNTDOWN.matcher(e.optString(1)).find()) colored(sb, e.optString(1), TIMER, CHAT_SIZE);
+                        break;
                     default: break;
                 }
             }
@@ -63,9 +69,9 @@ final class PsLog {
         sb.append('\n');
         sb.setSpan(new Band(), s, e + 1, X);
         sb.setSpan(new LeadingMarginSpan.Standard(dp(8)), s, e + 1, X);
-        sb.setSpan(new RelativeSizeSpan(1.3f), s, e, X); // 13pt in a 10pt log
+        sb.setSpan(new RelativeSizeSpan(0.92f), s, e, X);
         sb.setSpan(new StyleSpan(Typeface.BOLD), s, e, X);
-        sb.setSpan(new ForegroundColorSpan(TEXT), s, e, X);
+        sb.setSpan(new ForegroundColorSpan(0xFF9AA3AE), s, e, X);
     }
 
     /** BattleLog.parseLogMessage: one line per \n, "  " lines in &lt;small&gt;, **bold**, ||hover||text||. */
@@ -139,7 +145,7 @@ final class PsLog {
 
     /** The turn header band: .spacer (6px), then 4px padding, #555 fill, #5A5A5A top/bottom rules, 6px margin. */
     static final class Band implements LineBackgroundSpan, LineHeightSpan {
-        private final int spacer = dp(6), pad = dp(4), after = dp(6);
+        private final int spacer = dp(5), pad = dp(3), after = dp(4);
 
         @Override public void chooseHeight(CharSequence text, int start, int end, int spanstartv, int lineHeight,
                                            Paint.FontMetricsInt fm) {
@@ -157,9 +163,9 @@ final class PsLog {
             Paint.Style oldStyle = p.getStyle();
             p.setStyle(Paint.Style.FILL);
             float t = top + spacer, b = bottom - after;
-            p.setColor(0xFF555555);
+            p.setColor(0xFF1F242D);
             c.drawRect(left, t, right, b, p);
-            p.setColor(0xFF5A5A5A);
+            p.setColor(0xFF2A313C);
             c.drawRect(left, t, right, t + 1, p);
             c.drawRect(left, b - 1, right, b, p);
             p.setColor(oldColor);
