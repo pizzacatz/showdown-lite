@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.36.0
+
+- Teams: new, pasted, duplicated and restored teams go to the top of the list (you can still drag to reorder).
+- Teams: Back, New, Paste, Back up and Restore are now icons in a bar fixed to the bottom of the page, so you don't scroll past every team to reach them.
+
 ## 0.35.0
 
 - Team editor, Champions (Stat Points) teams: each Pokémon's moves are its Regulation M-D move pool from

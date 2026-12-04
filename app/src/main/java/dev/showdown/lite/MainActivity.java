@@ -87,6 +87,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private LinearLayout homeCol, topBar, editIcons;
     /** The editors' app bar (as in ChampsDex): pinned above the page, so Save is always in reach. */
     private LinearLayout pinBar;
+    private LinearLayout footBar; // a page's floating action bar at the bottom (Teams)
     private ScrollView homeScroll;
     private TextView searchTimer;
     /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
@@ -170,6 +171,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Emerald.apply(dark);
         home.setBackgroundColor(Emerald.BG);
         pinBar.setBackgroundColor(Emerald.BG);
+        footBar.setBackgroundColor(Emerald.BG);
         overlayBox.setBackgroundColor(Emerald.BG);
         overlayTitle.setTextColor(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
         loginInfo.setTextColor(Emerald.ERR);
@@ -1252,6 +1254,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // A shadow under the bar once the page scrolls beneath it
         homeScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> pinBar.setElevation(y > 0 ? dp(6) : 0));
         home.addView(homeScroll, sl);
+        footBar = new LinearLayout(this);
+        footBar.setOrientation(LinearLayout.HORIZONTAL);
+        footBar.setBackgroundColor(Emerald.BG);
+        footBar.setElevation(dp(8));
+        footBar.setPadding(dp(6), dp(4), dp(6), dp(4));
+        footBar.setVisibility(View.GONE);
+        home.addView(footBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
         nameIn = field("Username", false);
@@ -1787,6 +1796,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pinBar.removeAllViews();
             pinBar.setVisibility(View.GONE);
             pinBar.setElevation(0);
+            footBar.removeAllViews();
+            footBar.setVisibility(View.GONE);
             searchTimer = null;
             switch (homeMode) {
                 case M_TEAMS: buildTeams(); break;
@@ -2112,36 +2123,49 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             TextView t = Views.text(this, "No teams yet. Make one in Showdown's teambuilder, export it, and paste it here.", 15, Emerald.NAVY, false);
             homeCol.addView(t, Views.full(-1, 14));
         }
-        LinearLayout row = Emerald.hrow(this);
-        row.addView(winButton("New team", v -> startEdit(-1, "", "")), Views.weight(1));
-        LinearLayout.LayoutParams rp = Views.weight(1);
-        rp.leftMargin = dp(12);
-        row.addView(winButton("Paste team", v -> pasteTeam(t -> startEdit(-1, t[0], t[1]))), rp);
-        addWin(row, 12);
-        homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
-        TextView ph = Views.text(this, "Paste team takes Showdown text or a pokepast.es link.", 13, Emerald.DIM, false);
-        homeCol.addView(ph, Views.full(-1, 6));
-        LinearLayout row2 = Emerald.hrow(this);
-        row2.addView(winButton("Back up teams", v -> {
+        TextView bh = Views.text(this, "Paste takes Showdown text or a pokepast.es link. Back up saves every team as one text file in Showdown's backup format (to your phone or Google Drive); Restore adds teams from one, here or in Showdown's teambuilder.", 13, Emerald.DIM, false);
+        homeCol.addView(bh, Views.full(-1, 14));
+        // The page's actions float at the bottom so they're reachable without scrolling past every team.
+        footBar.addView(footButton(R.drawable.ic_back, "Back", v -> go(M_HOME)), Views.weight(1));
+        footBar.addView(footButton(R.drawable.ic_add, "New", v -> startEdit(-1, "", "")), Views.weight(1));
+        footBar.addView(footButton(R.drawable.ic_paste, "Paste", v -> pasteTeam(t -> startEdit(-1, t[0], t[1]))), Views.weight(1));
+        footBar.addView(footButton(R.drawable.ic_backup, "Back up", v -> {
             if (Teams.all(prefs).isEmpty()) { notice("No teams to back up yet."); return; }
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
                     .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
                     .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite teams " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt");
             try { startActivityForResult(i, REQ_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
         }), Views.weight(1));
-        LinearLayout.LayoutParams rp2 = Views.weight(1);
-        rp2.leftMargin = dp(12);
-        row2.addView(winButton("Restore teams", v -> {
+        footBar.addView(footButton(R.drawable.ic_restore, "Restore", v -> {
             android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
                     .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
                     .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
             try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
-        }), rp2);
-        addWin(row2, 12);
-        homeCol.getChildAt(homeCol.getChildCount() - 1).getLayoutParams().height = dp(54);
-        TextView bh = Views.text(this, "Backups are one text file in Showdown's backup format: save it to your phone or Google Drive, and restore it here or in Showdown's teambuilder.", 13, Emerald.DIM, false);
-        homeCol.addView(bh, Views.full(-1, 6));
-        addWin(winButton("Back", v -> go(M_HOME)), 12);
+        }), Views.weight(1));
+        footBar.setVisibility(View.VISIBLE);
+    }
+
+    /** A footer bar button: an icon over a short label. */
+    private View footButton(int icon, String label, View.OnClickListener l) {
+        LinearLayout b = new LinearLayout(this);
+        b.setOrientation(LinearLayout.VERTICAL);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(0, dp(6), 0, dp(4));
+        b.setBackground(Emerald.rowRipple());
+        ImageView ic = new ImageView(this);
+        ic.setImageResource(icon);
+        ic.setColorFilter(Emerald.VAL);
+        b.addView(ic, new LinearLayout.LayoutParams(dp(24), dp(24)));
+        TextView t = Views.text(this, label, 12, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
+        t.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+        tp.topMargin = dp(2);
+        b.addView(t, tp);
+        b.setContentDescription(label);
+        b.setClickable(true);
+        b.setOnClickListener(l);
+        b.setMinimumHeight(dp(52));
+        return b;
     }
 
     /**
@@ -2255,8 +2279,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                                 + (same > 0 ? "\n\n" + same + " already here will be skipped." : "") + "\n\nYour current teams stay as they are.")
                         .setPositiveButton("Add", (d, x) -> {
                             List<Teams.T> l = Teams.all(prefs);
-                            l.addAll(add);
+                            l.addAll(0, add); // restored teams go to the top, like new ones
                             Teams.save(prefs, l);
+                            Teams.setInUse(prefs, Teams.inUse(prefs) + add.size());
                             notice("Added " + add.size() + (add.size() == 1 ? " team." : " teams."));
                             builtMode = -1;
                             refresh();
@@ -2352,10 +2377,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             List<Teams.T> l = Teams.all(prefs);
             if (editIndex < 0 || editIndex >= l.size()) return;
             Teams.T src = l.get(editIndex);
-            l.add(editIndex + 1, new Teams.T(src.name + " (copy)", src.text));
+            l.add(0, new Teams.T(src.name + " (copy)", src.text)); // the newest team goes to the top
             Teams.save(prefs, l);
+            Teams.setInUse(prefs, Teams.inUse(prefs) + 1);
             notice("Copied: now editing “" + src.name + " (copy)”.");
-            startEdit(editIndex + 1, src.name + " (copy)", src.text);
+            startEdit(0, src.name + " (copy)", src.text);
             builtMode = -1;
             refresh();
         }), 12);
@@ -2579,7 +2605,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
         int idx;
         if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; idx = editIndex; }
-        else { list.add(new Teams.T(name, text)); idx = list.size() - 1; }
+        else { list.add(0, new Teams.T(name, text)); idx = 0; } // the newest team goes to the top
         Teams.save(prefs, list);
         Teams.setInUse(prefs, idx);
         editIndex = idx; // a new team is now a saved one: later saves update it
