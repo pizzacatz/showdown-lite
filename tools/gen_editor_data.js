@@ -27,6 +27,8 @@ moveLines.forEach((f, i) => {
 	moveIndex.set(f[0], i);
 	while (f.length < 6) f.push('');
 	f[6] = Dex.moves.get(f[0]).name || f[0]; // later columns (gen_assets.py: target, flags, multihit) are kept
+	while (f.length < 10) f.push('');
+	f[10] = (Dex.moves.get(f[0]).shortDesc || Dex.moves.get(f[0]).desc || '').replace(/[\t\n]/g, ' '); // what it does, for the pickers
 });
 if (!usageOnly) fs.writeFileSync(path.join(out, 'moves.tsv'), moveLines.map(f => f.join('\t')).join('\n') + '\n');
 
@@ -46,7 +48,8 @@ for (const id of [...ids].sort()) {
 		.map(i => i.toString(36).padStart(2, '0')).join('');
 	const st = s.baseStats;
 	const abil = Object.values(s.abilities).filter(Boolean).join('|');
-	rows.push([id, s.name, [st.hp, st.atk, st.def, st.spa, st.spd, st.spe].join(','), abil, ok(c) ? 'c' : '', learn].join('\t'));
+	const battleOnly = s.battleOnly && !s.isMega && !s.isPrimal ? 'b' : ''; // Aegislash-Blade: not listed in the species picker
+	rows.push([id, s.name, [st.hp, st.atk, st.def, st.spa, st.spd, st.spe].join(','), abil, (ok(c) ? 'c' : '') + battleOnly, learn].join('\t'));
 }
 if (!usageOnly) fs.writeFileSync(path.join(out, 'species.tsv'), rows.join('\n') + '\n');
 
@@ -55,7 +58,7 @@ for (const it of Dex.items.all()) {
 	if (!it.exists) continue;
 	const flags = (!g9.items.get(it.id).isNonstandard ? 'g' : '') + (!ch.items.get(it.id).isNonstandard ? 'c' : '');
 	const mega = it.megaStone ? Object.keys(it.megaStone).map(k => Dex.toID(k)).join(',') : '';
-	items.push([it.id, it.name, flags, mega].join('\t'));
+	items.push([it.id, it.name, flags, mega, (it.shortDesc || it.desc || '').replace(/[\t\n]/g, ' ')].join('\t'));
 }
 items.sort();
 if (!usageOnly) fs.writeFileSync(path.join(out, 'items.tsv'), items.join('\n') + '\n');
@@ -69,7 +72,8 @@ if (usageOnly || process.argv.includes('--usage')) writeUsage().catch(e => { con
  *   kind ("c" = Champions VGC, all its Bo1/Bo3 ladders merged; "v" = the latest main-series VGC),
  *   species id (Megas merged into their base species), month,
  *   default set: ability name | item id | nature | spread (6 numbers, /) | 4 move ids (,) | tera type,
- *   items by usage (id:percent, …), moves by usage (id:percent, …).
+ *   items by usage (id:percent, …), moves by usage (id:percent, …),
+ *   how many teams in a thousand carry it (all forms and ladders together).
  * The default set is the top of the most used form (a Mega's when the Mega is used more, with its stone);
  * its ability is the base form's most used one, since a Mega's own ability isn't set in the team.
  */
@@ -87,15 +91,20 @@ async function writeUsage() {
 	const lines = [];
 	for (const [kind, fs2, dex] of [['c', champ, ch], ['v', vgc, g9]]) {
 		const groups = new Map(); // group id -> [{name, data}]
+		const share = new Map(); // group id -> battles-weighted usage
+		let battles = 0;
 		for (const f of fs2) {
 			console.log('usage', month, f);
-			const data = (await (await fetch(`${base}${month}/chaos/${f}`)).json()).data;
+			const json = await (await fetch(`${base}${month}/chaos/${f}`)).json();
+			const data = json.data, nb = json.info['number of battles'] || 0;
+			battles += nb;
 			for (const [name, e] of Object.entries(data)) {
 				const sp = dex.species.get(name);
 				if (!sp.exists) continue;
 				const g = sp.isMega || sp.isPrimal ? Dex.toID(sp.baseSpecies) : sp.id;
 				if (!groups.has(g)) groups.set(g, []);
 				groups.get(g).push({sp, e});
+				share.set(g, (share.get(g) || 0) + (e.usage || 0) * nb);
 			}
 		}
 		for (const [g, entries] of groups) {
@@ -134,7 +143,8 @@ async function writeUsage() {
 				.map(([k, v]) => `${k}:${Math.max(1, Math.round(100 * v / all))}`).join(',');
 			const items = pct(add('Items'), 30, k => k !== 'nothing' && dex.items.get(k).exists);
 			const mv = pct(add('Moves'), 40, k => dex.moves.get(k).exists);
-			lines.push([kind, g, month, [ability, item, spread[0], spread[1], moves.join(','), teraName].join('|'), items, mv].join('\t'));
+			const perMille = battles > 0 ? Math.max(1, Math.round(1000 * (share.get(g) || 0) / battles)) : '';
+			lines.push([kind, g, month, [ability, item, spread[0], spread[1], moves.join(','), teraName].join('|'), items, mv, perMille].join('\t'));
 		}
 	}
 	lines.sort();

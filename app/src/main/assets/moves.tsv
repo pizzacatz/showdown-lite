@@ -1,954 +1,954 @@
-10000000voltthunderbolt	Electric	S	195	-	0	10,000,000 Volt Thunderbolt	normal		
-absorb	Grass	S	20	100	0	Absorb	normal		
-accelerock	Rock	P	40	100	1	Accelerock	normal	c	
-acid	Poison	S	40	100	0	Acid	allAdjacentFoes		
-acidarmor	Poison	-	0	-	0	Acid Armor	self		
-aciddownpour	Poison	P	1	-	0	Acid Downpour	normal		
-acidspray	Poison	S	40	100	0	Acid Spray	normal		
-acrobatics	Flying	P	55	100	0	Acrobatics	any	cv	
-acupressure	Normal	-	0	-	0	Acupressure	adjacentAllyOrSelf		
-aerialace	Flying	P	60	-	0	Aerial Ace	any	cs	
-aeroblast	Flying	S	100	95	0	Aeroblast	any		
-afteryou	Normal	-	0	-	0	After You	normal		
-agility	Psychic	-	0	-	0	Agility	self		
-aircutter	Flying	S	60	95	0	Air Cutter	allAdjacentFoes	s	
-airslash	Flying	S	75	95	0	Air Slash	any	s	
-alloutpummeling	Fighting	P	1	-	0	All-Out Pummeling	normal		
-alluringvoice	Fairy	S	80	100	0	Alluring Voice	normal	d	
-allyswitch	Psychic	-	0	-	2	Ally Switch	self		
-amnesia	Psychic	-	0	-	0	Amnesia	self		
-anchorshot	Steel	P	80	100	0	Anchor Shot	normal	c	
-ancientpower	Rock	S	60	100	0	Ancient Power	normal		
-appleacid	Grass	S	80	100	0	Apple Acid	normal		
-aquacutter	Water	P	70	100	0	Aqua Cutter	normal	s	
-aquajet	Water	P	40	100	1	Aqua Jet	normal	c	
-aquaring	Water	-	0	-	0	Aqua Ring	self		
-aquastep	Water	P	80	100	0	Aqua Step	normal	c	
-aquatail	Water	P	90	90	0	Aqua Tail	normal	c	
-armorcannon	Fire	S	120	100	0	Armor Cannon	normal		
-armthrust	Fighting	P	15	100	0	Arm Thrust	normal	c	2-5
-aromatherapy	Grass	-	0	-	0	Aromatherapy	allyTeam		
-aromaticmist	Fairy	-	0	-	0	Aromatic Mist	adjacentAlly		
-assist	Normal	-	0	-	0	Assist	self		
-assurance	Dark	P	60	100	0	Assurance	normal	cv	
-astonish	Ghost	P	30	100	0	Astonish	normal	c	
-astralbarrage	Ghost	S	120	100	0	Astral Barrage	allAdjacentFoes		
-attackorder	Bug	P	90	100	0	Attack Order	normal		
-attract	Normal	-	0	100	0	Attract	normal		
-aurasphere	Fighting	S	80	-	0	Aura Sphere	any	u	
-aurawheel	Electric	P	110	100	0	Aura Wheel	normal		
-aurorabeam	Ice	S	65	100	0	Aurora Beam	normal		
-auroraveil	Ice	-	0	-	0	Aurora Veil	allySide		
-autotomize	Steel	-	0	-	0	Autotomize	self		
-avalanche	Ice	P	60	100	-4	Avalanche	normal	cv	
-axekick	Fighting	P	120	90	0	Axe Kick	normal	c	
-babydolleyes	Fairy	-	0	100	1	Baby-Doll Eyes	normal		
-baddybad	Dark	S	80	95	0	Baddy Bad	normal		
-banefulbunker	Poison	-	0	-	4	Baneful Bunker	self		
-barbbarrage	Poison	P	60	100	0	Barb Barrage	normal		
-barrage	Normal	P	15	85	0	Barrage	normal		2-5
-barrier	Psychic	-	0	-	0	Barrier	self		
-batonpass	Normal	-	0	-	0	Baton Pass	self		
-beakblast	Flying	P	100	100	-3	Beak Blast	normal		
-beatup	Dark	P	0	100	0	Beat Up	normal	v	
-behemothbash	Steel	P	100	100	0	Behemoth Bash	normal	c	
-behemothblade	Steel	P	100	100	0	Behemoth Blade	normal	cs	
-belch	Poison	S	120	90	0	Belch	normal		
-bellydrum	Normal	-	0	-	0	Belly Drum	self		
-bestow	Normal	-	0	-	0	Bestow	normal		
-bide	Normal	P	0	-	1	Bide	self	c	
-bind	Normal	P	15	85	0	Bind	normal	c	
-bite	Dark	P	60	100	0	Bite	normal	cb	
-bitterblade	Fire	P	90	100	0	Bitter Blade	normal	cs	
-bittermalice	Ghost	S	75	100	0	Bitter Malice	normal		
-blackholeeclipse	Dark	P	1	-	0	Black Hole Eclipse	normal		
-blastburn	Fire	S	150	90	0	Blast Burn	normal		
-blazekick	Fire	P	85	90	0	Blaze Kick	normal	c	
-blazingtorque	Fire	P	80	100	0	Blazing Torque	normal		
-bleakwindstorm	Flying	S	100	80	0	Bleakwind Storm	allAdjacentFoes		
-blizzard	Ice	S	110	70	0	Blizzard	allAdjacentFoes		
-block	Normal	-	0	-	0	Block	normal		
-bloodmoon	Normal	S	140	100	0	Blood Moon	normal		
-bloomdoom	Grass	P	1	-	0	Bloom Doom	normal		
-blueflare	Fire	S	130	85	0	Blue Flare	normal		
-bodypress	Fighting	P	80	100	0	Body Press	normal	c	
-bodyslam	Normal	P	85	100	0	Body Slam	normal	c	
-boltbeak	Electric	P	85	100	0	Bolt Beak	normal	cv	
-boltstrike	Electric	P	130	85	0	Bolt Strike	normal	c	
-boneclub	Ground	P	65	85	0	Bone Club	normal		
-bonemerang	Ground	P	50	90	0	Bonemerang	normal		2
-bonerush	Ground	P	25	90	0	Bone Rush	normal		2-5
-boomburst	Normal	S	140	100	0	Boomburst	allAdjacent	d	
-bounce	Flying	P	85	85	0	Bounce	any	c	
-bouncybubble	Water	S	60	100	0	Bouncy Bubble	normal		
-branchpoke	Grass	P	40	100	0	Branch Poke	normal	c	
-bravebird	Flying	P	120	100	0	Brave Bird	any	c	
-breakingswipe	Dragon	P	60	100	0	Breaking Swipe	allAdjacentFoes	c	
-breakneckblitz	Normal	P	1	-	0	Breakneck Blitz	normal		
-brickbreak	Fighting	P	75	100	0	Brick Break	normal	c	
-brine	Water	S	65	100	0	Brine	normal		
-brutalswing	Dark	P	60	100	0	Brutal Swing	allAdjacent	c	
-bubble	Water	S	40	100	0	Bubble	allAdjacentFoes		
-bubblebeam	Water	S	65	100	0	Bubble Beam	normal		
-bugbite	Bug	P	60	100	0	Bug Bite	normal	c	
-bugbuzz	Bug	S	90	100	0	Bug Buzz	normal	d	
-bulkup	Fighting	-	0	-	0	Bulk Up	self		
-bulldoze	Ground	P	60	100	0	Bulldoze	allAdjacent		
-bulletpunch	Steel	P	40	100	1	Bullet Punch	normal	cp	
-bulletseed	Grass	P	25	100	0	Bullet Seed	normal		2-5
-burningbulwark	Fire	-	0	-	4	Burning Bulwark	self		
-burningjealousy	Fire	S	70	100	0	Burning Jealousy	allAdjacentFoes		
-burnup	Fire	S	130	100	0	Burn Up	normal		
-buzzybuzz	Electric	S	60	100	0	Buzzy Buzz	normal		
-calmmind	Psychic	-	0	-	0	Calm Mind	self		
-camouflage	Normal	-	0	-	0	Camouflage	self		
-captivate	Normal	-	0	100	0	Captivate	allAdjacentFoes		
-catastropika	Electric	P	210	-	0	Catastropika	normal	c	
-ceaselessedge	Dark	P	65	90	0	Ceaseless Edge	normal	cs	
-celebrate	Normal	-	0	-	0	Celebrate	self		
-charge	Electric	-	0	-	0	Charge	self		
-chargebeam	Electric	S	50	90	0	Charge Beam	normal		
-charm	Fairy	-	0	100	0	Charm	normal		
-chatter	Flying	S	65	100	0	Chatter	any	d	
-chillingwater	Water	S	50	100	0	Chilling Water	normal		
-chillyreception	Ice	-	0	-	0	Chilly Reception	all		
-chipaway	Normal	P	70	100	0	Chip Away	normal	c	
-chloroblast	Grass	S	150	95	0	Chloroblast	normal		
-circlethrow	Fighting	P	60	90	-6	Circle Throw	normal	c	
-clamp	Water	P	35	85	0	Clamp	normal	c	
-clangingscales	Dragon	S	110	100	0	Clanging Scales	allAdjacentFoes	d	
-clangoroussoul	Dragon	-	0	100	0	Clangorous Soul	self	d	
-clangoroussoulblaze	Dragon	S	185	-	0	Clangorous Soulblaze	allAdjacentFoes	d	
-clearsmog	Poison	S	50	-	0	Clear Smog	normal		
-closecombat	Fighting	P	120	100	0	Close Combat	normal	c	
-coaching	Fighting	-	0	-	0	Coaching	adjacentAlly		
-coil	Poison	-	0	-	0	Coil	self		
-collisioncourse	Fighting	P	100	100	0	Collision Course	normal	c	
-combattorque	Fighting	P	100	100	0	Combat Torque	normal		
-cometpunch	Normal	P	18	85	0	Comet Punch	normal	cp	2-5
-comeuppance	Dark	P	0	100	0	Comeuppance	scripted	c	
-confide	Normal	-	0	-	0	Confide	normal	d	
-confuseray	Ghost	-	0	100	0	Confuse Ray	normal		
-confusion	Psychic	S	50	100	0	Confusion	normal		
-constrict	Normal	P	10	100	0	Constrict	normal	c	
-continentalcrush	Rock	P	1	-	0	Continental Crush	normal		
-conversion	Normal	-	0	-	0	Conversion	self		
-conversion2	Normal	-	0	-	0	Conversion 2	normal		
-copycat	Normal	-	0	-	0	Copycat	self		
-coreenforcer	Dragon	S	100	100	0	Core Enforcer	allAdjacentFoes		
-corkscrewcrash	Steel	P	1	-	0	Corkscrew Crash	normal		
-corrosivegas	Poison	-	0	100	0	Corrosive Gas	allAdjacent		
-cosmicpower	Psychic	-	0	-	0	Cosmic Power	self		
-cottonguard	Grass	-	0	-	0	Cotton Guard	self		
-cottonspore	Grass	-	0	100	0	Cotton Spore	allAdjacentFoes		
-counter	Fighting	P	0	100	-5	Counter	scripted	c	
-courtchange	Normal	-	0	100	0	Court Change	all		
-covet	Normal	P	60	100	0	Covet	normal	c	
-crabhammer	Water	P	100	90	0	Crabhammer	normal	c	
-craftyshield	Fairy	-	0	-	3	Crafty Shield	allySide		
-crosschop	Fighting	P	100	80	0	Cross Chop	normal	c	
-crosspoison	Poison	P	70	100	0	Cross Poison	normal	cs	
-crunch	Dark	P	80	100	0	Crunch	normal	cb	
-crushclaw	Normal	P	75	95	0	Crush Claw	normal	c	
-crushgrip	Normal	P	0	100	0	Crush Grip	normal	cv	
-curse	Ghost	-	0	-	0	Curse	normal		
-cut	Normal	P	50	95	0	Cut	normal	cs	
-darkestlariat	Dark	P	85	100	0	Darkest Lariat	normal	c	
-darkpulse	Dark	S	80	100	0	Dark Pulse	any	u	
-darkvoid	Dark	-	0	50	0	Dark Void	allAdjacentFoes		
-dazzlinggleam	Fairy	S	80	100	0	Dazzling Gleam	allAdjacentFoes		
-decorate	Fairy	-	0	-	0	Decorate	normal		
-defendorder	Bug	-	0	-	0	Defend Order	self		
-defensecurl	Normal	-	0	-	0	Defense Curl	self		
-defog	Flying	-	0	-	0	Defog	normal		
-destinybond	Ghost	-	0	-	0	Destiny Bond	self		
-detect	Fighting	-	0	-	4	Detect	self		
-devastatingdrake	Dragon	P	1	-	0	Devastating Drake	normal		
-diamondstorm	Rock	P	100	95	0	Diamond Storm	allAdjacentFoes		
-dig	Ground	P	80	100	0	Dig	normal	c	
-direclaw	Poison	P	80	100	0	Dire Claw	normal	c	
-disable	Normal	-	0	100	0	Disable	normal		
-disarmingvoice	Fairy	S	40	-	0	Disarming Voice	allAdjacentFoes	d	
-discharge	Electric	S	80	100	0	Discharge	allAdjacent		
-dive	Water	P	80	100	0	Dive	normal	c	
-dizzypunch	Normal	P	70	100	0	Dizzy Punch	normal	cp	
-doodle	Normal	-	0	100	0	Doodle	adjacentFoe		
-doomdesire	Steel	S	140	100	0	Doom Desire	normal		
-doubleedge	Normal	P	120	100	0	Double-Edge	normal	c	
-doublehit	Normal	P	35	90	0	Double Hit	normal	c	2
-doubleironbash	Steel	P	60	100	0	Double Iron Bash	normal	cp	2
-doublekick	Fighting	P	30	100	0	Double Kick	normal	c	2
-doubleshock	Electric	P	120	100	0	Double Shock	normal	c	
-doubleslap	Normal	P	15	85	0	Double Slap	normal	c	2-5
-doubleteam	Normal	-	0	-	0	Double Team	self		
-dracometeor	Dragon	S	130	90	0	Draco Meteor	normal		
-dragonascent	Flying	P	120	100	0	Dragon Ascent	any	c	
-dragonbreath	Dragon	S	60	100	0	Dragon Breath	normal		
-dragoncheer	Dragon	-	0	-	0	Dragon Cheer	adjacentAlly		
-dragonclaw	Dragon	P	80	100	0	Dragon Claw	normal	c	
-dragondance	Dragon	-	0	-	0	Dragon Dance	self		
-dragondarts	Dragon	P	50	100	0	Dragon Darts	normal		2
-dragonenergy	Dragon	S	150	100	0	Dragon Energy	allAdjacentFoes	v	
-dragonhammer	Dragon	P	90	100	0	Dragon Hammer	normal	c	
-dragonpulse	Dragon	S	85	100	0	Dragon Pulse	any	u	
-dragonrage	Dragon	S	0	100	0	Dragon Rage	normal		
-dragonrush	Dragon	P	100	75	0	Dragon Rush	normal	c	
-dragontail	Dragon	P	60	90	-6	Dragon Tail	normal	c	
-drainingkiss	Fairy	S	50	100	0	Draining Kiss	normal	c	
-drainpunch	Fighting	P	75	100	0	Drain Punch	normal	cp	
-dreameater	Psychic	S	100	100	0	Dream Eater	normal		
-drillpeck	Flying	P	80	100	0	Drill Peck	any	c	
-drillrun	Ground	P	80	95	0	Drill Run	normal	c	
-drumbeating	Grass	P	80	100	0	Drum Beating	normal		
-dualchop	Dragon	P	40	90	0	Dual Chop	normal	c	2
-dualwingbeat	Flying	P	40	90	0	Dual Wingbeat	normal	c	2
-dynamaxcannon	Dragon	S	100	100	0	Dynamax Cannon	normal		
-dynamicpunch	Fighting	P	100	50	0	Dynamic Punch	normal	cp	
-earthpower	Ground	S	90	100	0	Earth Power	normal		
-earthquake	Ground	P	100	100	0	Earthquake	allAdjacent		
-echoedvoice	Normal	S	40	100	0	Echoed Voice	normal	dv	
-eerieimpulse	Electric	-	0	100	0	Eerie Impulse	normal		
-eeriespell	Psychic	S	80	100	0	Eerie Spell	normal	d	
-eggbomb	Normal	P	100	75	0	Egg Bomb	normal		
-electricterrain	Electric	-	0	-	0	Electric Terrain	all		
-electrify	Electric	-	0	-	0	Electrify	normal		
-electroball	Electric	S	0	100	0	Electro Ball	normal	v	
-electrodrift	Electric	S	100	100	0	Electro Drift	normal	c	
-electroshot	Electric	S	130	100	0	Electro Shot	normal		
-electroweb	Electric	S	55	95	0	Electroweb	allAdjacentFoes		
-embargo	Dark	-	0	100	0	Embargo	normal		
-ember	Fire	S	40	100	0	Ember	normal		
-encore	Normal	-	0	100	0	Encore	normal		
-endeavor	Normal	P	0	100	0	Endeavor	normal	c	
-endure	Normal	-	0	-	4	Endure	self		
-energyball	Grass	S	90	100	0	Energy Ball	normal		
-entrainment	Normal	-	0	100	0	Entrainment	normal		
-eruption	Fire	S	150	100	0	Eruption	allAdjacentFoes	v	
-esperwing	Psychic	S	80	100	0	Esper Wing	normal		
-eternabeam	Dragon	S	160	90	0	Eternabeam	normal		
-expandingforce	Psychic	S	80	100	0	Expanding Force	normal		
-explosion	Normal	P	250	100	0	Explosion	allAdjacent		
-extrasensory	Psychic	S	80	100	0	Extrasensory	normal		
-extremeevoboost	Normal	-	0	-	0	Extreme Evoboost	self		
-extremespeed	Normal	P	80	100	2	Extreme Speed	normal	c	
-facade	Normal	P	70	100	0	Facade	normal	c	
-fairylock	Fairy	-	0	-	0	Fairy Lock	all		
-fairywind	Fairy	S	40	100	0	Fairy Wind	normal		
-fakeout	Normal	P	40	100	3	Fake Out	normal	c	
-faketears	Dark	-	0	100	0	Fake Tears	normal		
-falsesurrender	Dark	P	80	-	0	False Surrender	normal	c	
-falseswipe	Normal	P	40	100	0	False Swipe	normal	c	
-featherdance	Flying	-	0	100	0	Feather Dance	normal		
-feint	Normal	P	30	100	2	Feint	normal		
-feintattack	Dark	P	60	-	0	Feint Attack	normal	c	
-fellstinger	Bug	P	50	100	0	Fell Stinger	normal	c	
-ficklebeam	Dragon	S	80	100	0	Fickle Beam	normal		
-fierydance	Fire	S	80	100	0	Fiery Dance	normal		
-fierywrath	Dark	S	90	100	0	Fiery Wrath	allAdjacentFoes		
-filletaway	Normal	-	0	-	0	Fillet Away	self		
-finalgambit	Fighting	S	0	100	0	Final Gambit	normal		
-fireblast	Fire	S	110	85	0	Fire Blast	normal		
-firefang	Fire	P	65	95	0	Fire Fang	normal	cb	
-firelash	Fire	P	80	100	0	Fire Lash	normal	c	
-firepledge	Fire	S	80	100	0	Fire Pledge	normal	v	
-firepunch	Fire	P	75	100	0	Fire Punch	normal	cp	
-firespin	Fire	S	35	85	0	Fire Spin	normal		
-firstimpression	Bug	P	90	100	2	First Impression	normal	c	
-fishiousrend	Water	P	85	100	0	Fishious Rend	normal	cbv	
-fissure	Ground	P	0	30	0	Fissure	normal		
-flail	Normal	P	0	100	0	Flail	normal	cv	
-flameburst	Fire	S	70	100	0	Flame Burst	normal		
-flamecharge	Fire	P	50	100	0	Flame Charge	normal	c	
-flamethrower	Fire	S	90	100	0	Flamethrower	normal		
-flamewheel	Fire	P	60	100	0	Flame Wheel	normal	c	
-flareblitz	Fire	P	120	100	0	Flare Blitz	normal	c	
-flash	Normal	-	0	100	0	Flash	normal		
-flashcannon	Steel	S	80	100	0	Flash Cannon	normal		
-flatter	Dark	-	0	100	0	Flatter	normal		
-fleurcannon	Fairy	S	130	90	0	Fleur Cannon	normal		
-fling	Dark	P	0	100	0	Fling	normal		
-flipturn	Water	P	60	100	0	Flip Turn	normal	c	
-floatyfall	Flying	P	90	95	0	Floaty Fall	normal	c	
-floralhealing	Fairy	-	0	-	0	Floral Healing	normal		
-flowershield	Fairy	-	0	-	0	Flower Shield	all		
-flowertrick	Grass	P	70	-	0	Flower Trick	normal	k	
-fly	Flying	P	90	95	0	Fly	any	c	
-flyingpress	Fighting	P	100	95	0	Flying Press	any	c	
-focusblast	Fighting	S	120	70	0	Focus Blast	normal		
-focusenergy	Normal	-	0	-	0	Focus Energy	self		
-focuspunch	Fighting	P	150	100	-3	Focus Punch	normal	cp	
-followme	Normal	-	0	-	2	Follow Me	self		
-forcepalm	Fighting	P	60	100	0	Force Palm	normal	c	
-foresight	Normal	-	0	-	0	Foresight	normal		
-forestscurse	Grass	-	0	100	0	Forest's Curse	normal		
-foulplay	Dark	P	95	100	0	Foul Play	normal	c	
-freezedry	Ice	S	70	100	0	Freeze-Dry	normal		
-freezeshock	Ice	P	140	90	0	Freeze Shock	normal		
-freezingglare	Psychic	S	90	100	0	Freezing Glare	normal		
-freezyfrost	Ice	S	100	90	0	Freezy Frost	normal		
-frenzyplant	Grass	S	150	90	0	Frenzy Plant	normal		
-frostbreath	Ice	S	60	90	0	Frost Breath	normal	k	
-frustration	Normal	P	0	100	0	Frustration	normal	cv	
-furyattack	Normal	P	15	85	0	Fury Attack	normal	c	2-5
-furycutter	Bug	P	40	95	0	Fury Cutter	normal	csv	
-furyswipes	Normal	P	18	80	0	Fury Swipes	normal	c	2-5
-fusionbolt	Electric	P	100	100	0	Fusion Bolt	normal		
-fusionflare	Fire	S	100	100	0	Fusion Flare	normal		
-futuresight	Psychic	S	120	100	0	Future Sight	normal		
-gastroacid	Poison	-	0	100	0	Gastro Acid	normal		
-geargrind	Steel	P	50	85	0	Gear Grind	normal	c	2
-gearup	Steel	-	0	-	0	Gear Up	allySide		
-genesissupernova	Psychic	S	185	-	0	Genesis Supernova	normal		
-geomancy	Fairy	-	0	-	0	Geomancy	self		
-gigadrain	Grass	S	75	100	0	Giga Drain	normal		
-gigaimpact	Normal	P	150	90	0	Giga Impact	normal	c	
-gigatonhammer	Steel	P	160	100	0	Gigaton Hammer	normal		
-gigavolthavoc	Electric	P	1	-	0	Gigavolt Havoc	normal		
-glaciallance	Ice	P	120	100	0	Glacial Lance	allAdjacentFoes		
-glaciate	Ice	S	65	95	0	Glaciate	allAdjacentFoes		
-glaiverush	Dragon	P	120	100	0	Glaive Rush	normal	c	
-glare	Normal	-	0	100	0	Glare	normal		
-glitzyglow	Psychic	S	80	95	0	Glitzy Glow	normal		
-gmaxbefuddle	Bug	P	10	-	0	G-Max Befuddle	adjacentFoe		
-gmaxcannonade	Water	P	10	-	0	G-Max Cannonade	adjacentFoe		
-gmaxcentiferno	Fire	P	10	-	0	G-Max Centiferno	adjacentFoe		
-gmaxchistrike	Fighting	P	10	-	0	G-Max Chi Strike	adjacentFoe		
-gmaxcuddle	Normal	P	10	-	0	G-Max Cuddle	adjacentFoe		
-gmaxdepletion	Dragon	P	10	-	0	G-Max Depletion	adjacentFoe		
-gmaxdrumsolo	Grass	P	160	-	0	G-Max Drum Solo	adjacentFoe		
-gmaxfinale	Fairy	P	10	-	0	G-Max Finale	adjacentFoe		
-gmaxfireball	Fire	P	160	-	0	G-Max Fireball	adjacentFoe		
-gmaxfoamburst	Water	P	10	-	0	G-Max Foam Burst	adjacentFoe		
-gmaxgoldrush	Normal	P	10	-	0	G-Max Gold Rush	adjacentFoe		
-gmaxgravitas	Psychic	P	10	-	0	G-Max Gravitas	adjacentFoe		
-gmaxhydrosnipe	Water	P	160	-	0	G-Max Hydrosnipe	adjacentFoe		
-gmaxmalodor	Poison	P	10	-	0	G-Max Malodor	adjacentFoe		
-gmaxmeltdown	Steel	P	10	-	0	G-Max Meltdown	adjacentFoe		
-gmaxoneblow	Dark	P	10	-	0	G-Max One Blow	adjacentFoe		
-gmaxrapidflow	Water	P	10	-	0	G-Max Rapid Flow	adjacentFoe		
-gmaxreplenish	Normal	P	10	-	0	G-Max Replenish	adjacentFoe		
-gmaxresonance	Ice	P	10	-	0	G-Max Resonance	adjacentFoe		
-gmaxsandblast	Ground	P	10	-	0	G-Max Sandblast	adjacentFoe		
-gmaxsmite	Fairy	P	10	-	0	G-Max Smite	adjacentFoe		
-gmaxsnooze	Dark	P	10	-	0	G-Max Snooze	adjacentFoe		
-gmaxsteelsurge	Steel	P	10	-	0	G-Max Steelsurge	adjacentFoe		
-gmaxstonesurge	Water	P	10	-	0	G-Max Stonesurge	adjacentFoe		
-gmaxstunshock	Electric	P	10	-	0	G-Max Stun Shock	adjacentFoe		
-gmaxsweetness	Grass	P	10	-	0	G-Max Sweetness	adjacentFoe		
-gmaxtartness	Grass	P	10	-	0	G-Max Tartness	adjacentFoe		
-gmaxterror	Ghost	P	10	-	0	G-Max Terror	adjacentFoe		
-gmaxvinelash	Grass	P	10	-	0	G-Max Vine Lash	adjacentFoe		
-gmaxvolcalith	Rock	P	10	-	0	G-Max Volcalith	adjacentFoe		
-gmaxvoltcrash	Electric	P	10	-	0	G-Max Volt Crash	adjacentFoe		
-gmaxwildfire	Fire	P	10	-	0	G-Max Wildfire	adjacentFoe		
-gmaxwindrage	Flying	P	10	-	0	G-Max Wind Rage	adjacentFoe		
-grassknot	Grass	S	0	100	0	Grass Knot	normal	cv	
-grasspledge	Grass	S	80	100	0	Grass Pledge	normal	v	
-grasswhistle	Grass	-	0	55	0	Grass Whistle	normal	d	
-grassyglide	Grass	P	55	100	0	Grassy Glide	normal	c	
-grassyterrain	Grass	-	0	-	0	Grassy Terrain	all		
-gravapple	Grass	P	80	100	0	Grav Apple	normal		
-gravity	Psychic	-	0	-	0	Gravity	all		
-growl	Normal	-	0	100	0	Growl	allAdjacentFoes	d	
-growth	Normal	-	0	-	0	Growth	self		
-grudge	Ghost	-	0	-	0	Grudge	self		
-guardianofalola	Fairy	S	0	-	0	Guardian of Alola	normal		
-guardsplit	Psychic	-	0	-	0	Guard Split	normal		
-guardswap	Psychic	-	0	-	0	Guard Swap	normal		
-guillotine	Normal	P	0	30	0	Guillotine	normal	c	
-gunkshot	Poison	P	120	80	0	Gunk Shot	normal		
-gust	Flying	S	40	100	0	Gust	any		
-gyroball	Steel	P	0	100	0	Gyro Ball	normal	cv	
-hail	Ice	-	0	-	0	Hail	all		
-hammerarm	Fighting	P	100	90	0	Hammer Arm	normal	cp	
-happyhour	Normal	-	0	-	0	Happy Hour	allySide		
-harden	Normal	-	0	-	0	Harden	self		
-hardpress	Steel	P	0	100	0	Hard Press	normal	cv	
-haze	Ice	-	0	-	0	Haze	all		
-headbutt	Normal	P	70	100	0	Headbutt	normal	c	
-headcharge	Normal	P	120	100	0	Head Charge	normal	c	
-headlongrush	Ground	P	120	100	0	Headlong Rush	normal	cp	
-headsmash	Rock	P	150	80	0	Head Smash	normal	c	
-healbell	Normal	-	0	-	0	Heal Bell	allyTeam	d	
-healblock	Psychic	-	0	100	0	Heal Block	allAdjacentFoes		
-healingwish	Psychic	-	0	-	0	Healing Wish	self		
-healorder	Bug	-	0	-	0	Heal Order	self		
-healpulse	Psychic	-	0	-	0	Heal Pulse	any	u	
-heartstamp	Psychic	P	60	100	0	Heart Stamp	normal	c	
-heartswap	Psychic	-	0	-	0	Heart Swap	normal		
-heatcrash	Fire	P	0	100	0	Heat Crash	normal	cv	
-heatwave	Fire	S	95	90	0	Heat Wave	allAdjacentFoes		
-heavyslam	Steel	P	0	100	0	Heavy Slam	normal	cv	
-helpinghand	Normal	-	0	-	5	Helping Hand	adjacentAlly		
-hex	Ghost	S	65	100	0	Hex	normal	v	
-hiddenpower	Normal	S	60	100	0	Hidden Power	normal		
-hiddenpowerbug	Bug	S	60	100	0	Hidden Power Bug	normal		
-hiddenpowerdark	Dark	S	60	100	0	Hidden Power Dark	normal		
-hiddenpowerdragon	Dragon	S	60	100	0	Hidden Power Dragon	normal		
-hiddenpowerelectric	Electric	S	60	100	0	Hidden Power Electric	normal		
-hiddenpowerfighting	Fighting	S	60	100	0	Hidden Power Fighting	normal		
-hiddenpowerfire	Fire	S	60	100	0	Hidden Power Fire	normal		
-hiddenpowerflying	Flying	S	60	100	0	Hidden Power Flying	normal		
-hiddenpowerghost	Ghost	S	60	100	0	Hidden Power Ghost	normal		
-hiddenpowergrass	Grass	S	60	100	0	Hidden Power Grass	normal		
-hiddenpowerground	Ground	S	60	100	0	Hidden Power Ground	normal		
-hiddenpowerice	Ice	S	60	100	0	Hidden Power Ice	normal		
-hiddenpowerpoison	Poison	S	60	100	0	Hidden Power Poison	normal		
-hiddenpowerpsychic	Psychic	S	60	100	0	Hidden Power Psychic	normal		
-hiddenpowerrock	Rock	S	60	100	0	Hidden Power Rock	normal		
-hiddenpowersteel	Steel	S	60	100	0	Hidden Power Steel	normal		
-hiddenpowerwater	Water	S	60	100	0	Hidden Power Water	normal		
-highhorsepower	Ground	P	95	95	0	High Horsepower	normal	c	
-highjumpkick	Fighting	P	130	90	0	High Jump Kick	normal	c	
-holdback	Normal	P	40	100	0	Hold Back	normal	c	
-holdhands	Normal	-	0	-	0	Hold Hands	adjacentAlly		
-honeclaws	Dark	-	0	-	0	Hone Claws	self		
-hornattack	Normal	P	65	100	0	Horn Attack	normal	c	
-horndrill	Normal	P	0	30	0	Horn Drill	normal	c	
-hornleech	Grass	P	75	100	0	Horn Leech	normal	c	
-howl	Normal	-	0	-	0	Howl	allies	d	
-hurricane	Flying	S	110	70	0	Hurricane	any		
-hydrocannon	Water	S	150	90	0	Hydro Cannon	normal		
-hydropump	Water	S	110	80	0	Hydro Pump	normal		
-hydrosteam	Water	S	80	100	0	Hydro Steam	normal		
-hydrovortex	Water	P	1	-	0	Hydro Vortex	normal		
-hyperbeam	Normal	S	150	90	0	Hyper Beam	normal		
-hyperdrill	Normal	P	100	100	0	Hyper Drill	normal	c	
-hyperfang	Normal	P	80	90	0	Hyper Fang	normal	cb	
-hyperspacefury	Dark	P	100	-	0	Hyperspace Fury	normal		
-hyperspacehole	Psychic	S	80	-	0	Hyperspace Hole	normal		
-hypervoice	Normal	S	90	100	0	Hyper Voice	allAdjacentFoes	d	
-hypnosis	Psychic	-	0	60	0	Hypnosis	normal		
-iceball	Ice	P	30	90	0	Ice Ball	normal	cv	
-icebeam	Ice	S	90	100	0	Ice Beam	normal		
-iceburn	Ice	S	140	90	0	Ice Burn	normal		
-icefang	Ice	P	65	95	0	Ice Fang	normal	cb	
-icehammer	Ice	P	100	90	0	Ice Hammer	normal	cp	
-icepunch	Ice	P	75	100	0	Ice Punch	normal	cp	
-iceshard	Ice	P	40	100	1	Ice Shard	normal		
-icespinner	Ice	P	80	100	0	Ice Spinner	normal	c	
-iciclecrash	Ice	P	85	90	0	Icicle Crash	normal		
-iciclespear	Ice	P	25	100	0	Icicle Spear	normal		2-5
-icywind	Ice	S	55	95	0	Icy Wind	allAdjacentFoes		
-imprison	Psychic	-	0	-	0	Imprison	self		
-incinerate	Fire	S	60	100	0	Incinerate	allAdjacentFoes		
-infernalparade	Ghost	S	60	100	0	Infernal Parade	normal	v	
-inferno	Fire	S	100	50	0	Inferno	normal		
-infernooverdrive	Fire	P	1	-	0	Inferno Overdrive	normal		
-infestation	Bug	S	20	100	0	Infestation	normal	c	
-ingrain	Grass	-	0	-	0	Ingrain	self		
-instruct	Psychic	-	0	-	0	Instruct	normal		
-iondeluge	Electric	-	0	-	1	Ion Deluge	all		
-irondefense	Steel	-	0	-	0	Iron Defense	self		
-ironhead	Steel	P	80	100	0	Iron Head	normal	c	
-irontail	Steel	P	100	75	0	Iron Tail	normal	c	
-ivycudgel	Grass	P	100	100	0	Ivy Cudgel	normal		
-jawlock	Dark	P	80	100	0	Jaw Lock	normal	cb	
-jetpunch	Water	P	60	100	1	Jet Punch	normal	cp	
-judgment	Normal	S	100	100	0	Judgment	normal		
-jumpkick	Fighting	P	100	95	0	Jump Kick	normal	c	
-junglehealing	Grass	-	0	-	0	Jungle Healing	allies		
-karatechop	Fighting	P	50	100	0	Karate Chop	normal	c	
-kinesis	Psychic	-	0	80	0	Kinesis	normal		
-kingsshield	Steel	-	0	-	4	King's Shield	self		
-knockoff	Dark	P	65	100	0	Knock Off	normal	c	
-kowtowcleave	Dark	P	85	-	0	Kowtow Cleave	normal	cs	
-landswrath	Ground	P	90	100	0	Land's Wrath	allAdjacentFoes		
-laserfocus	Normal	-	0	-	0	Laser Focus	self		
-lashout	Dark	P	75	100	0	Lash Out	normal	c	
-lastresort	Normal	P	140	100	0	Last Resort	normal	c	
-lastrespects	Ghost	P	50	100	0	Last Respects	normal	v	
-lavaplume	Fire	S	80	100	0	Lava Plume	allAdjacent		
-leafage	Grass	P	40	100	0	Leafage	normal		
-leafblade	Grass	P	90	100	0	Leaf Blade	normal	cs	
-leafstorm	Grass	S	130	90	0	Leaf Storm	normal		
-leaftornado	Grass	S	65	90	0	Leaf Tornado	normal		
-leechlife	Bug	P	80	100	0	Leech Life	normal	c	
-leechseed	Grass	-	0	90	0	Leech Seed	normal		
-leer	Normal	-	0	100	0	Leer	allAdjacentFoes		
-letssnuggleforever	Fairy	P	190	-	0	Let's Snuggle Forever	normal	c	
-lick	Ghost	P	30	100	0	Lick	normal	c	
-lifedew	Water	-	0	-	0	Life Dew	allies		
-lightofruin	Fairy	S	140	90	0	Light of Ruin	normal		
-lightscreen	Psychic	-	0	-	0	Light Screen	allySide		
-lightthatburnsthesky	Psychic	S	200	-	0	Light That Burns the Sky	normal		
-liquidation	Water	P	85	100	0	Liquidation	normal	c	
-lockon	Normal	-	0	-	0	Lock-On	normal		
-lovelykiss	Normal	-	0	75	0	Lovely Kiss	normal		
-lowkick	Fighting	P	0	100	0	Low Kick	normal	cv	
-lowsweep	Fighting	P	65	100	0	Low Sweep	normal	c	
-luckychant	Normal	-	0	-	0	Lucky Chant	allySide		
-luminacrash	Psychic	S	80	100	0	Lumina Crash	normal		
-lunarblessing	Psychic	-	0	-	0	Lunar Blessing	allies		
-lunardance	Psychic	-	0	-	0	Lunar Dance	self		
-lunge	Bug	P	80	100	0	Lunge	normal	c	
-lusterpurge	Psychic	S	95	100	0	Luster Purge	normal		
-machpunch	Fighting	P	40	100	1	Mach Punch	normal	cp	
-magicalleaf	Grass	S	60	-	0	Magical Leaf	normal		
-magicaltorque	Fairy	P	100	100	0	Magical Torque	normal		
-magiccoat	Psychic	-	0	-	4	Magic Coat	self		
-magicpowder	Psychic	-	0	100	0	Magic Powder	normal		
-magicroom	Psychic	-	0	-	0	Magic Room	all		
-magmastorm	Fire	S	100	75	0	Magma Storm	normal		
-magnetbomb	Steel	P	60	-	0	Magnet Bomb	normal		
-magneticflux	Electric	-	0	-	0	Magnetic Flux	allySide		
-magnetrise	Electric	-	0	-	0	Magnet Rise	self		
-magnitude	Ground	P	0	100	0	Magnitude	allAdjacent		
-makeitrain	Steel	S	120	100	0	Make It Rain	allAdjacentFoes		
-maliciousmoonsault	Dark	P	180	-	0	Malicious Moonsault	normal	c	
-malignantchain	Poison	S	100	100	0	Malignant Chain	normal		
-matblock	Fighting	-	0	-	0	Mat Block	allySide		
-matchagotcha	Grass	S	80	90	0	Matcha Gotcha	allAdjacentFoes		
-maxairstream	Flying	P	10	-	0	Max Airstream	adjacentFoe		
-maxdarkness	Dark	P	10	-	0	Max Darkness	adjacentFoe		
-maxflare	Fire	P	100	-	0	Max Flare	adjacentFoe		
-maxflutterby	Bug	P	10	-	0	Max Flutterby	adjacentFoe		
-maxgeyser	Water	P	10	-	0	Max Geyser	adjacentFoe		
-maxguard	Normal	-	0	-	4	Max Guard	self		
-maxhailstorm	Ice	P	10	-	0	Max Hailstorm	adjacentFoe		
-maxknuckle	Fighting	P	10	-	0	Max Knuckle	adjacentFoe		
-maxlightning	Electric	P	10	-	0	Max Lightning	adjacentFoe		
-maxmindstorm	Psychic	P	10	-	0	Max Mindstorm	adjacentFoe		
-maxooze	Poison	P	10	-	0	Max Ooze	adjacentFoe		
-maxovergrowth	Grass	P	10	-	0	Max Overgrowth	adjacentFoe		
-maxphantasm	Ghost	P	10	-	0	Max Phantasm	adjacentFoe		
-maxquake	Ground	P	10	-	0	Max Quake	adjacentFoe		
-maxrockfall	Rock	P	10	-	0	Max Rockfall	adjacentFoe		
-maxstarfall	Fairy	P	10	-	0	Max Starfall	adjacentFoe		
-maxsteelspike	Steel	P	10	-	0	Max Steelspike	adjacentFoe		
-maxstrike	Normal	P	10	-	0	Max Strike	adjacentFoe		
-maxwyrmwind	Dragon	P	10	-	0	Max Wyrmwind	adjacentFoe		
-meanlook	Normal	-	0	-	0	Mean Look	normal		
-meditate	Psychic	-	0	-	0	Meditate	self		
-mefirst	Normal	-	0	-	0	Me First	adjacentFoe		
-megadrain	Grass	S	40	100	0	Mega Drain	normal		
-megahorn	Bug	P	120	85	0	Megahorn	normal	c	
-megakick	Normal	P	120	75	0	Mega Kick	normal	c	
-megapunch	Normal	P	80	85	0	Mega Punch	normal	cp	
-memento	Dark	-	0	100	0	Memento	normal		
-menacingmoonrazemaelstrom	Ghost	S	200	-	0	Menacing Moonraze Maelstrom	normal		
-metalburst	Steel	P	0	100	0	Metal Burst	scripted		
-metalclaw	Steel	P	50	95	0	Metal Claw	normal	c	
-metalsound	Steel	-	0	85	0	Metal Sound	normal	d	
-meteorassault	Fighting	P	150	100	0	Meteor Assault	normal		
-meteorbeam	Rock	S	120	90	0	Meteor Beam	normal		
-meteormash	Steel	P	90	90	0	Meteor Mash	normal	cp	
-metronome	Normal	-	0	-	0	Metronome	self		
-mightycleave	Rock	P	95	100	0	Mighty Cleave	normal	cs	
-milkdrink	Normal	-	0	-	0	Milk Drink	self		
-mimic	Normal	-	0	-	0	Mimic	normal		
-mindblown	Fire	S	150	100	0	Mind Blown	allAdjacent		
-mindreader	Normal	-	0	-	0	Mind Reader	normal		
-minimize	Normal	-	0	-	0	Minimize	self		
-miracleeye	Psychic	-	0	-	0	Miracle Eye	normal		
-mirrorcoat	Psychic	S	0	100	-5	Mirror Coat	scripted		
-mirrormove	Flying	-	0	-	0	Mirror Move	normal		
-mirrorshot	Steel	S	65	85	0	Mirror Shot	normal		
-mist	Ice	-	0	-	0	Mist	allySide		
-mistball	Psychic	S	95	100	0	Mist Ball	normal		
-mistyexplosion	Fairy	S	100	100	0	Misty Explosion	allAdjacent		
-mistyterrain	Fairy	-	0	-	0	Misty Terrain	all		
-moonblast	Fairy	S	95	100	0	Moonblast	normal		
-moongeistbeam	Ghost	S	100	100	0	Moongeist Beam	normal		
-moonlight	Fairy	-	0	-	0	Moonlight	self		
-morningsun	Normal	-	0	-	0	Morning Sun	self		
-mortalspin	Poison	P	30	100	0	Mortal Spin	allAdjacentFoes	c	
-mountaingale	Ice	P	100	85	0	Mountain Gale	normal		
-mudbomb	Ground	S	65	85	0	Mud Bomb	normal		
-muddywater	Water	S	90	85	0	Muddy Water	allAdjacentFoes		
-mudshot	Ground	S	55	95	0	Mud Shot	normal		
-mudslap	Ground	S	20	100	0	Mud-Slap	normal		
-mudsport	Ground	-	0	-	0	Mud Sport	all		
-multiattack	Normal	P	120	100	0	Multi-Attack	normal	c	
-mysticalfire	Fire	S	75	100	0	Mystical Fire	normal		
-mysticalpower	Psychic	S	70	90	0	Mystical Power	normal		
-nastyplot	Dark	-	0	-	0	Nasty Plot	self		
-naturalgift	Normal	P	0	100	0	Natural Gift	normal		
-naturepower	Normal	-	0	-	0	Nature Power	normal		
-naturesmadness	Fairy	S	0	90	0	Nature's Madness	normal		
-needlearm	Grass	P	60	100	0	Needle Arm	normal	c	
-neverendingnightmare	Ghost	P	1	-	0	Never-Ending Nightmare	normal		
-nightdaze	Dark	S	85	95	0	Night Daze	normal		
-nightmare	Ghost	-	0	100	0	Nightmare	normal		
-nightshade	Ghost	S	0	100	0	Night Shade	normal		
-nightslash	Dark	P	70	100	0	Night Slash	normal	cs	
-nihillight	Dragon	S	100	100	0	Nihil Light	allAdjacentFoes		
-nobleroar	Normal	-	0	100	0	Noble Roar	normal	d	
-noretreat	Fighting	-	0	-	0	No Retreat	self		
-noxioustorque	Poison	P	100	100	0	Noxious Torque	normal		
-nuzzle	Electric	P	20	100	0	Nuzzle	normal	c	
-oblivionwing	Flying	S	80	100	0	Oblivion Wing	any		
-obstruct	Dark	-	0	100	4	Obstruct	self		
-oceanicoperetta	Water	S	195	-	0	Oceanic Operetta	normal		
-octazooka	Water	S	65	85	0	Octazooka	normal		
-octolock	Fighting	-	0	100	0	Octolock	normal		
-odorsleuth	Normal	-	0	-	0	Odor Sleuth	normal		
-ominouswind	Ghost	S	60	100	0	Ominous Wind	normal		
-orderup	Dragon	P	80	100	0	Order Up	normal		
-originpulse	Water	S	110	85	0	Origin Pulse	allAdjacentFoes	u	
-outrage	Dragon	P	120	100	0	Outrage	randomNormal	c	
-overdrive	Electric	S	80	100	0	Overdrive	allAdjacentFoes	d	
-overheat	Fire	S	130	90	0	Overheat	normal		
-painsplit	Normal	-	0	-	0	Pain Split	normal		
-paleowave	Rock	S	85	100	0	Paleo Wave	normal		
-paraboliccharge	Electric	S	65	100	0	Parabolic Charge	allAdjacent		
-partingshot	Dark	-	0	100	0	Parting Shot	normal	d	
-payback	Dark	P	50	100	0	Payback	normal	cv	
-payday	Normal	P	40	100	0	Pay Day	normal		
-peck	Flying	P	35	100	0	Peck	any	c	
-perishsong	Normal	-	0	-	0	Perish Song	all	d	
-petalblizzard	Grass	P	90	100	0	Petal Blizzard	allAdjacent		
-petaldance	Grass	S	120	100	0	Petal Dance	randomNormal	c	
-phantomforce	Ghost	P	90	100	0	Phantom Force	normal	c	
-photongeyser	Psychic	S	100	100	0	Photon Geyser	normal		
-pikapapow	Electric	S	0	-	0	Pika Papow	normal	v	
-pinmissile	Bug	P	25	95	0	Pin Missile	normal		2-5
-plasmafists	Electric	P	100	100	0	Plasma Fists	normal	cp	
-playnice	Normal	-	0	-	0	Play Nice	normal		
-playrough	Fairy	P	90	90	0	Play Rough	normal	c	
-pluck	Flying	P	60	100	0	Pluck	any	c	
-poisonfang	Poison	P	50	100	0	Poison Fang	normal	cb	
-poisongas	Poison	-	0	90	0	Poison Gas	allAdjacentFoes		
-poisonjab	Poison	P	80	100	0	Poison Jab	normal	c	
-poisonpowder	Poison	-	0	75	0	Poison Powder	normal		
-poisonsting	Poison	P	15	100	0	Poison Sting	normal		
-poisontail	Poison	P	50	100	0	Poison Tail	normal	c	
-polarflare	Fire	S	75	100	0	Polar Flare	allAdjacentFoes		
-pollenpuff	Bug	S	90	100	0	Pollen Puff	normal		
-poltergeist	Ghost	P	110	90	0	Poltergeist	normal		
-populationbomb	Normal	P	20	90	0	Population Bomb	normal	cs	10
-pounce	Bug	P	50	100	0	Pounce	normal	c	
-pound	Normal	P	40	100	0	Pound	normal	c	
-powder	Bug	-	0	100	1	Powder	normal		
-powdersnow	Ice	S	40	100	0	Powder Snow	allAdjacentFoes		
-powergem	Rock	S	80	100	0	Power Gem	normal		
-powershift	Normal	-	0	-	0	Power Shift	self		
-powersplit	Psychic	-	0	-	0	Power Split	normal		
-powerswap	Psychic	-	0	-	0	Power Swap	normal		
-powertrick	Psychic	-	0	-	0	Power Trick	self		
-powertrip	Dark	P	20	100	0	Power Trip	normal	cv	
-poweruppunch	Fighting	P	40	100	0	Power-Up Punch	normal	cp	
-powerwhip	Grass	P	120	85	0	Power Whip	normal	c	
-precipiceblades	Ground	P	120	85	0	Precipice Blades	allAdjacentFoes		
-present	Normal	P	0	90	0	Present	normal		
-prismaticlaser	Psychic	S	160	100	0	Prismatic Laser	normal		
-protect	Normal	-	0	-	4	Protect	self		
-psybeam	Psychic	S	65	100	0	Psybeam	normal		
-psyblade	Psychic	P	80	100	0	Psyblade	normal	cs	
-psychic	Psychic	S	90	100	0	Psychic	normal		
-psychicfangs	Psychic	P	85	100	0	Psychic Fangs	normal	cb	
-psychicnoise	Psychic	S	75	100	0	Psychic Noise	normal	d	
-psychicterrain	Psychic	-	0	-	0	Psychic Terrain	all		
-psychoboost	Psychic	S	140	90	0	Psycho Boost	normal		
-psychocut	Psychic	P	70	100	0	Psycho Cut	normal	s	
-psychoshift	Psychic	-	0	100	0	Psycho Shift	normal		
-psychup	Normal	-	0	-	0	Psych Up	normal		
-psyshieldbash	Psychic	P	70	90	0	Psyshield Bash	normal	c	
-psyshock	Psychic	S	80	100	0	Psyshock	normal		
-psystrike	Psychic	S	100	100	0	Psystrike	normal		
-psywave	Psychic	S	0	100	0	Psywave	normal		
-pulverizingpancake	Normal	P	210	-	0	Pulverizing Pancake	normal	c	
-punishment	Dark	P	0	100	0	Punishment	normal	cv	
-purify	Poison	-	0	-	0	Purify	normal		
-pursuit	Dark	P	40	100	0	Pursuit	normal	cv	
-pyroball	Fire	P	120	90	0	Pyro Ball	normal		
-quash	Dark	-	0	100	0	Quash	normal		
-quickattack	Normal	P	40	100	1	Quick Attack	normal	c	
-quickguard	Fighting	-	0	-	3	Quick Guard	allySide		
-quiverdance	Bug	-	0	-	0	Quiver Dance	self		
-rage	Normal	P	20	100	0	Rage	normal	c	
-ragefist	Ghost	P	50	100	0	Rage Fist	normal	cpv	
-ragepowder	Bug	-	0	-	2	Rage Powder	self		
-ragingbull	Normal	P	90	100	0	Raging Bull	normal	c	
-ragingfury	Fire	P	120	100	0	Raging Fury	randomNormal		
-raindance	Water	-	0	-	0	Rain Dance	all		
-rapidspin	Normal	P	50	100	0	Rapid Spin	normal	c	
-razorleaf	Grass	P	55	95	0	Razor Leaf	allAdjacentFoes	s	
-razorshell	Water	P	75	95	0	Razor Shell	normal	cs	
-razorwind	Normal	S	80	100	0	Razor Wind	allAdjacentFoes		
-recover	Normal	-	0	-	0	Recover	self		
-recycle	Normal	-	0	-	0	Recycle	self		
-reflect	Psychic	-	0	-	0	Reflect	allySide		
-reflecttype	Normal	-	0	-	0	Reflect Type	normal		
-refresh	Normal	-	0	-	0	Refresh	self		
-relicsong	Normal	S	75	100	0	Relic Song	allAdjacentFoes	d	
-rest	Psychic	-	0	-	0	Rest	self		
-retaliate	Normal	P	70	100	0	Retaliate	normal	c	
-return	Normal	P	0	100	0	Return	normal	cv	
-revelationdance	Normal	S	90	100	0	Revelation Dance	normal		
-revenge	Fighting	P	60	100	-4	Revenge	normal	cv	
-reversal	Fighting	P	0	100	0	Reversal	normal	cv	
-revivalblessing	Normal	-	0	-	0	Revival Blessing	self		
-risingvoltage	Electric	S	70	100	0	Rising Voltage	normal	v	
-roar	Normal	-	0	-	-6	Roar	normal	d	
-roaroftime	Dragon	S	150	90	0	Roar of Time	normal		
-rockblast	Rock	P	25	90	0	Rock Blast	normal		2-5
-rockclimb	Normal	P	90	85	0	Rock Climb	normal	c	
-rockpolish	Rock	-	0	-	0	Rock Polish	self		
-rockslide	Rock	P	75	90	0	Rock Slide	allAdjacentFoes		
-rocksmash	Fighting	P	40	100	0	Rock Smash	normal	c	
-rockthrow	Rock	P	50	90	0	Rock Throw	normal		
-rocktomb	Rock	P	60	95	0	Rock Tomb	normal		
-rockwrecker	Rock	P	150	90	0	Rock Wrecker	normal		
-roleplay	Psychic	-	0	-	0	Role Play	normal		
-rollingkick	Fighting	P	60	85	0	Rolling Kick	normal	c	
-rollout	Rock	P	30	90	0	Rollout	normal	cv	
-roost	Flying	-	0	-	0	Roost	self		
-rototiller	Ground	-	0	-	0	Rototiller	all		
-round	Normal	S	60	100	0	Round	normal	dv	
-ruination	Dark	S	0	90	0	Ruination	normal		
-sacredfire	Fire	P	100	95	0	Sacred Fire	normal		
-sacredsword	Fighting	P	90	100	0	Sacred Sword	normal	cs	
-safeguard	Normal	-	0	-	0	Safeguard	allySide		
-saltcure	Rock	P	40	100	0	Salt Cure	normal		
-sandattack	Ground	-	0	100	0	Sand Attack	normal		
-sandsearstorm	Ground	S	100	80	0	Sandsear Storm	allAdjacentFoes		
-sandstorm	Rock	-	0	-	0	Sandstorm	all		
-sandtomb	Ground	P	35	85	0	Sand Tomb	normal		
-sappyseed	Grass	P	100	90	0	Sappy Seed	normal		
-savagespinout	Bug	P	1	-	0	Savage Spin-Out	normal		
-scald	Water	S	80	100	0	Scald	normal		
-scaleshot	Dragon	P	25	90	0	Scale Shot	normal		2-5
-scaryface	Normal	-	0	100	0	Scary Face	normal		
-scorchingsands	Ground	S	70	100	0	Scorching Sands	normal		
-scratch	Normal	P	40	100	0	Scratch	normal	c	
-screech	Normal	-	0	85	0	Screech	normal	d	
-searingshot	Fire	S	100	100	0	Searing Shot	allAdjacent		
-searingsunrazesmash	Steel	P	200	-	0	Searing Sunraze Smash	normal	c	
-secretpower	Normal	P	70	100	0	Secret Power	normal		
-secretsword	Fighting	S	85	100	0	Secret Sword	normal	s	
-seedbomb	Grass	P	80	100	0	Seed Bomb	normal		
-seedflare	Grass	S	120	85	0	Seed Flare	normal		
-seismictoss	Fighting	P	0	100	0	Seismic Toss	normal	c	
-selfdestruct	Normal	P	200	100	0	Self-Destruct	allAdjacent		
-shadowball	Ghost	S	80	100	0	Shadow Ball	normal		
-shadowbone	Ghost	P	85	100	0	Shadow Bone	normal		
-shadowclaw	Ghost	P	70	100	0	Shadow Claw	normal	c	
-shadowforce	Ghost	P	120	100	0	Shadow Force	normal	c	
-shadowpunch	Ghost	P	60	-	0	Shadow Punch	normal	cp	
-shadowsneak	Ghost	P	40	100	1	Shadow Sneak	normal	c	
-shadowstrike	Ghost	P	80	95	0	Shadow Strike	normal	c	
-sharpen	Normal	-	0	-	0	Sharpen	self		
-shatteredpsyche	Psychic	P	1	-	0	Shattered Psyche	normal		
-shedtail	Normal	-	0	-	0	Shed Tail	self		
-sheercold	Ice	S	0	30	0	Sheer Cold	normal		
-shellsidearm	Poison	S	90	100	0	Shell Side Arm	normal		
-shellsmash	Normal	-	0	-	0	Shell Smash	self		
-shelltrap	Fire	S	150	100	-3	Shell Trap	allAdjacentFoes		
-shelter	Steel	-	0	-	0	Shelter	self		
-shiftgear	Steel	-	0	-	0	Shift Gear	self		
-shockwave	Electric	S	60	-	0	Shock Wave	normal		
-shoreup	Ground	-	0	-	0	Shore Up	self		
-signalbeam	Bug	S	75	100	0	Signal Beam	normal		
-silktrap	Bug	-	0	-	4	Silk Trap	self		
-silverwind	Bug	S	60	100	0	Silver Wind	normal		
-simplebeam	Normal	-	0	100	0	Simple Beam	normal		
-sing	Normal	-	0	55	0	Sing	normal	d	
-sinisterarrowraid	Ghost	P	180	-	0	Sinister Arrow Raid	normal		
-sizzlyslide	Fire	P	60	100	0	Sizzly Slide	normal	c	
-sketch	Normal	-	0	-	0	Sketch	normal		
-skillswap	Psychic	-	0	-	0	Skill Swap	normal		
-skittersmack	Bug	P	70	90	0	Skitter Smack	normal	c	
-skullbash	Normal	P	130	100	0	Skull Bash	normal	c	
-skyattack	Flying	P	140	90	0	Sky Attack	any		
-skydrop	Flying	P	60	100	0	Sky Drop	any	c	
-skyuppercut	Fighting	P	85	90	0	Sky Uppercut	normal	cp	
-slackoff	Normal	-	0	-	0	Slack Off	self		
-slam	Normal	P	80	75	0	Slam	normal	c	
-slash	Normal	P	70	100	0	Slash	normal	cs	
-sleeppowder	Grass	-	0	75	0	Sleep Powder	normal		
-sleeptalk	Normal	-	0	-	0	Sleep Talk	self		
-sludge	Poison	S	65	100	0	Sludge	normal		
-sludgebomb	Poison	S	90	100	0	Sludge Bomb	normal		
-sludgewave	Poison	S	95	100	0	Sludge Wave	allAdjacent		
-smackdown	Rock	P	50	100	0	Smack Down	normal		
-smartstrike	Steel	P	70	-	0	Smart Strike	normal	c	
-smellingsalts	Normal	P	70	100	0	Smelling Salts	normal	cv	
-smog	Poison	S	30	70	0	Smog	normal		
-smokescreen	Normal	-	0	100	0	Smokescreen	normal		
-snaptrap	Grass	P	35	100	0	Snap Trap	normal	c	
-snarl	Dark	S	55	95	0	Snarl	allAdjacentFoes	d	
-snatch	Dark	-	0	-	4	Snatch	self		
-snipeshot	Water	S	80	100	0	Snipe Shot	normal		
-snore	Normal	S	50	100	0	Snore	normal	d	
-snowscape	Ice	-	0	-	0	Snowscape	all		
-soak	Water	-	0	100	0	Soak	normal		
-softboiled	Normal	-	0	-	0	Soft-Boiled	self		
-solarbeam	Grass	S	120	100	0	Solar Beam	normal		
-solarblade	Grass	P	125	100	0	Solar Blade	normal	cs	
-sonicboom	Normal	S	0	90	0	Sonic Boom	normal		
-soulstealing7starstrike	Ghost	P	195	-	0	Soul-Stealing 7-Star Strike	normal	c	
-spacialrend	Dragon	S	100	95	0	Spacial Rend	normal		
-spark	Electric	P	65	100	0	Spark	normal	c	
-sparklingaria	Water	S	90	100	0	Sparkling Aria	allAdjacent	d	
-sparklyswirl	Fairy	S	120	85	0	Sparkly Swirl	normal		
-spectralthief	Ghost	P	90	100	0	Spectral Thief	normal	c	
-speedswap	Psychic	-	0	-	0	Speed Swap	normal		
-spicyextract	Grass	-	0	-	0	Spicy Extract	normal		
-spiderweb	Bug	-	0	-	0	Spider Web	normal		
-spikecannon	Normal	P	20	100	0	Spike Cannon	normal		2-5
-spikes	Ground	-	0	-	0	Spikes	foeSide		
-spikyshield	Grass	-	0	-	4	Spiky Shield	self		
-spinout	Steel	P	100	100	0	Spin Out	normal	c	
-spiritbreak	Fairy	P	75	100	0	Spirit Break	normal	c	
-spiritshackle	Ghost	P	80	100	0	Spirit Shackle	normal		
-spite	Ghost	-	0	100	0	Spite	normal		
-spitup	Normal	S	0	100	0	Spit Up	normal	v	
-splash	Normal	-	0	-	0	Splash	self		
-splinteredstormshards	Rock	P	190	-	0	Splintered Stormshards	normal		
-splishysplash	Water	S	90	100	0	Splishy Splash	allAdjacentFoes		
-spore	Grass	-	0	100	0	Spore	normal		
-spotlight	Normal	-	0	-	3	Spotlight	normal		
-springtidestorm	Fairy	S	100	80	0	Springtide Storm	allAdjacentFoes		
-stealthrock	Rock	-	0	-	0	Stealth Rock	foeSide		
-steameruption	Water	S	110	95	0	Steam Eruption	normal		
-steamroller	Bug	P	65	100	0	Steamroller	normal	c	
-steelbeam	Steel	S	140	95	0	Steel Beam	normal		
-steelroller	Steel	P	130	100	0	Steel Roller	normal	c	
-steelwing	Steel	P	70	90	0	Steel Wing	normal	c	
-stickyweb	Bug	-	0	-	0	Sticky Web	foeSide		
-stockpile	Normal	-	0	-	0	Stockpile	self		
-stokedsparksurfer	Electric	S	175	-	0	Stoked Sparksurfer	normal		
-stomp	Normal	P	65	100	0	Stomp	normal	c	
-stompingtantrum	Ground	P	75	100	0	Stomping Tantrum	normal	cv	
-stoneaxe	Rock	P	65	90	0	Stone Axe	normal	cs	
-stoneedge	Rock	P	100	80	0	Stone Edge	normal		
-storedpower	Psychic	S	20	100	0	Stored Power	normal	v	
-stormthrow	Fighting	P	60	100	0	Storm Throw	normal	ck	
-strangesteam	Fairy	S	90	95	0	Strange Steam	normal		
-strength	Normal	P	80	100	0	Strength	normal	c	
-strengthsap	Grass	-	0	100	0	Strength Sap	normal		
-stringshot	Bug	-	0	95	0	String Shot	allAdjacentFoes		
-struggle	Normal	P	50	-	0	Struggle	randomNormal	c	
-strugglebug	Bug	S	50	100	0	Struggle Bug	allAdjacentFoes		
-stuffcheeks	Normal	-	0	-	0	Stuff Cheeks	self		
-stunspore	Grass	-	0	75	0	Stun Spore	normal		
-submission	Fighting	P	80	80	0	Submission	normal	c	
-substitute	Normal	-	0	-	0	Substitute	self		
-subzeroslammer	Ice	P	1	-	0	Subzero Slammer	normal		
-suckerpunch	Dark	P	70	100	1	Sucker Punch	normal	c	
-sunnyday	Fire	-	0	-	0	Sunny Day	all		
-sunsteelstrike	Steel	P	100	100	0	Sunsteel Strike	normal	c	
-supercellslam	Electric	P	100	95	0	Supercell Slam	normal	c	
-superfang	Normal	P	0	90	0	Super Fang	normal	c	
-superpower	Fighting	P	120	100	0	Superpower	normal	c	
-supersonic	Normal	-	0	55	0	Supersonic	normal	d	
-supersonicskystrike	Flying	P	1	-	0	Supersonic Skystrike	normal		
-surf	Water	S	90	100	0	Surf	allAdjacent		
-surgingstrikes	Water	P	25	100	0	Surging Strikes	normal	cpk	3
-swagger	Normal	-	0	85	0	Swagger	normal		
-swallow	Normal	-	0	-	0	Swallow	self		
-sweetkiss	Fairy	-	0	75	0	Sweet Kiss	normal		
-sweetscent	Normal	-	0	100	0	Sweet Scent	allAdjacentFoes		
-swift	Normal	S	60	-	0	Swift	allAdjacentFoes		
-switcheroo	Dark	-	0	100	0	Switcheroo	normal		
-swordsdance	Normal	-	0	-	0	Swords Dance	self		
-synchronoise	Psychic	S	120	100	0	Synchronoise	allAdjacent		
-synthesis	Grass	-	0	-	0	Synthesis	self		
-syrupbomb	Grass	S	60	85	0	Syrup Bomb	normal		
-tachyoncutter	Steel	S	50	-	0	Tachyon Cutter	normal	s	2
-tackle	Normal	P	40	100	0	Tackle	normal	c	
-tailglow	Bug	-	0	-	0	Tail Glow	self		
-tailslap	Normal	P	25	85	0	Tail Slap	normal	c	2-5
-tailwhip	Normal	-	0	100	0	Tail Whip	allAdjacentFoes		
-tailwind	Flying	-	0	-	0	Tailwind	allySide		
-takedown	Normal	P	90	85	0	Take Down	normal	c	
-takeheart	Psychic	-	0	-	0	Take Heart	self		
-tarshot	Rock	-	0	100	0	Tar Shot	normal		
-taunt	Dark	-	0	100	0	Taunt	normal		
-tearfullook	Normal	-	0	-	0	Tearful Look	normal		
-teatime	Normal	-	0	-	0	Teatime	all		
-technoblast	Normal	S	120	100	0	Techno Blast	normal		
-tectonicrage	Ground	P	1	-	0	Tectonic Rage	normal		
-teeterdance	Normal	-	0	100	0	Teeter Dance	allAdjacent		
-telekinesis	Psychic	-	0	-	0	Telekinesis	normal		
-teleport	Psychic	-	0	-	-6	Teleport	self		
-temperflare	Fire	P	75	100	0	Temper Flare	normal	cv	
-terablast	Normal	S	80	100	0	Tera Blast	normal	v	
-terastarstorm	Normal	S	120	100	0	Tera Starstorm	normal		
-terrainpulse	Normal	S	50	100	0	Terrain Pulse	normal	u	
-thief	Dark	P	60	100	0	Thief	normal	c	
-thousandarrows	Ground	P	90	100	0	Thousand Arrows	allAdjacentFoes		
-thousandwaves	Ground	P	90	100	0	Thousand Waves	allAdjacentFoes		
-thrash	Normal	P	120	100	0	Thrash	randomNormal	c	
-throatchop	Dark	P	80	100	0	Throat Chop	normal	c	
-thunder	Electric	S	110	70	0	Thunder	normal		
-thunderbolt	Electric	S	90	100	0	Thunderbolt	normal		
-thundercage	Electric	S	80	90	0	Thunder Cage	normal		
-thunderclap	Electric	S	70	100	1	Thunderclap	normal		
-thunderfang	Electric	P	65	95	0	Thunder Fang	normal	cb	
-thunderouskick	Fighting	P	90	100	0	Thunderous Kick	normal	c	
-thunderpunch	Electric	P	75	100	0	Thunder Punch	normal	cp	
-thundershock	Electric	S	40	100	0	Thunder Shock	normal		
-thunderwave	Electric	-	0	90	0	Thunder Wave	normal		
-tickle	Normal	-	0	100	0	Tickle	normal		
-tidyup	Normal	-	0	-	0	Tidy Up	self		
-topsyturvy	Dark	-	0	-	0	Topsy-Turvy	normal		
-torchsong	Fire	S	80	100	0	Torch Song	normal	d	
-torment	Dark	-	0	100	0	Torment	normal		
-toxic	Poison	-	0	90	0	Toxic	normal		
-toxicspikes	Poison	-	0	-	0	Toxic Spikes	foeSide		
-toxicthread	Poison	-	0	100	0	Toxic Thread	normal		
-trailblaze	Grass	P	50	100	0	Trailblaze	normal	c	
-transform	Normal	-	0	-	0	Transform	normal		
-triattack	Normal	S	80	100	0	Tri Attack	normal		
-trick	Psychic	-	0	100	0	Trick	normal		
-trickortreat	Ghost	-	0	100	0	Trick-or-Treat	normal		
-trickroom	Psychic	-	0	-	-7	Trick Room	all		
-triplearrows	Fighting	P	90	100	0	Triple Arrows	normal		
-tripleaxel	Ice	P	20	90	0	Triple Axel	normal	cv	3
-tripledive	Water	P	30	95	0	Triple Dive	normal	c	3
-triplekick	Fighting	P	10	90	0	Triple Kick	normal	cv	3
-tropkick	Grass	P	70	100	0	Trop Kick	normal	c	
-trumpcard	Normal	S	0	-	0	Trump Card	normal	cv	
-twinbeam	Psychic	S	40	100	0	Twin Beam	normal		2
-twineedle	Bug	P	25	100	0	Twineedle	normal		2
-twinkletackle	Fairy	P	1	-	0	Twinkle Tackle	normal		
-twister	Dragon	S	40	100	0	Twister	allAdjacentFoes		
-upperhand	Fighting	P	65	100	3	Upper Hand	normal	c	
-uproar	Normal	S	90	100	0	Uproar	randomNormal	d	
-uturn	Bug	P	70	100	0	U-turn	normal	c	
-vacuumwave	Fighting	S	40	100	1	Vacuum Wave	normal		
-vcreate	Fire	P	180	95	0	V-create	normal	c	
-veeveevolley	Normal	P	0	-	0	Veevee Volley	normal	cv	
-venomdrench	Poison	-	0	100	0	Venom Drench	allAdjacentFoes		
-venoshock	Poison	S	65	100	0	Venoshock	normal		
-victorydance	Fighting	-	0	-	0	Victory Dance	self		
-vinewhip	Grass	P	45	100	0	Vine Whip	normal	c	
-visegrip	Normal	P	55	100	0	Vise Grip	normal	c	
-vitalthrow	Fighting	P	70	-	-1	Vital Throw	normal	c	
-voltswitch	Electric	S	70	100	0	Volt Switch	normal		
-volttackle	Electric	P	120	100	0	Volt Tackle	normal	c	
-wakeupslap	Fighting	P	70	100	0	Wake-Up Slap	normal	cv	
-waterfall	Water	P	80	100	0	Waterfall	normal	c	
-watergun	Water	S	40	100	0	Water Gun	normal		
-waterpledge	Water	S	80	100	0	Water Pledge	normal	v	
-waterpulse	Water	S	60	100	0	Water Pulse	any	u	
-watershuriken	Water	S	15	100	1	Water Shuriken	normal	v	2-5
-watersport	Water	-	0	-	0	Water Sport	all		
-waterspout	Water	S	150	100	0	Water Spout	allAdjacentFoes	v	
-wavecrash	Water	P	120	100	0	Wave Crash	normal	c	
-weatherball	Normal	S	50	100	0	Weather Ball	normal		
-whirlpool	Water	S	35	85	0	Whirlpool	normal		
-whirlwind	Normal	-	0	-	-6	Whirlwind	normal		
-wickedblow	Dark	P	75	100	0	Wicked Blow	normal	cpk	
-wickedtorque	Dark	P	80	100	0	Wicked Torque	normal		
-wideguard	Rock	-	0	-	3	Wide Guard	allySide		
-wildboltstorm	Electric	S	100	80	0	Wildbolt Storm	allAdjacentFoes		
-wildcharge	Electric	P	90	100	0	Wild Charge	normal	c	
-willowisp	Fire	-	0	85	0	Will-O-Wisp	normal		
-wingattack	Flying	P	60	100	0	Wing Attack	any	c	
-wish	Normal	-	0	-	0	Wish	self		
-withdraw	Water	-	0	-	0	Withdraw	self		
-wonderroom	Psychic	-	0	-	0	Wonder Room	all		
-woodhammer	Grass	P	120	100	0	Wood Hammer	normal	c	
-workup	Normal	-	0	-	0	Work Up	self		
-worryseed	Grass	-	0	100	0	Worry Seed	normal		
-wrap	Normal	P	15	90	0	Wrap	normal	c	
-wringout	Normal	S	0	100	0	Wring Out	normal	cv	
-xscissor	Bug	P	80	100	0	X-Scissor	normal	cs	
-yawn	Normal	-	0	-	0	Yawn	normal		
-zapcannon	Electric	S	120	50	0	Zap Cannon	normal		
-zenheadbutt	Psychic	P	80	90	0	Zen Headbutt	normal	c	
-zingzap	Electric	P	80	100	0	Zing Zap	normal	c	
-zippyzap	Electric	P	80	100	2	Zippy Zap	normal	c	
+10000000voltthunderbolt	Electric	S	195	-	0	10,000,000 Volt Thunderbolt	normal			
+absorb	Grass	S	20	100	0	Absorb	normal			User recovers 50% of the damage dealt.
+accelerock	Rock	P	40	100	1	Accelerock	normal	c		Usually goes first.
+acid	Poison	S	40	100	0	Acid	allAdjacentFoes			10% chance to lower the foe(s) Sp. Def by 1.
+acidarmor	Poison	-	0	-	0	Acid Armor	self			Raises the user's Defense by 2.
+aciddownpour	Poison	P	1	-	0	Acid Downpour	normal			Power is equal to the base move's Z-Power.
+acidspray	Poison	S	40	100	0	Acid Spray	normal			100% chance to lower the target's Sp. Def by 2.
+acrobatics	Flying	P	55	100	0	Acrobatics	any	cv		Power doubles if the user has no held item.
+acupressure	Normal	-	0	-	0	Acupressure	adjacentAllyOrSelf			Raises a random stat of the user or an ally by 2.
+aerialace	Flying	P	60	-	0	Aerial Ace	any	cs		This move does not check accuracy.
+aeroblast	Flying	S	100	95	0	Aeroblast	any			High critical hit ratio.
+afteryou	Normal	-	0	-	0	After You	normal			The target makes its move right after the user.
+agility	Psychic	-	0	-	0	Agility	self			Raises the user's Speed by 2.
+aircutter	Flying	S	60	95	0	Air Cutter	allAdjacentFoes	s		High critical hit ratio. Hits adjacent foes.
+airslash	Flying	S	75	95	0	Air Slash	any	s		30% chance to make the target flinch.
+alloutpummeling	Fighting	P	1	-	0	All-Out Pummeling	normal			Power is equal to the base move's Z-Power.
+alluringvoice	Fairy	S	80	100	0	Alluring Voice	normal	d		100% confuse target that had a stat rise this turn.
+allyswitch	Psychic	-	0	-	2	Ally Switch	self			User and ally swap positions; using again can fail.
+amnesia	Psychic	-	0	-	0	Amnesia	self			Raises the user's Sp. Def by 2.
+anchorshot	Steel	P	80	100	0	Anchor Shot	normal	c		Prevents the target from switching out.
+ancientpower	Rock	S	60	100	0	Ancient Power	normal			10% chance to raise all stats by 1 (not acc/eva).
+appleacid	Grass	S	80	100	0	Apple Acid	normal			100% chance to lower the target's Sp. Def by 1.
+aquacutter	Water	P	70	100	0	Aqua Cutter	normal	s		High critical hit ratio.
+aquajet	Water	P	40	100	1	Aqua Jet	normal	c		Usually goes first.
+aquaring	Water	-	0	-	0	Aqua Ring	self			User recovers 1/16 max HP per turn.
+aquastep	Water	P	80	100	0	Aqua Step	normal	c		100% chance to raise the user's Speed by 1.
+aquatail	Water	P	90	90	0	Aqua Tail	normal	c		No additional effect.
+armorcannon	Fire	S	120	100	0	Armor Cannon	normal			Lowers the user's Defense and Sp. Def by 1.
+armthrust	Fighting	P	15	100	0	Arm Thrust	normal	c	2-5	Hits 2-5 times in one turn.
+aromatherapy	Grass	-	0	-	0	Aromatherapy	allyTeam			Cures the user's party of all status conditions.
+aromaticmist	Fairy	-	0	-	0	Aromatic Mist	adjacentAlly			Raises an ally's Sp. Def by 1.
+assist	Normal	-	0	-	0	Assist	self			Uses a random move known by a team member.
+assurance	Dark	P	60	100	0	Assurance	normal	cv		Power doubles if target was damaged this turn.
+astonish	Ghost	P	30	100	0	Astonish	normal	c		30% chance to make the target flinch.
+astralbarrage	Ghost	S	120	100	0	Astral Barrage	allAdjacentFoes			No additional effect. Hits adjacent foes.
+attackorder	Bug	P	90	100	0	Attack Order	normal			High critical hit ratio.
+attract	Normal	-	0	100	0	Attract	normal			A target of the opposite gender gets infatuated.
+aurasphere	Fighting	S	80	-	0	Aura Sphere	any	u		This move does not check accuracy.
+aurawheel	Electric	P	110	100	0	Aura Wheel	normal			Morpeko: Electric; Hangry: Dark; 100% +1 Spe.
+aurorabeam	Ice	S	65	100	0	Aurora Beam	normal			10% chance to lower the target's Attack by 1.
+auroraveil	Ice	-	0	-	0	Aurora Veil	allySide			For 5 turns, damage to allies halved. Snow only.
+autotomize	Steel	-	0	-	0	Autotomize	self			Raises the user's Speed by 2; user loses 100 kg.
+avalanche	Ice	P	60	100	-4	Avalanche	normal	cv		Power doubles if user is damaged by the target.
+axekick	Fighting	P	120	90	0	Axe Kick	normal	c		30% confusion. User loses 50% max HP if miss.
+babydolleyes	Fairy	-	0	100	1	Baby-Doll Eyes	normal			Lowers the target's Attack by 1.
+baddybad	Dark	S	80	95	0	Baddy Bad	normal			Summons Reflect.
+banefulbunker	Poison	-	0	-	4	Baneful Bunker	self			Protects from moves. Contact: poison.
+barbbarrage	Poison	P	60	100	0	Barb Barrage	normal			50% psn. 2× power if target already poisoned.
+barrage	Normal	P	15	85	0	Barrage	normal		2-5	Hits 2-5 times in one turn.
+barrier	Psychic	-	0	-	0	Barrier	self			Raises the user's Defense by 2.
+batonpass	Normal	-	0	-	0	Baton Pass	self			User switches, passing stat changes and more.
+beakblast	Flying	P	100	100	-3	Beak Blast	normal			Burns on contact with the user before it moves.
+beatup	Dark	P	0	100	0	Beat Up	normal	v		All healthy allies aid in damaging the target.
+behemothbash	Steel	P	100	100	0	Behemoth Bash	normal	c		No additional effect.
+behemothblade	Steel	P	100	100	0	Behemoth Blade	normal	cs		No additional effect.
+belch	Poison	S	120	90	0	Belch	normal			Cannot be selected until the user eats a Berry.
+bellydrum	Normal	-	0	-	0	Belly Drum	self			User loses 50% max HP. Maximizes Attack.
+bestow	Normal	-	0	-	0	Bestow	normal			User passes its held item to the target.
+bide	Normal	P	0	-	1	Bide	self	c		Waits 2 turns; deals double the damage taken.
+bind	Normal	P	15	85	0	Bind	normal	c		Traps and damages the target for 4-5 turns.
+bite	Dark	P	60	100	0	Bite	normal	cb		30% chance to make the target flinch.
+bitterblade	Fire	P	90	100	0	Bitter Blade	normal	cs		User recovers 50% of the damage dealt.
+bittermalice	Ghost	S	75	100	0	Bitter Malice	normal			100% chance to lower the target's Attack by 1.
+blackholeeclipse	Dark	P	1	-	0	Black Hole Eclipse	normal			Power is equal to the base move's Z-Power.
+blastburn	Fire	S	150	90	0	Blast Burn	normal			User cannot move next turn.
+blazekick	Fire	P	85	90	0	Blaze Kick	normal	c		High critical hit ratio. 10% chance to burn.
+blazingtorque	Fire	P	80	100	0	Blazing Torque	normal			30% chance to burn the target.
+bleakwindstorm	Flying	S	100	80	0	Bleakwind Storm	allAdjacentFoes			30% to lower foe(s) Speed by 1. Rain: can't miss.
+blizzard	Ice	S	110	70	0	Blizzard	allAdjacentFoes			10% chance to freeze foe(s). Can't miss in Snow.
+block	Normal	-	0	-	0	Block	normal			Prevents the target from switching out.
+bloodmoon	Normal	S	140	100	0	Blood Moon	normal			Cannot be selected the turn after it's used.
+bloomdoom	Grass	P	1	-	0	Bloom Doom	normal			Power is equal to the base move's Z-Power.
+blueflare	Fire	S	130	85	0	Blue Flare	normal			20% chance to burn the target.
+bodypress	Fighting	P	80	100	0	Body Press	normal	c		Uses user's Def stat as Atk in damage calculation.
+bodyslam	Normal	P	85	100	0	Body Slam	normal	c		30% chance to paralyze the target.
+boltbeak	Electric	P	85	100	0	Bolt Beak	normal	cv		Power doubles if user moves before the target.
+boltstrike	Electric	P	130	85	0	Bolt Strike	normal	c		20% chance to paralyze the target.
+boneclub	Ground	P	65	85	0	Bone Club	normal			10% chance to make the target flinch.
+bonemerang	Ground	P	50	90	0	Bonemerang	normal		2	Hits 2 times in one turn.
+bonerush	Ground	P	25	90	0	Bone Rush	normal		2-5	Hits 2-5 times in one turn.
+boomburst	Normal	S	140	100	0	Boomburst	allAdjacent	d		No additional effect. Hits adjacent Pokemon.
+bounce	Flying	P	85	85	0	Bounce	any	c		Bounces turn 1. Hits turn 2. 30% paralyze.
+bouncybubble	Water	S	60	100	0	Bouncy Bubble	normal			User recovers 50% of the damage dealt.
+branchpoke	Grass	P	40	100	0	Branch Poke	normal	c		No additional effect.
+bravebird	Flying	P	120	100	0	Brave Bird	any	c		Has 33% recoil.
+breakingswipe	Dragon	P	60	100	0	Breaking Swipe	allAdjacentFoes	c		100% chance to lower the foe(s) Attack by 1.
+breakneckblitz	Normal	P	1	-	0	Breakneck Blitz	normal			Power is equal to the base move's Z-Power.
+brickbreak	Fighting	P	75	100	0	Brick Break	normal	c		Destroys screens, unless the target is immune.
+brine	Water	S	65	100	0	Brine	normal			Power doubles if the target's HP is 50% or less.
+brutalswing	Dark	P	60	100	0	Brutal Swing	allAdjacent	c		No additional effect. Hits adjacent Pokemon.
+bubble	Water	S	40	100	0	Bubble	allAdjacentFoes			10% chance to lower the foe(s) Speed by 1.
+bubblebeam	Water	S	65	100	0	Bubble Beam	normal			10% chance to lower the target's Speed by 1.
+bugbite	Bug	P	60	100	0	Bug Bite	normal	c		User steals and eats the target's Berry.
+bugbuzz	Bug	S	90	100	0	Bug Buzz	normal	d		10% chance to lower the target's Sp. Def by 1.
+bulkup	Fighting	-	0	-	0	Bulk Up	self			Raises the user's Attack and Defense by 1.
+bulldoze	Ground	P	60	100	0	Bulldoze	allAdjacent			100% chance lower adjacent Pkmn Speed by 1.
+bulletpunch	Steel	P	40	100	1	Bullet Punch	normal	cp		Usually goes first.
+bulletseed	Grass	P	25	100	0	Bullet Seed	normal		2-5	Hits 2-5 times in one turn.
+burningbulwark	Fire	-	0	-	4	Burning Bulwark	self			Protects from damaging attacks. Contact: burn.
+burningjealousy	Fire	S	70	100	0	Burning Jealousy	allAdjacentFoes			100% burns a target that had a stat rise this turn.
+burnup	Fire	S	130	100	0	Burn Up	normal			User's Fire type becomes typeless; must be Fire.
+buzzybuzz	Electric	S	60	100	0	Buzzy Buzz	normal			100% chance to paralyze the foe.
+calmmind	Psychic	-	0	-	0	Calm Mind	self			Raises the user's Sp. Atk and Sp. Def by 1.
+camouflage	Normal	-	0	-	0	Camouflage	self			Changes user's type by terrain (default Normal).
+captivate	Normal	-	0	100	0	Captivate	allAdjacentFoes			Lowers the foe(s) Sp. Atk by 2 if opposite gender.
+catastropika	Electric	P	210	-	0	Catastropika	normal	c		No additional effect.
+ceaselessedge	Dark	P	65	90	0	Ceaseless Edge	normal	cs		Sets a layer of Spikes on the opposing side.
+celebrate	Normal	-	0	-	0	Celebrate	self			No competitive use.
+charge	Electric	-	0	-	0	Charge	self			+1 SpD, user's next Electric move 2× power.
+chargebeam	Electric	S	50	90	0	Charge Beam	normal			70% chance to raise the user's Sp. Atk by 1.
+charm	Fairy	-	0	100	0	Charm	normal			Lowers the target's Attack by 2.
+chatter	Flying	S	65	100	0	Chatter	any	d		100% chance to confuse the target.
+chillingwater	Water	S	50	100	0	Chilling Water	normal			100% chance to lower the target's Attack by 1.
+chillyreception	Ice	-	0	-	0	Chilly Reception	all			Starts Snow. User switches out.
+chipaway	Normal	P	70	100	0	Chip Away	normal	c		Ignores the target's stat stage changes.
+chloroblast	Grass	S	150	95	0	Chloroblast	normal			User loses 50% max HP.
+circlethrow	Fighting	P	60	90	-6	Circle Throw	normal	c		Forces the target to switch to a random ally.
+clamp	Water	P	35	85	0	Clamp	normal	c		Traps and damages the target for 4-5 turns.
+clangingscales	Dragon	S	110	100	0	Clanging Scales	allAdjacentFoes	d		Lowers the user's Defense by 1.
+clangoroussoul	Dragon	-	0	100	0	Clangorous Soul	self	d		User loses 33% of its max HP. +1 to all stats.
+clangoroussoulblaze	Dragon	S	185	-	0	Clangorous Soulblaze	allAdjacentFoes	d		Raises the user's Atk/Def/SpAtk/SpDef/Spe by 1.
+clearsmog	Poison	S	50	-	0	Clear Smog	normal			Resets all of the target's stat stages to 0.
+closecombat	Fighting	P	120	100	0	Close Combat	normal	c		Lowers the user's Defense and Sp. Def by 1.
+coaching	Fighting	-	0	-	0	Coaching	adjacentAlly			Raises an ally's Attack and Defense by 1.
+coil	Poison	-	0	-	0	Coil	self			Raises user's Attack, Defense, accuracy by 1.
+collisioncourse	Fighting	P	100	100	0	Collision Course	normal	c		Deals 1.3333× damage with supereffective hits.
+combattorque	Fighting	P	100	100	0	Combat Torque	normal			30% chance to paralyze the target.
+cometpunch	Normal	P	18	85	0	Comet Punch	normal	cp	2-5	Hits 2-5 times in one turn.
+comeuppance	Dark	P	0	100	0	Comeuppance	scripted	c		If hit by an attack, returns 1.5× damage.
+confide	Normal	-	0	-	0	Confide	normal	d		Lowers the target's Sp. Atk by 1.
+confuseray	Ghost	-	0	100	0	Confuse Ray	normal			Confuses the target.
+confusion	Psychic	S	50	100	0	Confusion	normal			10% chance to confuse the target.
+constrict	Normal	P	10	100	0	Constrict	normal	c		10% chance to lower the target's Speed by 1.
+continentalcrush	Rock	P	1	-	0	Continental Crush	normal			Power is equal to the base move's Z-Power.
+conversion	Normal	-	0	-	0	Conversion	self			Changes user's type to match its first move.
+conversion2	Normal	-	0	-	0	Conversion 2	normal			Changes user's type to resist target's last move.
+copycat	Normal	-	0	-	0	Copycat	self			Uses the last move used in the battle.
+coreenforcer	Dragon	S	100	100	0	Core Enforcer	allAdjacentFoes			Nullifies the foe(s) Ability if the foe(s) move first.
+corkscrewcrash	Steel	P	1	-	0	Corkscrew Crash	normal			Power is equal to the base move's Z-Power.
+corrosivegas	Poison	-	0	100	0	Corrosive Gas	allAdjacent			Removes adjacent Pokemon's held items.
+cosmicpower	Psychic	-	0	-	0	Cosmic Power	self			Raises the user's Defense and Sp. Def by 1.
+cottonguard	Grass	-	0	-	0	Cotton Guard	self			Raises the user's Defense by 3.
+cottonspore	Grass	-	0	100	0	Cotton Spore	allAdjacentFoes			Lowers the target's Speed by 2.
+counter	Fighting	P	0	100	-5	Counter	scripted	c		If hit by physical attack, returns double damage.
+courtchange	Normal	-	0	100	0	Court Change	all			Swaps user's field effects with the opposing side.
+covet	Normal	P	60	100	0	Covet	normal	c		If the user has no item, it steals the target's.
+crabhammer	Water	P	100	90	0	Crabhammer	normal	c		High critical hit ratio.
+craftyshield	Fairy	-	0	-	3	Crafty Shield	allySide			Protects allies from Status moves this turn.
+crosschop	Fighting	P	100	80	0	Cross Chop	normal	c		High critical hit ratio.
+crosspoison	Poison	P	70	100	0	Cross Poison	normal	cs		High critical hit ratio. 10% chance to poison.
+crunch	Dark	P	80	100	0	Crunch	normal	cb		20% chance to lower the target's Defense by 1.
+crushclaw	Normal	P	75	95	0	Crush Claw	normal	c		50% chance to lower the target's Defense by 1.
+crushgrip	Normal	P	0	100	0	Crush Grip	normal	cv		More power the more HP the target has left.
+curse	Ghost	-	0	-	0	Curse	normal			Curses if Ghost, else -1 Spe, +1 Atk, +1 Def.
+cut	Normal	P	50	95	0	Cut	normal	cs		No additional effect.
+darkestlariat	Dark	P	85	100	0	Darkest Lariat	normal	c		Ignores the target's stat stage changes.
+darkpulse	Dark	S	80	100	0	Dark Pulse	any	u		20% chance to make the target flinch.
+darkvoid	Dark	-	0	50	0	Dark Void	allAdjacentFoes			Darkrai: Causes the foe(s) to fall asleep.
+dazzlinggleam	Fairy	S	80	100	0	Dazzling Gleam	allAdjacentFoes			No additional effect. Hits adjacent foes.
+decorate	Fairy	-	0	-	0	Decorate	normal			Raises the target's Attack and Sp. Atk by 2.
+defendorder	Bug	-	0	-	0	Defend Order	self			Raises the user's Defense and Sp. Def by 1.
+defensecurl	Normal	-	0	-	0	Defense Curl	self			Raises the user's Defense by 1.
+defog	Flying	-	0	-	0	Defog	normal			-1 evasion; ends user and target hazards/terrain.
+destinybond	Ghost	-	0	-	0	Destiny Bond	self			If an opponent knocks out the user, it also faints.
+detect	Fighting	-	0	-	4	Detect	self			Prevents moves from affecting the user this turn.
+devastatingdrake	Dragon	P	1	-	0	Devastating Drake	normal			Power is equal to the base move's Z-Power.
+diamondstorm	Rock	P	100	95	0	Diamond Storm	allAdjacentFoes			50% chance to raise user's Defense by 2.
+dig	Ground	P	80	100	0	Dig	normal	c		Digs underground turn 1, strikes turn 2.
+direclaw	Poison	P	80	100	0	Dire Claw	normal	c		50% chance to sleep, poison, or paralyze target.
+disable	Normal	-	0	100	0	Disable	normal			For 4 turns, disables the target's last move used.
+disarmingvoice	Fairy	S	40	-	0	Disarming Voice	allAdjacentFoes	d		This move does not check accuracy. Hits foes.
+discharge	Electric	S	80	100	0	Discharge	allAdjacent			30% chance to paralyze adjacent Pokemon.
+dive	Water	P	80	100	0	Dive	normal	c		Dives underwater turn 1, strikes turn 2.
+dizzypunch	Normal	P	70	100	0	Dizzy Punch	normal	cp		20% chance to confuse the target.
+doodle	Normal	-	0	100	0	Doodle	adjacentFoe			User and ally's Abilities become target's Ability.
+doomdesire	Steel	S	140	100	0	Doom Desire	normal			Hits two turns after being used.
+doubleedge	Normal	P	120	100	0	Double-Edge	normal	c		Has 33% recoil.
+doublehit	Normal	P	35	90	0	Double Hit	normal	c	2	Hits 2 times in one turn.
+doubleironbash	Steel	P	60	100	0	Double Iron Bash	normal	cp	2	Hits twice. 30% chance to make the target flinch.
+doublekick	Fighting	P	30	100	0	Double Kick	normal	c	2	Hits 2 times in one turn.
+doubleshock	Electric	P	120	100	0	Double Shock	normal	c		User's Electric type: typeless; must be Electric.
+doubleslap	Normal	P	15	85	0	Double Slap	normal	c	2-5	Hits 2-5 times in one turn.
+doubleteam	Normal	-	0	-	0	Double Team	self			Raises the user's evasiveness by 1.
+dracometeor	Dragon	S	130	90	0	Draco Meteor	normal			Lowers the user's Sp. Atk by 2.
+dragonascent	Flying	P	120	100	0	Dragon Ascent	any	c		Lowers the user's Defense and Sp. Def by 1.
+dragonbreath	Dragon	S	60	100	0	Dragon Breath	normal			30% chance to paralyze the target.
+dragoncheer	Dragon	-	0	-	0	Dragon Cheer	adjacentAlly			Ally: Crit ratio +1, or +2 if ally is Dragon type.
+dragonclaw	Dragon	P	80	100	0	Dragon Claw	normal	c		No additional effect.
+dragondance	Dragon	-	0	-	0	Dragon Dance	self			Raises the user's Attack and Speed by 1.
+dragondarts	Dragon	P	50	100	0	Dragon Darts	normal		2	Hits twice. Doubles: Tries to hit each foe once.
+dragonenergy	Dragon	S	150	100	0	Dragon Energy	allAdjacentFoes	v		Less power as user's HP decreases. Hits foe(s).
+dragonhammer	Dragon	P	90	100	0	Dragon Hammer	normal	c		No additional effect.
+dragonpulse	Dragon	S	85	100	0	Dragon Pulse	any	u		No additional effect.
+dragonrage	Dragon	S	0	100	0	Dragon Rage	normal			Deals 40 HP of damage to the target.
+dragonrush	Dragon	P	100	75	0	Dragon Rush	normal	c		20% chance to make the target flinch.
+dragontail	Dragon	P	60	90	-6	Dragon Tail	normal	c		Forces the target to switch to a random ally.
+drainingkiss	Fairy	S	50	100	0	Draining Kiss	normal	c		User recovers 75% of the damage dealt.
+drainpunch	Fighting	P	75	100	0	Drain Punch	normal	cp		User recovers 50% of the damage dealt.
+dreameater	Psychic	S	100	100	0	Dream Eater	normal			User gains 1/2 HP inflicted. Sleeping target only.
+drillpeck	Flying	P	80	100	0	Drill Peck	any	c		No additional effect.
+drillrun	Ground	P	80	95	0	Drill Run	normal	c		High critical hit ratio.
+drumbeating	Grass	P	80	100	0	Drum Beating	normal			100% chance to lower the target's Speed by 1.
+dualchop	Dragon	P	40	90	0	Dual Chop	normal	c	2	Hits 2 times in one turn.
+dualwingbeat	Flying	P	40	90	0	Dual Wingbeat	normal	c	2	Hits 2 times in one turn.
+dynamaxcannon	Dragon	S	100	100	0	Dynamax Cannon	normal			No additional effect.
+dynamicpunch	Fighting	P	100	50	0	Dynamic Punch	normal	cp		100% chance to confuse the target.
+earthpower	Ground	S	90	100	0	Earth Power	normal			10% chance to lower the target's Sp. Def by 1.
+earthquake	Ground	P	100	100	0	Earthquake	allAdjacent			Hits adjacent Pokemon. Double damage on Dig.
+echoedvoice	Normal	S	40	100	0	Echoed Voice	normal	dv		Power increases when used on consecutive turns.
+eerieimpulse	Electric	-	0	100	0	Eerie Impulse	normal			Lowers the target's Sp. Atk by 2.
+eeriespell	Psychic	S	80	100	0	Eerie Spell	normal	d		Removes 3 PP from the target's last move.
+eggbomb	Normal	P	100	75	0	Egg Bomb	normal			No additional effect.
+electricterrain	Electric	-	0	-	0	Electric Terrain	all			5 turns. Grounded: +Electric power, can't sleep.
+electrify	Electric	-	0	-	0	Electrify	normal			Changes the target's move to Electric this turn.
+electroball	Electric	S	0	100	0	Electro Ball	normal	v		More power the faster the user is than the target.
+electrodrift	Electric	S	100	100	0	Electro Drift	normal	c		Deals 1.3333× damage with supereffective hits.
+electroshot	Electric	S	130	100	0	Electro Shot	normal			Raises Sp. Atk by 1, hits turn 2. Rain: no charge.
+electroweb	Electric	S	55	95	0	Electroweb	allAdjacentFoes			100% chance to lower the foe(s) Speed by 1.
+embargo	Dark	-	0	100	0	Embargo	normal			For 5 turns, the target's item has no effect.
+ember	Fire	S	40	100	0	Ember	normal			10% chance to burn the target.
+encore	Normal	-	0	100	0	Encore	normal			Target repeats its last move for its next 3 turns.
+endeavor	Normal	P	0	100	0	Endeavor	normal	c		Lowers the target's HP to the user's HP.
+endure	Normal	-	0	-	4	Endure	self			User survives attacks this turn with at least 1 HP.
+energyball	Grass	S	90	100	0	Energy Ball	normal			10% chance to lower the target's Sp. Def by 1.
+entrainment	Normal	-	0	100	0	Entrainment	normal			The target's Ability changes to match the user's.
+eruption	Fire	S	150	100	0	Eruption	allAdjacentFoes	v		Less power as user's HP decreases. Hits foe(s).
+esperwing	Psychic	S	80	100	0	Esper Wing	normal			100% chance to raise user Speed by 1. High crit.
+eternabeam	Dragon	S	160	90	0	Eternabeam	normal			User cannot move next turn.
+expandingforce	Psychic	S	80	100	0	Expanding Force	normal			User on Psychic Terrain: 1.5× power, hits foes.
+explosion	Normal	P	250	100	0	Explosion	allAdjacent			Hits adjacent Pokemon. The user faints.
+extrasensory	Psychic	S	80	100	0	Extrasensory	normal			10% chance to make the target flinch.
+extremeevoboost	Normal	-	0	-	0	Extreme Evoboost	self			Raises user's Atk, Def, SpA, SpD, and Spe by 2.
+extremespeed	Normal	P	80	100	2	Extreme Speed	normal	c		Nearly always goes first.
+facade	Normal	P	70	100	0	Facade	normal	c		Power doubles if user is burn/poison/paralyzed.
+fairylock	Fairy	-	0	-	0	Fairy Lock	all			Prevents all Pokemon from switching next turn.
+fairywind	Fairy	S	40	100	0	Fairy Wind	normal			No additional effect.
+fakeout	Normal	P	40	100	3	Fake Out	normal	c		Hits first. First turn out only. 100% flinch chance.
+faketears	Dark	-	0	100	0	Fake Tears	normal			Lowers the target's Sp. Def by 2.
+falsesurrender	Dark	P	80	-	0	False Surrender	normal	c		This move does not check accuracy.
+falseswipe	Normal	P	40	100	0	False Swipe	normal	c		Always leaves the target with at least 1 HP.
+featherdance	Flying	-	0	100	0	Feather Dance	normal			Lowers the target's Attack by 2.
+feint	Normal	P	30	100	2	Feint	normal			Nullifies Detect, Protect, and Quick/Wide Guard.
+feintattack	Dark	P	60	-	0	Feint Attack	normal	c		This move does not check accuracy.
+fellstinger	Bug	P	50	100	0	Fell Stinger	normal	c		Raises user's Attack by 3 if this KOes the target.
+ficklebeam	Dragon	S	80	100	0	Fickle Beam	normal			Has a 30% chance this move's power is doubled.
+fierydance	Fire	S	80	100	0	Fiery Dance	normal			50% chance to raise the user's Sp. Atk by 1.
+fierywrath	Dark	S	90	100	0	Fiery Wrath	allAdjacentFoes			20% chance to make the foe(s) flinch.
+filletaway	Normal	-	0	-	0	Fillet Away	self			+2 Attack, Sp. Atk, Speed for 1/2 user's max HP.
+finalgambit	Fighting	S	0	100	0	Final Gambit	normal			Does damage equal to the user's HP. User faints.
+fireblast	Fire	S	110	85	0	Fire Blast	normal			10% chance to burn the target.
+firefang	Fire	P	65	95	0	Fire Fang	normal	cb		10% chance to burn. 10% chance to flinch.
+firelash	Fire	P	80	100	0	Fire Lash	normal	c		100% chance to lower the target's Defense by 1.
+firepledge	Fire	S	80	100	0	Fire Pledge	normal	v		Use with Grass or Water Pledge for added effect.
+firepunch	Fire	P	75	100	0	Fire Punch	normal	cp		10% chance to burn the target.
+firespin	Fire	S	35	85	0	Fire Spin	normal			Traps and damages the target for 4-5 turns.
+firstimpression	Bug	P	90	100	2	First Impression	normal	c		Nearly always goes first. First turn out only.
+fishiousrend	Water	P	85	100	0	Fishious Rend	normal	cbv		Power doubles if user moves before the target.
+fissure	Ground	P	0	30	0	Fissure	normal			OHKOs the target. Fails if user is a lower level.
+flail	Normal	P	0	100	0	Flail	normal	cv		More power the less HP the user has left.
+flameburst	Fire	S	70	100	0	Flame Burst	normal			Damages Pokemon next to the target as well.
+flamecharge	Fire	P	50	100	0	Flame Charge	normal	c		100% chance to raise the user's Speed by 1.
+flamethrower	Fire	S	90	100	0	Flamethrower	normal			10% chance to burn the target.
+flamewheel	Fire	P	60	100	0	Flame Wheel	normal	c		10% chance to burn the target. Thaws user.
+flareblitz	Fire	P	120	100	0	Flare Blitz	normal	c		Has 33% recoil. 10% chance to burn. Thaws user.
+flash	Normal	-	0	100	0	Flash	normal			Lowers the target's accuracy by 1.
+flashcannon	Steel	S	80	100	0	Flash Cannon	normal			10% chance to lower the target's Sp. Def by 1.
+flatter	Dark	-	0	100	0	Flatter	normal			Raises the target's Sp. Atk by 1 and confuses it.
+fleurcannon	Fairy	S	130	90	0	Fleur Cannon	normal			Lowers the user's Sp. Atk by 2.
+fling	Dark	P	0	100	0	Fling	normal			Flings the user's item at the target. Power varies.
+flipturn	Water	P	60	100	0	Flip Turn	normal	c		User switches out after damaging the target.
+floatyfall	Flying	P	90	95	0	Floaty Fall	normal	c		30% chance to make the target flinch.
+floralhealing	Fairy	-	0	-	0	Floral Healing	normal			Heals the target by 50% of its max HP.
+flowershield	Fairy	-	0	-	0	Flower Shield	all			Raises Defense by 1 of all active Grass types.
+flowertrick	Grass	P	70	-	0	Flower Trick	normal	k		Always results in a critical hit; no accuracy check.
+fly	Flying	P	90	95	0	Fly	any	c		Flies up on first turn, then strikes the next turn.
+flyingpress	Fighting	P	100	95	0	Flying Press	any	c		Combines Flying in its type effectiveness.
+focusblast	Fighting	S	120	70	0	Focus Blast	normal			10% chance to lower the target's Sp. Def by 1.
+focusenergy	Normal	-	0	-	0	Focus Energy	self			Raises the user's critical hit ratio by 2.
+focuspunch	Fighting	P	150	100	-3	Focus Punch	normal	cp		Fails if the user takes damage before it hits.
+followme	Normal	-	0	-	2	Follow Me	self			The foes' moves target the user on the turn used.
+forcepalm	Fighting	P	60	100	0	Force Palm	normal	c		30% chance to paralyze the target.
+foresight	Normal	-	0	-	0	Foresight	normal			Fighting, Normal hit Ghost. Evasiveness ignored.
+forestscurse	Grass	-	0	100	0	Forest's Curse	normal			Adds Grass to the target's type(s).
+foulplay	Dark	P	95	100	0	Foul Play	normal	c		Uses target's Attack stat in damage calculation.
+freezedry	Ice	S	70	100	0	Freeze-Dry	normal			10% chance to freeze. Super effective on Water.
+freezeshock	Ice	P	140	90	0	Freeze Shock	normal			Charges turn 1. Hits turn 2. 30% paralyze.
+freezingglare	Psychic	S	90	100	0	Freezing Glare	normal			10% chance to freeze the target.
+freezyfrost	Ice	S	100	90	0	Freezy Frost	normal			Eliminates all stat changes.
+frenzyplant	Grass	S	150	90	0	Frenzy Plant	normal			User cannot move next turn.
+frostbreath	Ice	S	60	90	0	Frost Breath	normal	k		Always results in a critical hit.
+frustration	Normal	P	0	100	0	Frustration	normal	cv		Max 102 power at minimum Happiness.
+furyattack	Normal	P	15	85	0	Fury Attack	normal	c	2-5	Hits 2-5 times in one turn.
+furycutter	Bug	P	40	95	0	Fury Cutter	normal	csv		Power doubles with each hit, up to 160.
+furyswipes	Normal	P	18	80	0	Fury Swipes	normal	c	2-5	Hits 2-5 times in one turn.
+fusionbolt	Electric	P	100	100	0	Fusion Bolt	normal			Power doubles if used after Fusion Flare this turn.
+fusionflare	Fire	S	100	100	0	Fusion Flare	normal			Power doubles if used after Fusion Bolt this turn.
+futuresight	Psychic	S	120	100	0	Future Sight	normal			Hits two turns after being used.
+gastroacid	Poison	-	0	100	0	Gastro Acid	normal			Nullifies the target's Ability.
+geargrind	Steel	P	50	85	0	Gear Grind	normal	c	2	Hits 2 times in one turn.
+gearup	Steel	-	0	-	0	Gear Up	allySide			Raises Atk, Sp. Atk of allies with Plus/Minus by 1.
+genesissupernova	Psychic	S	185	-	0	Genesis Supernova	normal			Summons Psychic Terrain.
+geomancy	Fairy	-	0	-	0	Geomancy	self			Charges, then raises SpA, SpD, Spe by 2 turn 2.
+gigadrain	Grass	S	75	100	0	Giga Drain	normal			User recovers 50% of the damage dealt.
+gigaimpact	Normal	P	150	90	0	Giga Impact	normal	c		User cannot move next turn.
+gigatonhammer	Steel	P	160	100	0	Gigaton Hammer	normal			Cannot be selected the turn after it's used.
+gigavolthavoc	Electric	P	1	-	0	Gigavolt Havoc	normal			Power is equal to the base move's Z-Power.
+glaciallance	Ice	P	120	100	0	Glacial Lance	allAdjacentFoes			No additional effect. Hits adjacent foes.
+glaciate	Ice	S	65	95	0	Glaciate	allAdjacentFoes			100% chance to lower the foe(s) Speed by 1.
+glaiverush	Dragon	P	120	100	0	Glaive Rush	normal	c		User takes sure-hit 2× damage until its next turn.
+glare	Normal	-	0	100	0	Glare	normal			Paralyzes the target.
+glitzyglow	Psychic	S	80	95	0	Glitzy Glow	normal			Summons Light Screen.
+gmaxbefuddle	Bug	P	10	-	0	G-Max Befuddle	adjacentFoe			Base move affects power. Foes: slp or psn or par.
+gmaxcannonade	Water	P	10	-	0	G-Max Cannonade	adjacentFoe			Base move affects power. Foes: -1/6 HP, 4 turns.
+gmaxcentiferno	Fire	P	10	-	0	G-Max Centiferno	adjacentFoe			Base move affects power. Foes: bound 4-5 turns.
+gmaxchistrike	Fighting	P	10	-	0	G-Max Chi Strike	adjacentFoe			Base move affects power. Allies: Crit Ratio +1.
+gmaxcuddle	Normal	P	10	-	0	G-Max Cuddle	adjacentFoe			Base move affects power. Foes: infatuated.
+gmaxdepletion	Dragon	P	10	-	0	G-Max Depletion	adjacentFoe			Base move affects power. Foes: last move -2 PP.
+gmaxdrumsolo	Grass	P	160	-	0	G-Max Drum Solo	adjacentFoe			Always 160 power. Ignores Abilities.
+gmaxfinale	Fairy	P	10	-	0	G-Max Finale	adjacentFoe			Base move affects power. Allies: +1/6 max HP.
+gmaxfireball	Fire	P	160	-	0	G-Max Fireball	adjacentFoe			Always 160 power. Ignores Abilities.
+gmaxfoamburst	Water	P	10	-	0	G-Max Foam Burst	adjacentFoe			Base move affects power. Foes: -2 Speed.
+gmaxgoldrush	Normal	P	10	-	0	G-Max Gold Rush	adjacentFoe			Base move affects power. Foes: confused.
+gmaxgravitas	Psychic	P	10	-	0	G-Max Gravitas	adjacentFoe			Base move affects power. Starts Gravity.
+gmaxhydrosnipe	Water	P	160	-	0	G-Max Hydrosnipe	adjacentFoe			Always 160 power. Ignores Abilities.
+gmaxmalodor	Poison	P	10	-	0	G-Max Malodor	adjacentFoe			Base move affects power. Foes: poisoned.
+gmaxmeltdown	Steel	P	10	-	0	G-Max Meltdown	adjacentFoe			Base move affects power. Foes: Tormented.
+gmaxoneblow	Dark	P	10	-	0	G-Max One Blow	adjacentFoe			Base move affects power. Bypasses Max Guard.
+gmaxrapidflow	Water	P	10	-	0	G-Max Rapid Flow	adjacentFoe			Base move affects power. Bypasses Max Guard.
+gmaxreplenish	Normal	P	10	-	0	G-Max Replenish	adjacentFoe			Base move affects power. 50% restores Berries.
+gmaxresonance	Ice	P	10	-	0	G-Max Resonance	adjacentFoe			Base move affects power. Allies: Aurora Veil.
+gmaxsandblast	Ground	P	10	-	0	G-Max Sandblast	adjacentFoe			Base move affects power. Foes: bound 4-5 turns.
+gmaxsmite	Fairy	P	10	-	0	G-Max Smite	adjacentFoe			Base move affects power. Foes: confused.
+gmaxsnooze	Dark	P	10	-	0	G-Max Snooze	adjacentFoe			Base move affects power. Target: 50% Yawn.
+gmaxsteelsurge	Steel	P	10	-	0	G-Max Steelsurge	adjacentFoe			Base move affects power. Foes: Steel hazard.
+gmaxstonesurge	Water	P	10	-	0	G-Max Stonesurge	adjacentFoe			Base move affects power. Foes: Stealth Rock.
+gmaxstunshock	Electric	P	10	-	0	G-Max Stun Shock	adjacentFoe			Base move affects power. Foes: psn or par.
+gmaxsweetness	Grass	P	10	-	0	G-Max Sweetness	adjacentFoe			Base move affects power. Allies: status cured.
+gmaxtartness	Grass	P	10	-	0	G-Max Tartness	adjacentFoe			Base move affects power. Foes: -1 evasiveness.
+gmaxterror	Ghost	P	10	-	0	G-Max Terror	adjacentFoe			Base move affects power. Foes: trapped.
+gmaxvinelash	Grass	P	10	-	0	G-Max Vine Lash	adjacentFoe			Base move affects power. Foes: -1/6 HP, 4 turns.
+gmaxvolcalith	Rock	P	10	-	0	G-Max Volcalith	adjacentFoe			Base move affects power. Foes: -1/6 HP, 4 turns.
+gmaxvoltcrash	Electric	P	10	-	0	G-Max Volt Crash	adjacentFoe			Base move affects power. Foes: paralyzed.
+gmaxwildfire	Fire	P	10	-	0	G-Max Wildfire	adjacentFoe			Base move affects power. Foes: -1/6 HP, 4 turns.
+gmaxwindrage	Flying	P	10	-	0	G-Max Wind Rage	adjacentFoe			Base move affects power. Ends Terrain, hazards.
+grassknot	Grass	S	0	100	0	Grass Knot	normal	cv		More power the heavier the target.
+grasspledge	Grass	S	80	100	0	Grass Pledge	normal	v		Use with Fire or Water Pledge for added effect.
+grasswhistle	Grass	-	0	55	0	Grass Whistle	normal	d		Causes the target to fall asleep.
+grassyglide	Grass	P	55	100	0	Grassy Glide	normal	c		User on Grassy Terrain: +1 priority.
+grassyterrain	Grass	-	0	-	0	Grassy Terrain	all			5 turns. Grounded: +Grass power, +1/16 max HP.
+gravapple	Grass	P	80	100	0	Grav Apple	normal			Target: 100% -1 Def. During Gravity: 1.5× power.
+gravity	Psychic	-	0	-	0	Gravity	all			5 turns: no Ground immunities, 1.67× accuracy.
+growl	Normal	-	0	100	0	Growl	allAdjacentFoes	d		Lowers the foe(s) Attack by 1.
+growth	Normal	-	0	-	0	Growth	self			Raises user's Attack and Sp. Atk by 1; 2 in Sun.
+grudge	Ghost	-	0	-	0	Grudge	self			If the user faints, the attack used loses all its PP.
+guardianofalola	Fairy	S	0	-	0	Guardian of Alola	normal			Does damage equal to 3/4 target's current HP.
+guardsplit	Psychic	-	0	-	0	Guard Split	normal			Averages Defense and Sp. Def stats with target.
+guardswap	Psychic	-	0	-	0	Guard Swap	normal			Swaps Defense and Sp. Def changes with target.
+guillotine	Normal	P	0	30	0	Guillotine	normal	c		OHKOs the target. Fails if user is a lower level.
+gunkshot	Poison	P	120	80	0	Gunk Shot	normal			30% chance to poison the target.
+gust	Flying	S	40	100	0	Gust	any			Power doubles during Bounce, Fly, and Sky Drop.
+gyroball	Steel	P	0	100	0	Gyro Ball	normal	cv		More power the slower the user than the target.
+hail	Ice	-	0	-	0	Hail	all			For 5 turns, hail crashes down.
+hammerarm	Fighting	P	100	90	0	Hammer Arm	normal	cp		Lowers the user's Speed by 1.
+happyhour	Normal	-	0	-	0	Happy Hour	allySide			No competitive use.
+harden	Normal	-	0	-	0	Harden	self			Raises the user's Defense by 1.
+hardpress	Steel	P	0	100	0	Hard Press	normal	cv		More power the more HP the target has left.
+haze	Ice	-	0	-	0	Haze	all			Eliminates all stat changes.
+headbutt	Normal	P	70	100	0	Headbutt	normal	c		30% chance to make the target flinch.
+headcharge	Normal	P	120	100	0	Head Charge	normal	c		Has 1/4 recoil.
+headlongrush	Ground	P	120	100	0	Headlong Rush	normal	cp		Lowers the user's Defense and Sp. Def by 1.
+headsmash	Rock	P	150	80	0	Head Smash	normal	c		Has 1/2 recoil.
+healbell	Normal	-	0	-	0	Heal Bell	allyTeam	d		Cures the user's party of all status conditions.
+healblock	Psychic	-	0	100	0	Heal Block	allAdjacentFoes			For 5 turns, the foe(s) is prevented from healing.
+healingwish	Psychic	-	0	-	0	Healing Wish	self			User faints. Next hurt Pokemon is fully healed.
+healorder	Bug	-	0	-	0	Heal Order	self			Heals the user by 50% of its max HP.
+healpulse	Psychic	-	0	-	0	Heal Pulse	any	u		Heals the target by 50% of its max HP.
+heartstamp	Psychic	P	60	100	0	Heart Stamp	normal	c		30% chance to make the target flinch.
+heartswap	Psychic	-	0	-	0	Heart Swap	normal			Swaps all stat changes with target.
+heatcrash	Fire	P	0	100	0	Heat Crash	normal	cv		More power the heavier the user than the target.
+heatwave	Fire	S	95	90	0	Heat Wave	allAdjacentFoes			10% chance to burn the foe(s).
+heavyslam	Steel	P	0	100	0	Heavy Slam	normal	cv		More power the heavier the user than the target.
+helpinghand	Normal	-	0	-	5	Helping Hand	adjacentAlly			One adjacent ally's move power is 1.5× this turn.
+hex	Ghost	S	65	100	0	Hex	normal	v		Power doubles if the target has a status ailment.
+hiddenpower	Normal	S	60	100	0	Hidden Power	normal			Varies in type based on the user's IVs.
+hiddenpowerbug	Bug	S	60	100	0	Hidden Power Bug	normal			
+hiddenpowerdark	Dark	S	60	100	0	Hidden Power Dark	normal			
+hiddenpowerdragon	Dragon	S	60	100	0	Hidden Power Dragon	normal			
+hiddenpowerelectric	Electric	S	60	100	0	Hidden Power Electric	normal			
+hiddenpowerfighting	Fighting	S	60	100	0	Hidden Power Fighting	normal			
+hiddenpowerfire	Fire	S	60	100	0	Hidden Power Fire	normal			
+hiddenpowerflying	Flying	S	60	100	0	Hidden Power Flying	normal			
+hiddenpowerghost	Ghost	S	60	100	0	Hidden Power Ghost	normal			
+hiddenpowergrass	Grass	S	60	100	0	Hidden Power Grass	normal			
+hiddenpowerground	Ground	S	60	100	0	Hidden Power Ground	normal			
+hiddenpowerice	Ice	S	60	100	0	Hidden Power Ice	normal			
+hiddenpowerpoison	Poison	S	60	100	0	Hidden Power Poison	normal			
+hiddenpowerpsychic	Psychic	S	60	100	0	Hidden Power Psychic	normal			
+hiddenpowerrock	Rock	S	60	100	0	Hidden Power Rock	normal			
+hiddenpowersteel	Steel	S	60	100	0	Hidden Power Steel	normal			
+hiddenpowerwater	Water	S	60	100	0	Hidden Power Water	normal			
+highhorsepower	Ground	P	95	95	0	High Horsepower	normal	c		No additional effect.
+highjumpkick	Fighting	P	130	90	0	High Jump Kick	normal	c		User is hurt by 50% of its max HP if it misses.
+holdback	Normal	P	40	100	0	Hold Back	normal	c		Always leaves the target with at least 1 HP.
+holdhands	Normal	-	0	-	0	Hold Hands	adjacentAlly			No competitive use.
+honeclaws	Dark	-	0	-	0	Hone Claws	self			Raises the user's Attack and accuracy by 1.
+hornattack	Normal	P	65	100	0	Horn Attack	normal	c		No additional effect.
+horndrill	Normal	P	0	30	0	Horn Drill	normal	c		OHKOs the target. Fails if user is a lower level.
+hornleech	Grass	P	75	100	0	Horn Leech	normal	c		User recovers 50% of the damage dealt.
+howl	Normal	-	0	-	0	Howl	allies	d		Raises the user's and ally's Attack by 1.
+hurricane	Flying	S	110	70	0	Hurricane	any			30% chance to confuse target. Can't miss in rain.
+hydrocannon	Water	S	150	90	0	Hydro Cannon	normal			User cannot move next turn.
+hydropump	Water	S	110	80	0	Hydro Pump	normal			No additional effect.
+hydrosteam	Water	S	80	100	0	Hydro Steam	normal			During Sun: 1.5× damage instead of half.
+hydrovortex	Water	P	1	-	0	Hydro Vortex	normal			Power is equal to the base move's Z-Power.
+hyperbeam	Normal	S	150	90	0	Hyper Beam	normal			User cannot move next turn.
+hyperdrill	Normal	P	100	100	0	Hyper Drill	normal	c		Bypasses protection without breaking it.
+hyperfang	Normal	P	80	90	0	Hyper Fang	normal	cb		10% chance to make the target flinch.
+hyperspacefury	Dark	P	100	-	0	Hyperspace Fury	normal			Hoopa-U: Lowers user's Def by 1; breaks protect.
+hyperspacehole	Psychic	S	80	-	0	Hyperspace Hole	normal			Breaks the target's protection for this turn.
+hypervoice	Normal	S	90	100	0	Hyper Voice	allAdjacentFoes	d		No additional effect. Hits adjacent foes.
+hypnosis	Psychic	-	0	60	0	Hypnosis	normal			Causes the target to fall asleep.
+iceball	Ice	P	30	90	0	Ice Ball	normal	cv		Power doubles with each hit. Repeats for 5 turns.
+icebeam	Ice	S	90	100	0	Ice Beam	normal			10% chance to freeze the target.
+iceburn	Ice	S	140	90	0	Ice Burn	normal			Charges turn 1. Hits turn 2. 30% burn.
+icefang	Ice	P	65	95	0	Ice Fang	normal	cb		10% chance to freeze. 10% chance to flinch.
+icehammer	Ice	P	100	90	0	Ice Hammer	normal	cp		Lowers the user's Speed by 1.
+icepunch	Ice	P	75	100	0	Ice Punch	normal	cp		10% chance to freeze the target.
+iceshard	Ice	P	40	100	1	Ice Shard	normal			Usually goes first.
+icespinner	Ice	P	80	100	0	Ice Spinner	normal	c		Ends the effects of terrain.
+iciclecrash	Ice	P	85	90	0	Icicle Crash	normal			30% chance to make the target flinch.
+iciclespear	Ice	P	25	100	0	Icicle Spear	normal		2-5	Hits 2-5 times in one turn.
+icywind	Ice	S	55	95	0	Icy Wind	allAdjacentFoes			100% chance to lower the foe(s) Speed by 1.
+imprison	Psychic	-	0	-	0	Imprison	self			No foe can use any move known by the user.
+incinerate	Fire	S	60	100	0	Incinerate	allAdjacentFoes			Destroys the foe(s) Berry/Gem.
+infernalparade	Ghost	S	60	100	0	Infernal Parade	normal	v		30% burn. 2× power if target is already statused.
+inferno	Fire	S	100	50	0	Inferno	normal			100% chance to burn the target.
+infernooverdrive	Fire	P	1	-	0	Inferno Overdrive	normal			Power is equal to the base move's Z-Power.
+infestation	Bug	S	20	100	0	Infestation	normal	c		Traps and damages the target for 4-5 turns.
+ingrain	Grass	-	0	-	0	Ingrain	self			Traps/grounds user; heals 1/16 max HP per turn.
+instruct	Psychic	-	0	-	0	Instruct	normal			The target immediately uses its last used move.
+iondeluge	Electric	-	0	-	1	Ion Deluge	all			Normal moves become Electric type this turn.
+irondefense	Steel	-	0	-	0	Iron Defense	self			Raises the user's Defense by 2.
+ironhead	Steel	P	80	100	0	Iron Head	normal	c		30% chance to make the target flinch.
+irontail	Steel	P	100	75	0	Iron Tail	normal	c		30% chance to lower the target's Defense by 1.
+ivycudgel	Grass	P	100	100	0	Ivy Cudgel	normal			High critical hit ratio. Type depends on user's form.
+jawlock	Dark	P	80	100	0	Jaw Lock	normal	cb		Prevents both user and target from switching out.
+jetpunch	Water	P	60	100	1	Jet Punch	normal	cp		Usually goes first.
+judgment	Normal	S	100	100	0	Judgment	normal			Type varies based on the held Plate.
+jumpkick	Fighting	P	100	95	0	Jump Kick	normal	c		User is hurt by 50% of its max HP if it misses.
+junglehealing	Grass	-	0	-	0	Jungle Healing	allies			User and allies: healed 1/4 max HP, status cured.
+karatechop	Fighting	P	50	100	0	Karate Chop	normal	c		High critical hit ratio.
+kinesis	Psychic	-	0	80	0	Kinesis	normal			Lowers the target's accuracy by 1.
+kingsshield	Steel	-	0	-	4	King's Shield	self			Protects from damaging attacks. Contact: -1 Atk.
+knockoff	Dark	P	65	100	0	Knock Off	normal	c		1.5× damage if foe holds an item. Removes item.
+kowtowcleave	Dark	P	85	-	0	Kowtow Cleave	normal	cs		This move does not check accuracy.
+landswrath	Ground	P	90	100	0	Land's Wrath	allAdjacentFoes			No additional effect. Hits adjacent foes.
+laserfocus	Normal	-	0	-	0	Laser Focus	self			Until the end of the next turn, user's moves crit.
+lashout	Dark	P	75	100	0	Lash Out	normal	c		2× power if the user had a stat lowered this turn.
+lastresort	Normal	P	140	100	0	Last Resort	normal	c		Fails unless each known move has been used.
+lastrespects	Ghost	P	50	100	0	Last Respects	normal	v		+50 power for each time a party member fainted.
+lavaplume	Fire	S	80	100	0	Lava Plume	allAdjacent			30% chance to burn adjacent Pokemon.
+leafage	Grass	P	40	100	0	Leafage	normal			No additional effect.
+leafblade	Grass	P	90	100	0	Leaf Blade	normal	cs		High critical hit ratio.
+leafstorm	Grass	S	130	90	0	Leaf Storm	normal			Lowers the user's Sp. Atk by 2.
+leaftornado	Grass	S	65	90	0	Leaf Tornado	normal			50% chance to lower the target's accuracy by 1.
+leechlife	Bug	P	80	100	0	Leech Life	normal	c		User recovers 50% of the damage dealt.
+leechseed	Grass	-	0	90	0	Leech Seed	normal			1/8 of target's HP is restored to user every turn.
+leer	Normal	-	0	100	0	Leer	allAdjacentFoes			Lowers the foe(s) Defense by 1.
+letssnuggleforever	Fairy	P	190	-	0	Let's Snuggle Forever	normal	c		No additional effect.
+lick	Ghost	P	30	100	0	Lick	normal	c		30% chance to paralyze the target.
+lifedew	Water	-	0	-	0	Life Dew	allies			Heals the user and its allies by 1/4 their max HP.
+lightofruin	Fairy	S	140	90	0	Light of Ruin	normal			Has 1/2 recoil.
+lightscreen	Psychic	-	0	-	0	Light Screen	allySide			For 5 turns, special damage to allies is halved.
+lightthatburnsthesky	Psychic	S	200	-	0	Light That Burns the Sky	normal			Physical if user's Atk > Sp. Atk. Ignores Abilities.
+liquidation	Water	P	85	100	0	Liquidation	normal	c		20% chance to lower the target's Defense by 1.
+lockon	Normal	-	0	-	0	Lock-On	normal			User's next move will not miss the target.
+lovelykiss	Normal	-	0	75	0	Lovely Kiss	normal			Causes the target to fall asleep.
+lowkick	Fighting	P	0	100	0	Low Kick	normal	cv		More power the heavier the target.
+lowsweep	Fighting	P	65	100	0	Low Sweep	normal	c		100% chance to lower the target's Speed by 1.
+luckychant	Normal	-	0	-	0	Lucky Chant	allySide			For 5 turns, shields user's party from critical hits.
+luminacrash	Psychic	S	80	100	0	Lumina Crash	normal			100% chance to lower the target's Sp. Def by 2.
+lunarblessing	Psychic	-	0	-	0	Lunar Blessing	allies			User and allies: healed 1/4 max HP, status cured.
+lunardance	Psychic	-	0	-	0	Lunar Dance	self			User faints. Next hurt Pkmn is cured, max HP/PP.
+lunge	Bug	P	80	100	0	Lunge	normal	c		100% chance to lower the target's Attack by 1.
+lusterpurge	Psychic	S	95	100	0	Luster Purge	normal			50% chance to lower the target's Sp. Def by 1.
+machpunch	Fighting	P	40	100	1	Mach Punch	normal	cp		Usually goes first.
+magicalleaf	Grass	S	60	-	0	Magical Leaf	normal			This move does not check accuracy.
+magicaltorque	Fairy	P	100	100	0	Magical Torque	normal			30% chance to confuse the target.
+magiccoat	Psychic	-	0	-	4	Magic Coat	self			Bounces back certain non-damaging moves.
+magicpowder	Psychic	-	0	100	0	Magic Powder	normal			Changes the target's type to Psychic.
+magicroom	Psychic	-	0	-	0	Magic Room	all			For 5 turns, all held items have no effect.
+magmastorm	Fire	S	100	75	0	Magma Storm	normal			Traps and damages the target for 4-5 turns.
+magnetbomb	Steel	P	60	-	0	Magnet Bomb	normal			This move does not check accuracy.
+magneticflux	Electric	-	0	-	0	Magnetic Flux	allySide			Raises Def, Sp. Def of allies with Plus/Minus by 1.
+magnetrise	Electric	-	0	-	0	Magnet Rise	self			For 5 turns, the user has immunity to Ground.
+magnitude	Ground	P	0	100	0	Magnitude	allAdjacent			Hits adjacent Pokemon. Power varies; 2× on Dig.
+makeitrain	Steel	S	120	100	0	Make It Rain	allAdjacentFoes			Lowers the user's Sp. Atk by 1. Hits foe(s).
+maliciousmoonsault	Dark	P	180	-	0	Malicious Moonsault	normal	c		Damage doubles if the target used Minimize.
+malignantchain	Poison	S	100	100	0	Malignant Chain	normal			50% chance to badly poison the target.
+matblock	Fighting	-	0	-	0	Mat Block	allySide			Protects allies from damaging attacks. Turn 1 only.
+matchagotcha	Grass	S	80	90	0	Matcha Gotcha	allAdjacentFoes			20% burn. Recovers 50% dmg dealt. Thaws foe(s).
+maxairstream	Flying	P	10	-	0	Max Airstream	adjacentFoe			Base move affects power. Allies: +1 Speed.
+maxdarkness	Dark	P	10	-	0	Max Darkness	adjacentFoe			Base move affects power. Foes: -1 Sp. Def.
+maxflare	Fire	P	100	-	0	Max Flare	adjacentFoe			Base move affects power. Starts Sun.
+maxflutterby	Bug	P	10	-	0	Max Flutterby	adjacentFoe			Base move affects power. Foes: -1 Sp. Atk.
+maxgeyser	Water	P	10	-	0	Max Geyser	adjacentFoe			Base move affects power. Starts Rain.
+maxguard	Normal	-	0	-	4	Max Guard	self			Protects user from moves & Max Moves this turn.
+maxhailstorm	Ice	P	10	-	0	Max Hailstorm	adjacentFoe			Base move affects power. Starts Hail.
+maxknuckle	Fighting	P	10	-	0	Max Knuckle	adjacentFoe			Base move affects power. Allies: +1 Attack.
+maxlightning	Electric	P	10	-	0	Max Lightning	adjacentFoe			Base move affects power. Starts Electric Terrain.
+maxmindstorm	Psychic	P	10	-	0	Max Mindstorm	adjacentFoe			Base move affects power. Starts Psychic Terrain.
+maxooze	Poison	P	10	-	0	Max Ooze	adjacentFoe			Base move affects power. Allies: +1 Sp. Atk.
+maxovergrowth	Grass	P	10	-	0	Max Overgrowth	adjacentFoe			Base move affects power. Starts Grassy Terrain.
+maxphantasm	Ghost	P	10	-	0	Max Phantasm	adjacentFoe			Base move affects power. Foes: -1 Defense.
+maxquake	Ground	P	10	-	0	Max Quake	adjacentFoe			Base move affects power. Allies: +1 Sp. Def.
+maxrockfall	Rock	P	10	-	0	Max Rockfall	adjacentFoe			Base move affects power. Starts Sandstorm.
+maxstarfall	Fairy	P	10	-	0	Max Starfall	adjacentFoe			Base move affects power. Starts Misty Terrain.
+maxsteelspike	Steel	P	10	-	0	Max Steelspike	adjacentFoe			Base move affects power. Allies: +1 Defense.
+maxstrike	Normal	P	10	-	0	Max Strike	adjacentFoe			Base move affects power. Foes: -1 Speed.
+maxwyrmwind	Dragon	P	10	-	0	Max Wyrmwind	adjacentFoe			Base move affects power. Foes: -1 Attack.
+meanlook	Normal	-	0	-	0	Mean Look	normal			Prevents the target from switching out.
+meditate	Psychic	-	0	-	0	Meditate	self			Raises the user's Attack by 1.
+mefirst	Normal	-	0	-	0	Me First	adjacentFoe			Copies a foe at 1.5× power. User must be faster.
+megadrain	Grass	S	40	100	0	Mega Drain	normal			User recovers 50% of the damage dealt.
+megahorn	Bug	P	120	85	0	Megahorn	normal	c		No additional effect.
+megakick	Normal	P	120	75	0	Mega Kick	normal	c		No additional effect.
+megapunch	Normal	P	80	85	0	Mega Punch	normal	cp		No additional effect.
+memento	Dark	-	0	100	0	Memento	normal			Lowers target's Attack, Sp. Atk by 2. User faints.
+menacingmoonrazemaelstrom	Ghost	S	200	-	0	Menacing Moonraze Maelstrom	normal			Ignores the Abilities of other Pokemon.
+metalburst	Steel	P	0	100	0	Metal Burst	scripted			If hit by an attack, returns 1.5× damage.
+metalclaw	Steel	P	50	95	0	Metal Claw	normal	c		10% chance to raise the user's Attack by 1.
+metalsound	Steel	-	0	85	0	Metal Sound	normal	d		Lowers the target's Sp. Def by 2.
+meteorassault	Fighting	P	150	100	0	Meteor Assault	normal			User cannot move next turn.
+meteorbeam	Rock	S	120	90	0	Meteor Beam	normal			Raises user's Sp. Atk by 1 on turn 1. Hits turn 2.
+meteormash	Steel	P	90	90	0	Meteor Mash	normal	cp		20% chance to raise the user's Attack by 1.
+metronome	Normal	-	0	-	0	Metronome	self			Picks a random move.
+mightycleave	Rock	P	95	100	0	Mighty Cleave	normal	cs		Bypasses protection without breaking it.
+milkdrink	Normal	-	0	-	0	Milk Drink	self			Heals the user by 50% of its max HP.
+mimic	Normal	-	0	-	0	Mimic	normal			The last move the target used replaces this one.
+mindblown	Fire	S	150	100	0	Mind Blown	allAdjacent			User loses 50% max HP. Hits adjacent Pokemon.
+mindreader	Normal	-	0	-	0	Mind Reader	normal			User's next move will not miss the target.
+minimize	Normal	-	0	-	0	Minimize	self			Raises the user's evasiveness by 2.
+miracleeye	Psychic	-	0	-	0	Miracle Eye	normal			Psychic hits Dark. Evasiveness ignored.
+mirrorcoat	Psychic	S	0	100	-5	Mirror Coat	scripted			If hit by special attack, returns double damage.
+mirrormove	Flying	-	0	-	0	Mirror Move	normal			User uses the target's last used move against it.
+mirrorshot	Steel	S	65	85	0	Mirror Shot	normal			30% chance to lower the target's accuracy by 1.
+mist	Ice	-	0	-	0	Mist	allySide			For 5 turns, protects user's party from stat drops.
+mistball	Psychic	S	95	100	0	Mist Ball	normal			50% chance to lower the target's Sp. Atk by 1.
+mistyexplosion	Fairy	S	100	100	0	Misty Explosion	allAdjacent			User faints. User on Misty Terrain: 1.5× power.
+mistyterrain	Fairy	-	0	-	0	Misty Terrain	all			5 turns. Can't status,-Dragon power vs grounded.
+moonblast	Fairy	S	95	100	0	Moonblast	normal			30% chance to lower the target's Sp. Atk by 1.
+moongeistbeam	Ghost	S	100	100	0	Moongeist Beam	normal			Ignores the Abilities of other Pokemon.
+moonlight	Fairy	-	0	-	0	Moonlight	self			Heals the user by a weather-dependent amount.
+morningsun	Normal	-	0	-	0	Morning Sun	self			Heals the user by a weather-dependent amount.
+mortalspin	Poison	P	30	100	0	Mortal Spin	allAdjacentFoes	c		Poisons foes, frees user from hazards/bind/leech.
+mountaingale	Ice	P	100	85	0	Mountain Gale	normal			30% chance to make the target flinch.
+mudbomb	Ground	S	65	85	0	Mud Bomb	normal			30% chance to lower the target's accuracy by 1.
+muddywater	Water	S	90	85	0	Muddy Water	allAdjacentFoes			30% chance to lower the foe(s) accuracy by 1.
+mudshot	Ground	S	55	95	0	Mud Shot	normal			100% chance to lower the target's Speed by 1.
+mudslap	Ground	S	20	100	0	Mud-Slap	normal			100% chance to lower the target's accuracy by 1.
+mudsport	Ground	-	0	-	0	Mud Sport	all			For 5 turns, Electric-type attacks have 1/3 power.
+multiattack	Normal	P	120	100	0	Multi-Attack	normal	c		Type varies based on the held Memory.
+mysticalfire	Fire	S	75	100	0	Mystical Fire	normal			100% chance to lower the target's Sp. Atk by 1.
+mysticalpower	Psychic	S	70	90	0	Mystical Power	normal			100% chance to raise the user's Sp. Atk by 1.
+nastyplot	Dark	-	0	-	0	Nasty Plot	self			Raises the user's Sp. Atk by 2.
+naturalgift	Normal	P	0	100	0	Natural Gift	normal			Power and type depends on the user's Berry.
+naturepower	Normal	-	0	-	0	Nature Power	normal			Attack depends on terrain (default Tri Attack).
+naturesmadness	Fairy	S	0	90	0	Nature's Madness	normal			Does damage equal to 1/2 target's current HP.
+needlearm	Grass	P	60	100	0	Needle Arm	normal	c		30% chance to make the target flinch.
+neverendingnightmare	Ghost	P	1	-	0	Never-Ending Nightmare	normal			Power is equal to the base move's Z-Power.
+nightdaze	Dark	S	85	95	0	Night Daze	normal			40% chance to lower the target's accuracy by 1.
+nightmare	Ghost	-	0	100	0	Nightmare	normal			A sleeping target is hurt by 1/4 max HP per turn.
+nightshade	Ghost	S	0	100	0	Night Shade	normal			Does damage equal to the user's level.
+nightslash	Dark	P	70	100	0	Night Slash	normal	cs		High critical hit ratio.
+nihillight	Dragon	S	100	100	0	Nihil Light	allAdjacentFoes			
+nobleroar	Normal	-	0	100	0	Noble Roar	normal	d		Lowers the target's Attack and Sp. Atk by 1.
+noretreat	Fighting	-	0	-	0	No Retreat	self			Raises all stats by 1 (not acc/eva). Traps user.
+noxioustorque	Poison	P	100	100	0	Noxious Torque	normal			30% chance to poison the target.
+nuzzle	Electric	P	20	100	0	Nuzzle	normal	c		100% chance to paralyze the target.
+oblivionwing	Flying	S	80	100	0	Oblivion Wing	any			User recovers 75% of the damage dealt.
+obstruct	Dark	-	0	100	4	Obstruct	self			Protects from damaging attacks. Contact: -2 Def.
+oceanicoperetta	Water	S	195	-	0	Oceanic Operetta	normal			No additional effect.
+octazooka	Water	S	65	85	0	Octazooka	normal			50% chance to lower the target's accuracy by 1.
+octolock	Fighting	-	0	100	0	Octolock	normal			Traps target, lowers Def and SpD by 1 each turn.
+odorsleuth	Normal	-	0	-	0	Odor Sleuth	normal			Fighting, Normal hit Ghost. Evasiveness ignored.
+ominouswind	Ghost	S	60	100	0	Ominous Wind	normal			10% chance to raise all stats by 1 (not acc/eva).
+orderup	Dragon	P	80	100	0	Order Up	normal			Curly|Droopy|Stretchy eaten: +1 Atk|Def|Spe.
+originpulse	Water	S	110	85	0	Origin Pulse	allAdjacentFoes	u		No additional effect. Hits adjacent foes.
+outrage	Dragon	P	120	100	0	Outrage	randomNormal	c		Lasts 2-3 turns. Confuses the user afterwards.
+overdrive	Electric	S	80	100	0	Overdrive	allAdjacentFoes	d		No additional effect. Hits foe(s).
+overheat	Fire	S	130	90	0	Overheat	normal			Lowers the user's Sp. Atk by 2.
+painsplit	Normal	-	0	-	0	Pain Split	normal			Shares HP of user and target equally.
+paleowave	Rock	S	85	100	0	Paleo Wave	normal			20% chance to lower the target's Attack by 1.
+paraboliccharge	Electric	S	65	100	0	Parabolic Charge	allAdjacent			User recovers 50% of the damage dealt.
+partingshot	Dark	-	0	100	0	Parting Shot	normal	d		Lowers target's Atk, Sp. Atk by 1. User switches.
+payback	Dark	P	50	100	0	Payback	normal	cv		Power doubles if the user moves after the target.
+payday	Normal	P	40	100	0	Pay Day	normal			Scatters coins.
+peck	Flying	P	35	100	0	Peck	any	c		No additional effect.
+perishsong	Normal	-	0	-	0	Perish Song	all	d		All active Pokemon will faint in 3 turns.
+petalblizzard	Grass	P	90	100	0	Petal Blizzard	allAdjacent			No additional effect. Hits adjacent Pokemon.
+petaldance	Grass	S	120	100	0	Petal Dance	randomNormal	c		Lasts 2-3 turns. Confuses the user afterwards.
+phantomforce	Ghost	P	90	100	0	Phantom Force	normal	c		Disappears turn 1. Hits turn 2. Breaks protection.
+photongeyser	Psychic	S	100	100	0	Photon Geyser	normal			Physical if user's Atk > Sp. Atk. Ignores Abilities.
+pikapapow	Electric	S	0	-	0	Pika Papow	normal	v		Max happiness: 102 power. Can't miss.
+pinmissile	Bug	P	25	95	0	Pin Missile	normal		2-5	Hits 2-5 times in one turn.
+plasmafists	Electric	P	100	100	0	Plasma Fists	normal	cp		Normal moves become Electric type this turn.
+playnice	Normal	-	0	-	0	Play Nice	normal			Lowers the target's Attack by 1.
+playrough	Fairy	P	90	90	0	Play Rough	normal	c		10% chance to lower the target's Attack by 1.
+pluck	Flying	P	60	100	0	Pluck	any	c		User steals and eats the target's Berry.
+poisonfang	Poison	P	50	100	0	Poison Fang	normal	cb		50% chance to badly poison the target.
+poisongas	Poison	-	0	90	0	Poison Gas	allAdjacentFoes			Poisons the foe(s).
+poisonjab	Poison	P	80	100	0	Poison Jab	normal	c		30% chance to poison the target.
+poisonpowder	Poison	-	0	75	0	Poison Powder	normal			Poisons the target.
+poisonsting	Poison	P	15	100	0	Poison Sting	normal			30% chance to poison the target.
+poisontail	Poison	P	50	100	0	Poison Tail	normal	c		High critical hit ratio. 10% chance to poison.
+polarflare	Fire	S	75	100	0	Polar Flare	allAdjacentFoes			10% chance to frz foe(s). Ramnarok transforms.
+pollenpuff	Bug	S	90	100	0	Pollen Puff	normal			If the target is an ally, heals 50% of its max HP.
+poltergeist	Ghost	P	110	90	0	Poltergeist	normal			Fails if the target has no held item.
+populationbomb	Normal	P	20	90	0	Population Bomb	normal	cs	10	Hits 10 times. Each hit can miss.
+pounce	Bug	P	50	100	0	Pounce	normal	c		100% chance to lower the target's Speed by 1.
+pound	Normal	P	40	100	0	Pound	normal	c		No additional effect.
+powder	Bug	-	0	100	1	Powder	normal			If using a Fire move, target loses 1/4 max HP.
+powdersnow	Ice	S	40	100	0	Powder Snow	allAdjacentFoes			10% chance to freeze the foe(s).
+powergem	Rock	S	80	100	0	Power Gem	normal			No additional effect.
+powershift	Normal	-	0	-	0	Power Shift	self			Switches user's Attack and Defense stats.
+powersplit	Psychic	-	0	-	0	Power Split	normal			Averages Attack and Sp. Atk stats with target.
+powerswap	Psychic	-	0	-	0	Power Swap	normal			Swaps Attack and Sp. Atk stat stages with target.
+powertrick	Psychic	-	0	-	0	Power Trick	self			Switches user's Attack and Defense stats.
+powertrip	Dark	P	20	100	0	Power Trip	normal	cv		 + 20 power for each of the user's stat boosts.
+poweruppunch	Fighting	P	40	100	0	Power-Up Punch	normal	cp		100% chance to raise the user's Attack by 1.
+powerwhip	Grass	P	120	85	0	Power Whip	normal	c		No additional effect.
+precipiceblades	Ground	P	120	85	0	Precipice Blades	allAdjacentFoes			No additional effect. Hits adjacent foes.
+present	Normal	P	0	90	0	Present	normal			40, 80, 120 power, or heals target 1/4 max HP.
+prismaticlaser	Psychic	S	160	100	0	Prismatic Laser	normal			User cannot move next turn.
+protect	Normal	-	0	-	4	Protect	self			Prevents moves from affecting the user this turn.
+psybeam	Psychic	S	65	100	0	Psybeam	normal			10% chance to confuse the target.
+psyblade	Psychic	P	80	100	0	Psyblade	normal	cs		During Electric Terrain: 1.5× power.
+psychic	Psychic	S	90	100	0	Psychic	normal			10% chance to lower the target's Sp. Def by 1.
+psychicfangs	Psychic	P	85	100	0	Psychic Fangs	normal	cb		Destroys screens, unless the target is immune.
+psychicnoise	Psychic	S	75	100	0	Psychic Noise	normal	d		For 2 turns, the target is prevented from healing.
+psychicterrain	Psychic	-	0	-	0	Psychic Terrain	all			5 turns. Grounded: +Psychic power, priority-safe.
+psychoboost	Psychic	S	140	90	0	Psycho Boost	normal			Lowers the user's Sp. Atk by 2.
+psychocut	Psychic	P	70	100	0	Psycho Cut	normal	s		High critical hit ratio.
+psychoshift	Psychic	-	0	100	0	Psycho Shift	normal			Transfers the user's status ailment to the target.
+psychup	Normal	-	0	-	0	Psych Up	normal			Copies the target's current stat stages.
+psyshieldbash	Psychic	P	70	90	0	Psyshield Bash	normal	c		100% chance to raise the user's Defense by 1.
+psyshock	Psychic	S	80	100	0	Psyshock	normal			Damages target based on Defense, not Sp. Def.
+psystrike	Psychic	S	100	100	0	Psystrike	normal			Damages target based on Defense, not Sp. Def.
+psywave	Psychic	S	0	100	0	Psywave	normal			Random damage equal to 0.5×-1.5× user's level.
+pulverizingpancake	Normal	P	210	-	0	Pulverizing Pancake	normal	c		No additional effect.
+punishment	Dark	P	0	100	0	Punishment	normal	cv		60 power +20 for each of the target's stat boosts.
+purify	Poison	-	0	-	0	Purify	normal			Cures target's status; heals user 1/2 max HP if so.
+pursuit	Dark	P	40	100	0	Pursuit	normal	cv		If a foe is switching out, hits it at 2× power.
+pyroball	Fire	P	120	90	0	Pyro Ball	normal			10% chance to burn the target. Thaws user.
+quash	Dark	-	0	100	0	Quash	normal			Forces the target to move last this turn.
+quickattack	Normal	P	40	100	1	Quick Attack	normal	c		Usually goes first.
+quickguard	Fighting	-	0	-	3	Quick Guard	allySide			Protects allies from priority attacks this turn.
+quiverdance	Bug	-	0	-	0	Quiver Dance	self			Raises the user's Sp. Atk, Sp. Def, Speed by 1.
+rage	Normal	P	20	100	0	Rage	normal	c		Raises the user's Attack by 1 if hit during use.
+ragefist	Ghost	P	50	100	0	Rage Fist	normal	cpv		+50 power for each time user was hit. Max 6 hits.
+ragepowder	Bug	-	0	-	2	Rage Powder	self			The foes' moves target the user on the turn used.
+ragingbull	Normal	P	90	100	0	Raging Bull	normal	c		Destroys screens. Type depends on user's form.
+ragingfury	Fire	P	120	100	0	Raging Fury	randomNormal			Lasts 2-3 turns. Confuses the user afterwards.
+raindance	Water	-	0	-	0	Rain Dance	all			For 5 turns, heavy rain powers Water moves.
+rapidspin	Normal	P	50	100	0	Rapid Spin	normal	c		Free user from hazards/bind/Leech Seed; +1 Spe.
+razorleaf	Grass	P	55	95	0	Razor Leaf	allAdjacentFoes	s		High critical hit ratio. Hits adjacent foes.
+razorshell	Water	P	75	95	0	Razor Shell	normal	cs		50% chance to lower the target's Defense by 1.
+razorwind	Normal	S	80	100	0	Razor Wind	allAdjacentFoes			Charges, then hits foe(s) turn 2. High crit ratio.
+recover	Normal	-	0	-	0	Recover	self			Heals the user by 50% of its max HP.
+recycle	Normal	-	0	-	0	Recycle	self			Restores the item the user last used.
+reflect	Psychic	-	0	-	0	Reflect	allySide			For 5 turns, physical damage to allies is halved.
+reflecttype	Normal	-	0	-	0	Reflect Type	normal			User becomes the same type as the target.
+refresh	Normal	-	0	-	0	Refresh	self			User cures its burn, poison, or paralysis.
+relicsong	Normal	S	75	100	0	Relic Song	allAdjacentFoes	d		10% chance to sleep foe(s). Meloetta transforms.
+rest	Psychic	-	0	-	0	Rest	self			User sleeps 2 turns and restores HP and status.
+retaliate	Normal	P	70	100	0	Retaliate	normal	c		Power doubles if an ally fainted last turn.
+return	Normal	P	0	100	0	Return	normal	cv		Max 102 power at maximum Happiness.
+revelationdance	Normal	S	90	100	0	Revelation Dance	normal			Type varies based on the user's primary type.
+revenge	Fighting	P	60	100	-4	Revenge	normal	cv		Power doubles if user is damaged by the target.
+reversal	Fighting	P	0	100	0	Reversal	normal	cv		More power the less HP the user has left.
+revivalblessing	Normal	-	0	-	0	Revival Blessing	self			Revives a fainted Pokemon to 50% HP.
+risingvoltage	Electric	S	70	100	0	Rising Voltage	normal	v		2× power if target is grounded in Electric Terrain.
+roar	Normal	-	0	-	-6	Roar	normal	d		Forces the target to switch to a random ally.
+roaroftime	Dragon	S	150	90	0	Roar of Time	normal			User cannot move next turn.
+rockblast	Rock	P	25	90	0	Rock Blast	normal		2-5	Hits 2-5 times in one turn.
+rockclimb	Normal	P	90	85	0	Rock Climb	normal	c		20% chance to confuse the target.
+rockpolish	Rock	-	0	-	0	Rock Polish	self			Raises the user's Speed by 2.
+rockslide	Rock	P	75	90	0	Rock Slide	allAdjacentFoes			30% chance to make the foe(s) flinch.
+rocksmash	Fighting	P	40	100	0	Rock Smash	normal	c		50% chance to lower the target's Defense by 1.
+rockthrow	Rock	P	50	90	0	Rock Throw	normal			No additional effect.
+rocktomb	Rock	P	60	95	0	Rock Tomb	normal			100% chance to lower the target's Speed by 1.
+rockwrecker	Rock	P	150	90	0	Rock Wrecker	normal			User cannot move next turn.
+roleplay	Psychic	-	0	-	0	Role Play	normal			User replaces its Ability with the target's.
+rollingkick	Fighting	P	60	85	0	Rolling Kick	normal	c		30% chance to make the target flinch.
+rollout	Rock	P	30	90	0	Rollout	normal	cv		Power doubles with each hit. Repeats for 5 turns.
+roost	Flying	-	0	-	0	Roost	self			Heals 50% HP. Flying-type removed 'til turn ends.
+rototiller	Ground	-	0	-	0	Rototiller	all			Raises Atk/Sp. Atk of grounded Grass types by 1.
+round	Normal	S	60	100	0	Round	normal	dv		Power doubles if others used Round this turn.
+ruination	Dark	S	0	90	0	Ruination	normal			Does damage equal to 1/2 target's current HP.
+sacredfire	Fire	P	100	95	0	Sacred Fire	normal			50% chance to burn the target. Thaws user.
+sacredsword	Fighting	P	90	100	0	Sacred Sword	normal	cs		Ignores the target's stat stage changes.
+safeguard	Normal	-	0	-	0	Safeguard	allySide			For 5 turns, protects user's party from status.
+saltcure	Rock	P	40	100	0	Salt Cure	normal			Deals 1/8 max HP each turn; 1/4 on Steel, Water.
+sandattack	Ground	-	0	100	0	Sand Attack	normal			Lowers the target's accuracy by 1.
+sandsearstorm	Ground	S	100	80	0	Sandsear Storm	allAdjacentFoes			20% chance to burn foe(s). Can't miss in rain.
+sandstorm	Rock	-	0	-	0	Sandstorm	all			For 5 turns, a sandstorm rages. Rock: 1.5× SpD.
+sandtomb	Ground	P	35	85	0	Sand Tomb	normal			Traps and damages the target for 4-5 turns.
+sappyseed	Grass	P	100	90	0	Sappy Seed	normal			Summons Leech Seed.
+savagespinout	Bug	P	1	-	0	Savage Spin-Out	normal			Power is equal to the base move's Z-Power.
+scald	Water	S	80	100	0	Scald	normal			30% chance to burn the target. Thaws target.
+scaleshot	Dragon	P	25	90	0	Scale Shot	normal		2-5	Hits 2-5 times. User: -1 Def, +1 Spe after last hit.
+scaryface	Normal	-	0	100	0	Scary Face	normal			Lowers the target's Speed by 2.
+scorchingsands	Ground	S	70	100	0	Scorching Sands	normal			30% chance to burn the target. Thaws target.
+scratch	Normal	P	40	100	0	Scratch	normal	c		No additional effect.
+screech	Normal	-	0	85	0	Screech	normal	d		Lowers the target's Defense by 2.
+searingshot	Fire	S	100	100	0	Searing Shot	allAdjacent			30% chance to burn adjacent Pokemon.
+searingsunrazesmash	Steel	P	200	-	0	Searing Sunraze Smash	normal	c		Ignores the Abilities of other Pokemon.
+secretpower	Normal	P	70	100	0	Secret Power	normal			Effect varies with terrain. (30% paralysis chance)
+secretsword	Fighting	S	85	100	0	Secret Sword	normal	s		Damages target based on Defense, not Sp. Def.
+seedbomb	Grass	P	80	100	0	Seed Bomb	normal			No additional effect.
+seedflare	Grass	S	120	85	0	Seed Flare	normal			40% chance to lower the target's Sp. Def by 2.
+seismictoss	Fighting	P	0	100	0	Seismic Toss	normal	c		Does damage equal to the user's level.
+selfdestruct	Normal	P	200	100	0	Self-Destruct	allAdjacent			Hits adjacent Pokemon. The user faints.
+shadowball	Ghost	S	80	100	0	Shadow Ball	normal			20% chance to lower the target's Sp. Def by 1.
+shadowbone	Ghost	P	85	100	0	Shadow Bone	normal			20% chance to lower the target's Defense by 1.
+shadowclaw	Ghost	P	70	100	0	Shadow Claw	normal	c		High critical hit ratio.
+shadowforce	Ghost	P	120	100	0	Shadow Force	normal	c		Disappears turn 1. Hits turn 2. Breaks protection.
+shadowpunch	Ghost	P	60	-	0	Shadow Punch	normal	cp		This move does not check accuracy.
+shadowsneak	Ghost	P	40	100	1	Shadow Sneak	normal	c		Usually goes first.
+shadowstrike	Ghost	P	80	95	0	Shadow Strike	normal	c		50% chance to lower the target's Defense by 1.
+sharpen	Normal	-	0	-	0	Sharpen	self			Raises the user's Attack by 1.
+shatteredpsyche	Psychic	P	1	-	0	Shattered Psyche	normal			Power is equal to the base move's Z-Power.
+shedtail	Normal	-	0	-	0	Shed Tail	self			User takes 1/2 its max HP to pass a substitute.
+sheercold	Ice	S	0	30	0	Sheer Cold	normal			OHKOs non-Ice targets. Fails if user's lower level.
+shellsidearm	Poison	S	90	100	0	Shell Side Arm	normal			20% psn. Physical+contact if it would be stronger.
+shellsmash	Normal	-	0	-	0	Shell Smash	self			Lowers Def, SpD by 1; raises Atk, SpA, Spe by 2.
+shelltrap	Fire	S	150	100	-3	Shell Trap	allAdjacentFoes			User must take physical damage before moving.
+shelter	Steel	-	0	-	0	Shelter	self			Raises the user's Defense by 2.
+shiftgear	Steel	-	0	-	0	Shift Gear	self			Raises the user's Speed by 2 and Attack by 1.
+shockwave	Electric	S	60	-	0	Shock Wave	normal			This move does not check accuracy.
+shoreup	Ground	-	0	-	0	Shore Up	self			User restores 1/2 its max HP; 2/3 in Sandstorm.
+signalbeam	Bug	S	75	100	0	Signal Beam	normal			10% chance to confuse the target.
+silktrap	Bug	-	0	-	4	Silk Trap	self			Protects from damaging attacks. Contact: -1 Spe.
+silverwind	Bug	S	60	100	0	Silver Wind	normal			10% chance to raise all stats by 1 (not acc/eva).
+simplebeam	Normal	-	0	100	0	Simple Beam	normal			The target's Ability becomes Simple.
+sing	Normal	-	0	55	0	Sing	normal	d		Causes the target to fall asleep.
+sinisterarrowraid	Ghost	P	180	-	0	Sinister Arrow Raid	normal			No additional effect.
+sizzlyslide	Fire	P	60	100	0	Sizzly Slide	normal	c		100% chance to burn the foe.
+sketch	Normal	-	0	-	0	Sketch	normal			Permanently copies the last move target used.
+skillswap	Psychic	-	0	-	0	Skill Swap	normal			The user and the target trade Abilities.
+skittersmack	Bug	P	70	90	0	Skitter Smack	normal	c		100% chance to lower target's Sp. Atk by 1.
+skullbash	Normal	P	130	100	0	Skull Bash	normal	c		Raises user's Defense by 1 on turn 1. Hits turn 2.
+skyattack	Flying	P	140	90	0	Sky Attack	any			Charges, then hits turn 2. 30% flinch. High crit.
+skydrop	Flying	P	60	100	0	Sky Drop	any	c		User and foe fly up turn 1. Damages on turn 2.
+skyuppercut	Fighting	P	85	90	0	Sky Uppercut	normal	cp		Can hit Pokemon using Bounce, Fly, or Sky Drop.
+slackoff	Normal	-	0	-	0	Slack Off	self			Heals the user by 50% of its max HP.
+slam	Normal	P	80	75	0	Slam	normal	c		No additional effect.
+slash	Normal	P	70	100	0	Slash	normal	cs		High critical hit ratio.
+sleeppowder	Grass	-	0	75	0	Sleep Powder	normal			Causes the target to fall asleep.
+sleeptalk	Normal	-	0	-	0	Sleep Talk	self			User must be asleep. Uses another known move.
+sludge	Poison	S	65	100	0	Sludge	normal			30% chance to poison the target.
+sludgebomb	Poison	S	90	100	0	Sludge Bomb	normal			30% chance to poison the target.
+sludgewave	Poison	S	95	100	0	Sludge Wave	allAdjacent			10% chance to poison adjacent Pokemon.
+smackdown	Rock	P	50	100	0	Smack Down	normal			Removes the target's Ground immunity.
+smartstrike	Steel	P	70	-	0	Smart Strike	normal	c		This move does not check accuracy.
+smellingsalts	Normal	P	70	100	0	Smelling Salts	normal	cv		Power doubles if target is paralyzed, and cures it.
+smog	Poison	S	30	70	0	Smog	normal			40% chance to poison the target.
+smokescreen	Normal	-	0	100	0	Smokescreen	normal			Lowers the target's accuracy by 1.
+snaptrap	Grass	P	35	100	0	Snap Trap	normal	c		Traps and damages the target for 4-5 turns.
+snarl	Dark	S	55	95	0	Snarl	allAdjacentFoes	d		100% chance to lower the foe(s) Sp. Atk by 1.
+snatch	Dark	-	0	-	4	Snatch	self			User steals certain support moves to use itself.
+snipeshot	Water	S	80	100	0	Snipe Shot	normal			High critical hit ratio. Cannot be redirected.
+snore	Normal	S	50	100	0	Snore	normal	d		User must be asleep. 30% chance to flinch target.
+snowscape	Ice	-	0	-	0	Snowscape	all			For 5 turns, snow falls. Ice: 1.5× Def.
+soak	Water	-	0	100	0	Soak	normal			Changes the target's type to Water.
+softboiled	Normal	-	0	-	0	Soft-Boiled	self			Heals the user by 50% of its max HP.
+solarbeam	Grass	S	120	100	0	Solar Beam	normal			Charges turn 1. Hits turn 2. No charge in sunlight.
+solarblade	Grass	P	125	100	0	Solar Blade	normal	cs		Charges turn 1. Hits turn 2. No charge in sunlight.
+sonicboom	Normal	S	0	90	0	Sonic Boom	normal			Always does 20 HP of damage.
+soulstealing7starstrike	Ghost	P	195	-	0	Soul-Stealing 7-Star Strike	normal	c		No additional effect.
+spacialrend	Dragon	S	100	95	0	Spacial Rend	normal			High critical hit ratio.
+spark	Electric	P	65	100	0	Spark	normal	c		30% chance to paralyze the target.
+sparklingaria	Water	S	90	100	0	Sparkling Aria	allAdjacent	d		The target is cured of its burn.
+sparklyswirl	Fairy	S	120	85	0	Sparkly Swirl	normal			Cures the user's party of all status conditions.
+spectralthief	Ghost	P	90	100	0	Spectral Thief	normal	c		Steals target's boosts before dealing damage.
+speedswap	Psychic	-	0	-	0	Speed Swap	normal			Swaps Speed stat with target.
+spicyextract	Grass	-	0	-	0	Spicy Extract	normal			Raises target's Atk by 2 and lowers its Def by 2.
+spiderweb	Bug	-	0	-	0	Spider Web	normal			Prevents the target from switching out.
+spikecannon	Normal	P	20	100	0	Spike Cannon	normal		2-5	Hits 2-5 times in one turn.
+spikes	Ground	-	0	-	0	Spikes	foeSide			Hurts grounded foes on switch-in. Max 3 layers.
+spikyshield	Grass	-	0	-	4	Spiky Shield	self			Protects from moves. Contact: loses 1/8 max HP.
+spinout	Steel	P	100	100	0	Spin Out	normal	c		Lowers the user's Speed by 2.
+spiritbreak	Fairy	P	75	100	0	Spirit Break	normal	c		100% chance to lower the target's Sp. Atk by 1.
+spiritshackle	Ghost	P	80	100	0	Spirit Shackle	normal			Prevents the target from switching out.
+spite	Ghost	-	0	100	0	Spite	normal			Lowers the PP of the target's last move by 4.
+spitup	Normal	S	0	100	0	Spit Up	normal	v		More power with more uses of Stockpile.
+splash	Normal	-	0	-	0	Splash	self			No competitive use.
+splinteredstormshards	Rock	P	190	-	0	Splintered Stormshards	normal			Ends the effects of terrain.
+splishysplash	Water	S	90	100	0	Splishy Splash	allAdjacentFoes			30% chance to paralyze the target.
+spore	Grass	-	0	100	0	Spore	normal			Causes the target to fall asleep.
+spotlight	Normal	-	0	-	3	Spotlight	normal			Target's foes' moves are redirected to it this turn.
+springtidestorm	Fairy	S	100	80	0	Springtide Storm	allAdjacentFoes			30% chance to lower the foe(s) Attack by 1.
+stealthrock	Rock	-	0	-	0	Stealth Rock	foeSide			Hurts foes on switch-in. Factors Rock weakness.
+steameruption	Water	S	110	95	0	Steam Eruption	normal			30% chance to burn the target. Thaws target.
+steamroller	Bug	P	65	100	0	Steamroller	normal	c		30% chance to make the target flinch.
+steelbeam	Steel	S	140	95	0	Steel Beam	normal			User loses 50% max HP.
+steelroller	Steel	P	130	100	0	Steel Roller	normal	c		Fails if there is no terrain active. Ends the terrain.
+steelwing	Steel	P	70	90	0	Steel Wing	normal	c		10% chance to raise the user's Defense by 1.
+stickyweb	Bug	-	0	-	0	Sticky Web	foeSide			Lowers Speed of grounded foes by 1 on switch-in.
+stockpile	Normal	-	0	-	0	Stockpile	self			Raises user's Defense, Sp. Def by 1. Max 3 uses.
+stokedsparksurfer	Electric	S	175	-	0	Stoked Sparksurfer	normal			100% chance to paralyze the target.
+stomp	Normal	P	65	100	0	Stomp	normal	c		30% chance to make the target flinch.
+stompingtantrum	Ground	P	75	100	0	Stomping Tantrum	normal	cv		Power doubles if the user's last move failed.
+stoneaxe	Rock	P	65	90	0	Stone Axe	normal	cs		Sets Stealth Rock on the target's side.
+stoneedge	Rock	P	100	80	0	Stone Edge	normal			High critical hit ratio.
+storedpower	Psychic	S	20	100	0	Stored Power	normal	v		 + 20 power for each of the user's stat boosts.
+stormthrow	Fighting	P	60	100	0	Storm Throw	normal	ck		Always results in a critical hit.
+strangesteam	Fairy	S	90	95	0	Strange Steam	normal			20% chance to confuse the target.
+strength	Normal	P	80	100	0	Strength	normal	c		No additional effect.
+strengthsap	Grass	-	0	100	0	Strength Sap	normal			User heals HP=target's Atk stat. Lowers Atk by 1.
+stringshot	Bug	-	0	95	0	String Shot	allAdjacentFoes			Lowers the foe(s) Speed by 2.
+struggle	Normal	P	50	-	0	Struggle	randomNormal	c		User loses 1/4 of its max HP.
+strugglebug	Bug	S	50	100	0	Struggle Bug	allAdjacentFoes			100% chance to lower the foe(s) Sp. Atk by 1.
+stuffcheeks	Normal	-	0	-	0	Stuff Cheeks	self			Must hold Berry to use. User eats Berry, Def +2.
+stunspore	Grass	-	0	75	0	Stun Spore	normal			Paralyzes the target.
+submission	Fighting	P	80	80	0	Submission	normal	c		Has 1/4 recoil.
+substitute	Normal	-	0	-	0	Substitute	self			User takes 1/4 its max HP to put in a substitute.
+subzeroslammer	Ice	P	1	-	0	Subzero Slammer	normal			Power is equal to the base move's Z-Power.
+suckerpunch	Dark	P	70	100	1	Sucker Punch	normal	c		Usually goes first. Fails if target is not attacking.
+sunnyday	Fire	-	0	-	0	Sunny Day	all			For 5 turns, intense sunlight powers Fire moves.
+sunsteelstrike	Steel	P	100	100	0	Sunsteel Strike	normal	c		Ignores the Abilities of other Pokemon.
+supercellslam	Electric	P	100	95	0	Supercell Slam	normal	c		User is hurt by 50% of its max HP if it misses.
+superfang	Normal	P	0	90	0	Super Fang	normal	c		Does damage equal to 1/2 target's current HP.
+superpower	Fighting	P	120	100	0	Superpower	normal	c		Lowers the user's Attack and Defense by 1.
+supersonic	Normal	-	0	55	0	Supersonic	normal	d		Causes the target to become confused.
+supersonicskystrike	Flying	P	1	-	0	Supersonic Skystrike	normal			Power is equal to the base move's Z-Power.
+surf	Water	S	90	100	0	Surf	allAdjacent			Hits adjacent Pokemon. Double damage on Dive.
+surgingstrikes	Water	P	25	100	0	Surging Strikes	normal	cpk	3	Always results in a critical hit. Hits 3 times.
+swagger	Normal	-	0	85	0	Swagger	normal			Raises the target's Attack by 2 and confuses it.
+swallow	Normal	-	0	-	0	Swallow	self			Heals the user based on uses of Stockpile.
+sweetkiss	Fairy	-	0	75	0	Sweet Kiss	normal			Causes the target to become confused.
+sweetscent	Normal	-	0	100	0	Sweet Scent	allAdjacentFoes			Lowers the foe(s) evasiveness by 2.
+swift	Normal	S	60	-	0	Swift	allAdjacentFoes			This move does not check accuracy. Hits foes.
+switcheroo	Dark	-	0	100	0	Switcheroo	normal			User switches its held item with the target's.
+swordsdance	Normal	-	0	-	0	Swords Dance	self			Raises the user's Attack by 2.
+synchronoise	Psychic	S	120	100	0	Synchronoise	allAdjacent			Hits adjacent Pokemon sharing the user's type.
+synthesis	Grass	-	0	-	0	Synthesis	self			Heals the user by a weather-dependent amount.
+syrupbomb	Grass	S	60	85	0	Syrup Bomb	normal			Target's Speed is lowered by 1 stage for 3 turns.
+tachyoncutter	Steel	S	50	-	0	Tachyon Cutter	normal	s	2	Hits twice. This move does not check accuracy.
+tackle	Normal	P	40	100	0	Tackle	normal	c		No additional effect.
+tailglow	Bug	-	0	-	0	Tail Glow	self			Raises the user's Sp. Atk by 3.
+tailslap	Normal	P	25	85	0	Tail Slap	normal	c	2-5	Hits 2-5 times in one turn.
+tailwhip	Normal	-	0	100	0	Tail Whip	allAdjacentFoes			Lowers the foe(s) Defense by 1.
+tailwind	Flying	-	0	-	0	Tailwind	allySide			For 4 turns, allies' Speed is doubled.
+takedown	Normal	P	90	85	0	Take Down	normal	c		Has 1/4 recoil.
+takeheart	Psychic	-	0	-	0	Take Heart	self			Cures user's status, raises Sp. Atk, Sp. Def by 1.
+tarshot	Rock	-	0	100	0	Tar Shot	normal			Target gets -1 Spe and becomes weaker to Fire.
+taunt	Dark	-	0	100	0	Taunt	normal			Target can't use status moves its next 3 turns.
+tearfullook	Normal	-	0	-	0	Tearful Look	normal			Lowers the target's Attack and Sp. Atk by 1.
+teatime	Normal	-	0	-	0	Teatime	all			All active Pokemon consume held Berries.
+technoblast	Normal	S	120	100	0	Techno Blast	normal			Type varies based on the held Drive.
+tectonicrage	Ground	P	1	-	0	Tectonic Rage	normal			Power is equal to the base move's Z-Power.
+teeterdance	Normal	-	0	100	0	Teeter Dance	allAdjacent			Confuses adjacent Pokemon.
+telekinesis	Psychic	-	0	-	0	Telekinesis	normal			For 3 turns, target floats but moves can't miss it.
+teleport	Psychic	-	0	-	-6	Teleport	self			User switches out.
+temperflare	Fire	P	75	100	0	Temper Flare	normal	cv		Power doubles if the user's last move failed.
+terablast	Normal	S	80	100	0	Tera Blast	normal	v		If Terastallized: Phys. if Atk > SpA, type = Tera.
+terastarstorm	Normal	S	120	100	0	Tera Starstorm	normal			Terapagos-Stellar: Stellar type, hits both foes.
+terrainpulse	Normal	S	50	100	0	Terrain Pulse	normal	u		User on terrain: power doubles, type varies.
+thief	Dark	P	60	100	0	Thief	normal	c		If the user has no item, it steals the target's.
+thousandarrows	Ground	P	90	100	0	Thousand Arrows	allAdjacentFoes			Grounds adjacent foes. First hit neutral on Flying.
+thousandwaves	Ground	P	90	100	0	Thousand Waves	allAdjacentFoes			Hits adjacent foes. Prevents them from switching.
+thrash	Normal	P	120	100	0	Thrash	randomNormal	c		Lasts 2-3 turns. Confuses the user afterwards.
+throatchop	Dark	P	80	100	0	Throat Chop	normal	c		For 2 turns, the target cannot use sound moves.
+thunder	Electric	S	110	70	0	Thunder	normal			30% chance to paralyze. Can't miss in rain.
+thunderbolt	Electric	S	90	100	0	Thunderbolt	normal			10% chance to paralyze the target.
+thundercage	Electric	S	80	90	0	Thunder Cage	normal			Traps and damages the target for 4-5 turns.
+thunderclap	Electric	S	70	100	1	Thunderclap	normal			Usually goes first. Fails if target is not attacking.
+thunderfang	Electric	P	65	95	0	Thunder Fang	normal	cb		10% chance to paralyze. 10% chance to flinch.
+thunderouskick	Fighting	P	90	100	0	Thunderous Kick	normal	c		100% chance to lower the target's Defense by 1.
+thunderpunch	Electric	P	75	100	0	Thunder Punch	normal	cp		10% chance to paralyze the target.
+thundershock	Electric	S	40	100	0	Thunder Shock	normal			10% chance to paralyze the target.
+thunderwave	Electric	-	0	90	0	Thunder Wave	normal			Paralyzes the target.
+tickle	Normal	-	0	100	0	Tickle	normal			Lowers the target's Attack and Defense by 1.
+tidyup	Normal	-	0	-	0	Tidy Up	self			User +1 Atk, Spe. Clears all substitutes/hazards.
+topsyturvy	Dark	-	0	-	0	Topsy-Turvy	normal			Inverts the target's stat stages.
+torchsong	Fire	S	80	100	0	Torch Song	normal	d		100% chance to raise the user's Sp. Atk by 1.
+torment	Dark	-	0	100	0	Torment	normal			Target can't select the same move twice in a row.
+toxic	Poison	-	0	90	0	Toxic	normal			Badly poisons the target. Poison types can't miss.
+toxicspikes	Poison	-	0	-	0	Toxic Spikes	foeSide			Poisons grounded foes on switch-in. Max 2 layers.
+toxicthread	Poison	-	0	100	0	Toxic Thread	normal			Lowers the target's Speed by 1 and poisons it.
+trailblaze	Grass	P	50	100	0	Trailblaze	normal	c		100% chance to raise the user's Speed by 1.
+transform	Normal	-	0	-	0	Transform	normal			Copies target's stats, moves, types, and Ability.
+triattack	Normal	S	80	100	0	Tri Attack	normal			20% chance to paralyze or burn or freeze target.
+trick	Psychic	-	0	100	0	Trick	normal			User switches its held item with the target's.
+trickortreat	Ghost	-	0	100	0	Trick-or-Treat	normal			Adds Ghost to the target's type(s).
+trickroom	Psychic	-	0	-	-7	Trick Room	all			Goes last. For 5 turns, turn order is reversed.
+triplearrows	Fighting	P	90	100	0	Triple Arrows	normal			High crit. Target: 50% -1 Defense, 30% flinch.
+tripleaxel	Ice	P	20	90	0	Triple Axel	normal	cv	3	Hits 3 times. Each hit can miss, but power rises.
+tripledive	Water	P	30	95	0	Triple Dive	normal	c	3	Hits 3 times.
+triplekick	Fighting	P	10	90	0	Triple Kick	normal	cv	3	Hits 3 times. Each hit can miss, but power rises.
+tropkick	Grass	P	70	100	0	Trop Kick	normal	c		100% chance to lower the target's Attack by 1.
+trumpcard	Normal	S	0	-	0	Trump Card	normal	cv		More power the fewer PP this move has left.
+twinbeam	Psychic	S	40	100	0	Twin Beam	normal		2	Hits 2 times in one turn.
+twineedle	Bug	P	25	100	0	Twineedle	normal		2	Hits 2 times. Each hit has 20% chance to poison.
+twinkletackle	Fairy	P	1	-	0	Twinkle Tackle	normal			Power is equal to the base move's Z-Power.
+twister	Dragon	S	40	100	0	Twister	allAdjacentFoes			20% chance to make the foe(s) flinch.
+upperhand	Fighting	P	65	100	3	Upper Hand	normal	c		100% flinch. Fails unless target using priority attack.
+uproar	Normal	S	90	100	0	Uproar	randomNormal	d		Lasts 3 turns. Active Pokemon cannot fall asleep.
+uturn	Bug	P	70	100	0	U-turn	normal	c		User switches out after damaging the target.
+vacuumwave	Fighting	S	40	100	1	Vacuum Wave	normal			Usually goes first.
+vcreate	Fire	P	180	95	0	V-create	normal	c		Lowers the user's Defense, Sp. Def, Speed by 1.
+veeveevolley	Normal	P	0	-	0	Veevee Volley	normal	cv		Max happiness: 102 power. Can't miss.
+venomdrench	Poison	-	0	100	0	Venom Drench	allAdjacentFoes			Lowers Atk/Sp. Atk/Speed of poisoned foes by 1.
+venoshock	Poison	S	65	100	0	Venoshock	normal			Power doubles if the target is poisoned.
+victorydance	Fighting	-	0	-	0	Victory Dance	self			Raises the user's Attack, Defense, Speed by 1.
+vinewhip	Grass	P	45	100	0	Vine Whip	normal	c		No additional effect.
+visegrip	Normal	P	55	100	0	Vise Grip	normal	c		No additional effect.
+vitalthrow	Fighting	P	70	-	-1	Vital Throw	normal	c		This move does not check accuracy. Goes last.
+voltswitch	Electric	S	70	100	0	Volt Switch	normal			User switches out after damaging the target.
+volttackle	Electric	P	120	100	0	Volt Tackle	normal	c		Has 33% recoil. 10% chance to paralyze target.
+wakeupslap	Fighting	P	70	100	0	Wake-Up Slap	normal	cv		Power doubles if target is asleep, and wakes it.
+waterfall	Water	P	80	100	0	Waterfall	normal	c		20% chance to make the target flinch.
+watergun	Water	S	40	100	0	Water Gun	normal			No additional effect.
+waterpledge	Water	S	80	100	0	Water Pledge	normal	v		Use with Grass or Fire Pledge for added effect.
+waterpulse	Water	S	60	100	0	Water Pulse	any	u		20% chance to confuse the target.
+watershuriken	Water	S	15	100	1	Water Shuriken	normal	v	2-5	Usually goes first. Hits 2-5 times in one turn.
+watersport	Water	-	0	-	0	Water Sport	all			For 5 turns, Fire-type attacks have 1/3 power.
+waterspout	Water	S	150	100	0	Water Spout	allAdjacentFoes	v		Less power as user's HP decreases. Hits foe(s).
+wavecrash	Water	P	120	100	0	Wave Crash	normal	c		Has 33% recoil.
+weatherball	Normal	S	50	100	0	Weather Ball	normal			Power doubles and type varies in each weather.
+whirlpool	Water	S	35	85	0	Whirlpool	normal			Traps and damages the target for 4-5 turns.
+whirlwind	Normal	-	0	-	-6	Whirlwind	normal			Forces the target to switch to a random ally.
+wickedblow	Dark	P	75	100	0	Wicked Blow	normal	cpk		Always results in a critical hit.
+wickedtorque	Dark	P	80	100	0	Wicked Torque	normal			10% chance to cause the target to fall asleep.
+wideguard	Rock	-	0	-	3	Wide Guard	allySide			Protects allies from multi-target moves this turn.
+wildboltstorm	Electric	S	100	80	0	Wildbolt Storm	allAdjacentFoes			20% chance to paralyze foe(s). Rain: can't miss.
+wildcharge	Electric	P	90	100	0	Wild Charge	normal	c		Has 1/4 recoil.
+willowisp	Fire	-	0	85	0	Will-O-Wisp	normal			Burns the target.
+wingattack	Flying	P	60	100	0	Wing Attack	any	c		No additional effect.
+wish	Normal	-	0	-	0	Wish	self			Next turn, 50% of the user's max HP is restored.
+withdraw	Water	-	0	-	0	Withdraw	self			Raises the user's Defense by 1.
+wonderroom	Psychic	-	0	-	0	Wonder Room	all			For 5 turns, all Defense and Sp. Def stats switch.
+woodhammer	Grass	P	120	100	0	Wood Hammer	normal	c		Has 33% recoil.
+workup	Normal	-	0	-	0	Work Up	self			Raises the user's Attack and Sp. Atk by 1.
+worryseed	Grass	-	0	100	0	Worry Seed	normal			The target's Ability becomes Insomnia.
+wrap	Normal	P	15	90	0	Wrap	normal	c		Traps and damages the target for 4-5 turns.
+wringout	Normal	S	0	100	0	Wring Out	normal	cv		More power the more HP the target has left.
+xscissor	Bug	P	80	100	0	X-Scissor	normal	cs		No additional effect.
+yawn	Normal	-	0	-	0	Yawn	normal			Puts the target to sleep after 1 turn.
+zapcannon	Electric	S	120	50	0	Zap Cannon	normal			100% chance to paralyze the target.
+zenheadbutt	Psychic	P	80	90	0	Zen Headbutt	normal	c		20% chance to make the target flinch.
+zingzap	Electric	P	80	100	0	Zing Zap	normal	c		30% chance to make the target flinch.
+zippyzap	Electric	P	80	100	2	Zippy Zap	normal	c		Goes first. Raises user's evasion by 1.

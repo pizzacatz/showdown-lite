@@ -18,6 +18,36 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.50.0
+
+Second round of the interface audit.
+
+- Battle
+  - The Left / Right tabs are the same pill at the same size through the whole turn. A picked Pokémon turns green with a dot (no tick); a name too long for its tab scrolls through it instead of being cut off. The Mega / Tera chip keeps its place for the turn when one of your Pokémon can use it, and takes no room when none can.
+  - Target tiles look like switch tiles: icon, name, types or the damage estimate, HP bar. Foes are tinted red, your side blue.
+  - Freeze-Dry no longer shows "½×" against Water types (Flying Press is handled the same way).
+  - The speed line is in words: "Speed 129 · moves after Lopunny 209 · after Arcanine 199".
+  - A move's detail line shrinks to fit, so "· spread" is never cut off.
+  - The result banner says "You won" or "You lost" with the rating change under it, then Play again and Rematch, Back to menu and Add friend.
+  - The timer pill has a clock, and a log line cut by the top edge fades out.
+- Team builder
+  - Invested stats are green in the Pokémon editor, as on the team card.
+  - Team cards have a hairline under the name and ability; moves and stats run full width below it.
+  - Pickers: items and moves show what they do, moves carry their type chip, the Pokémon list has a Most used sort (A–Z stays the default) and no battle-only forms, and the nature sheets tick the current stat.
+  - Mega Stones are only offered where Mega Evolution exists.
+  - A folded More section holds nickname, level, gender and shiny.
+  - Type coverage: shorter legend, readable type names, and the Showdown text is no longer a box inside a card.
+  - Light theme: sliders at zero keep a visible track.
+- Home and navigation
+  - Cards that open something use the darker surface; buttons that start something use the lighter one.
+  - History rows say "Watch replay" when there is one; Saved replay files is reached from History and uses the same rows.
+  - Account holds your ratings; Trainer card is gone. More is three rows.
+  - Chat and log has the standard header and an empty-state hint.
+- Options
+  - Shorter groups (Scene and sound, Timer, Helpers above the moves, When a battle ends…), every two-state setting is a switch, volumes are sliders, and each option has a one-line explanation. About links to this change list.
+  - Formats: a Doubles switch, ✕ to remove, hold and drag to reorder.
+  - Challenge: one format per line; the friends hint wraps.
+
 ## 0.49.1
 
 - Team preview: each Pokémon's types and item line is no longer cut off at the bottom. The icon now sits beside the name and the types line, and the HP bar is left out there (everything is at full health).

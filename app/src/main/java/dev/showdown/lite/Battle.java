@@ -74,6 +74,9 @@ final class Battle {
     boolean started, ended;
     boolean rated; // a ladder battle (|rated|): it changes your Elo
     String winner;
+    /** Each player's ladder rating before and after this battle (by user id), once the server has sent it. */
+    final java.util.Map<String, int[]> ratingChange = new java.util.HashMap<>();
+    private static final java.util.regex.Pattern RATING = java.util.regex.Pattern.compile("(?m)^(.+?)'s rating: (\\d+)\\D+?(\\d+)");
     String weather;
     final List<String> field = new ArrayList<>();
     JSONObject request;
@@ -490,7 +493,14 @@ final class Battle {
                 case "rated": rated = true; break;
                 case "inactive": if (!PsLog.COUNTDOWN.matcher(join(a, 1)).find()) log.line(join(a, 1), K_MINOR); timerLine(join(a, 1)); break;
                 case "inactiveoff": log.line(join(a, 1), K_MINOR); timerSec = -1; break;
-                case "raw": case "html": log.line(stripHtml(join(a, 1)), K_MINOR); break;
+                case "raw": case "html": {
+                    String raw = stripHtml(join(a, 1));
+                    // "Alice's rating: 1026 → 1075 (+49 for winning)": kept for the result banner.
+                    java.util.regex.Matcher rm = RATING.matcher(raw);
+                    if (rm.find()) ratingChange.put(Login.toId(rm.group(1)), new int[]{Integer.parseInt(rm.group(2)), Integer.parseInt(rm.group(3))});
+                    log.line(raw, K_MINOR);
+                    break;
+                }
                 case "-hint": log.line("(" + a[1] + ")", K_MINOR); break;
                 case "gen": case "rule": case "upkeep": case "t:": case "j": case "J": case "l": case "L":
                 case "n": case "N": case "init": case "seed": case "teampreview": case "":

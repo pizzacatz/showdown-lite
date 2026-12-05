@@ -57,7 +57,11 @@ final class History {
             return e;
         }
 
-        String fmtName() { return formatName.isEmpty() ? Formats.name(format) : formatName; }
+        /** The format as the rest of the app words it ("Champions · Random Doubles Battle", not "[Gen 9 Champions] …"). */
+        String fmtName() {
+            String n = formatName.isEmpty() ? Formats.name(format) : formatName;
+            return n.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
+        }
     }
 
     private History() { }

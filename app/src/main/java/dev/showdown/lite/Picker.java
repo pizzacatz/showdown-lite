@@ -35,7 +35,9 @@ final class Picker {
         String search;    // extra words the search matches
         int pct = -1;     // usage percent (sorting "Most used"), -1 = not in the usage stats
         int power;        // a move's base power (sorting "Power")
-        String type = ""; // a move's type (sorting "Type")
+        String type = ""; // a move's type (sorting "Type"); shown as a labelled chip at the left
+        String note;      // a second line under sub that may wrap (what an item or move does), or null
+        String right;     // text for the right edge in place of "N% use" ("36% of teams"), or null
         Entry(String id, String label, String sub) { this.id = id; this.label = label; this.sub = sub; }
     }
 
@@ -215,7 +217,7 @@ final class Picker {
     private static final class Row extends LinearLayout {
         final View swatch;
         final ImageView icon;
-        final TextView label, sub, use;
+        final TextView label, sub, note, use, chip;
         Row(Context c) {
             super(c);
             setOrientation(HORIZONTAL);
@@ -226,6 +228,13 @@ final class Picker {
             LayoutParams sp = new LayoutParams(dp(5), dp(36));
             sp.rightMargin = dp(10);
             addView(swatch, sp);
+            // A move's type: the same labelled chip the Pokémon editor's move rows carry.
+            chip = Views.text(c, "", 10, 0xFFFFFFFF, true);
+            chip.setGravity(Gravity.CENTER);
+            chip.setSingleLine();
+            LayoutParams tp = new LayoutParams(dp(62), dp(22));
+            tp.leftMargin = dp(2);
+            addView(chip, tp);
             icon = new ImageView(c);
             icon.setScaleType(ImageView.ScaleType.FIT_CENTER);
             addView(icon, new LayoutParams(dp(44), dp(40)));
@@ -233,8 +242,11 @@ final class Picker {
             col.setOrientation(VERTICAL);
             label = Emerald.title(c, "", 16);
             sub = Emerald.dim(c, "", 13);
+            note = Emerald.dim(c, "", 12);
+            note.setSingleLine(false); // what it does, in full: it wraps rather than being cut off
             col.addView(label);
             col.addView(sub);
+            col.addView(note);
             LayoutParams cp = new LayoutParams(0, -2, 1);
             cp.leftMargin = dp(8);
             addView(col, cp);
@@ -245,12 +257,20 @@ final class Picker {
             addView(use);
         }
         void bind(Entry e, boolean current) {
-            use.setText(current ? "✓" : e.pct > 0 ? e.pct + "% use" : "");
+            use.setText(current ? "✓" : e.right != null ? e.right : e.pct > 0 ? e.pct + "% use" : "");
             use.setTextColor(current ? Emerald.VAL : Emerald.DIM);
             use.setTextSize(current ? 18 : 12.5f);
             label.setTextColor(current ? Emerald.VAL : Emerald.TTL);
-            swatch.setVisibility(e.swatch != 0 ? VISIBLE : GONE);
-            if (e.swatch != 0) swatch.setBackground(Views.round(e.swatch, 2));
+            boolean typed = !e.type.isEmpty();
+            chip.setVisibility(typed ? VISIBLE : GONE);
+            if (typed) {
+                chip.setText(e.type.toUpperCase(Locale.ROOT));
+                chip.setBackground(Views.round(Views.darken(Dex.typeColor(e.type), 0.8f), 4));
+            }
+            swatch.setVisibility(e.swatch != 0 && !typed ? VISIBLE : GONE);
+            if (e.swatch != 0 && !typed) swatch.setBackground(Views.round(e.swatch, 2));
+            note.setText(e.note == null ? "" : e.note);
+            note.setVisibility(e.note == null || e.note.isEmpty() ? GONE : VISIBLE);
             icon.setVisibility(e.icon != null ? VISIBLE : GONE);
             if (e.icon != null) Icons.load(icon, e.icon);
             label.setText(e.label);

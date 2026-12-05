@@ -83,6 +83,7 @@ final class SetEditor {
         details(mon);
         stats(mon);
         moves(mon);
+        more();
         // No Done button: every change is already in the team, and the back arrow returns to it.
         if (h.team().size() < 6) h.addWin(h.winButton("Duplicate (add a copy to the team)", v -> {
             List<Team.Set> t = h.team();
@@ -110,6 +111,78 @@ final class SetEditor {
     }
 
     private void save() { h.commit(team); }
+
+    /** Whether the "More" section (nickname, level, gender, shiny) is open; kept while the app runs. */
+    private static boolean moreOpen;
+
+    /** Nickname, level, gender and shiny: rarely changed, so folded away under one row at the bottom. */
+    private void more() {
+        LinearLayout w = Emerald.win(c);
+        LinearLayout head = Emerald.hrow(c);
+        head.addView(Emerald.label(c, "More"), new LinearLayout.LayoutParams(0, -2, 1));
+        String sum = (set.name.isEmpty() ? "" : set.name + " · ") + (sp ? "Level 50" : "Level " + shownLevel())
+                + (set.gender.isEmpty() ? "" : " · " + (set.gender.equals("M") ? "Male" : "Female")) + (set.shiny ? " · Shiny" : "");
+        TextView st = Emerald.dim(c, moreOpen ? "" : sum, 13);
+        st.setSingleLine();
+        st.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        head.addView(st);
+        head.addView(Views.text(c, moreOpen ? "  ▴" : "  ▾", 13, Emerald.DIM, false));
+        head.setMinimumHeight(dp(32));
+        head.setClickable(true);
+        head.setContentDescription(moreOpen ? "More, hide" : "More: " + sum + ", show");
+        head.setOnClickListener(v -> { moreOpen = !moreOpen; h.rebuild(); });
+        w.addView(head);
+        if (moreOpen) {
+            w.addView(moreRow("Nickname", set.name.isEmpty() ? "None" : set.name, v -> askText("Nickname", set.name, false, t -> set.name = t.equals(set.species) ? "" : t)), Views.full(46, 6));
+            if (!sp) w.addView(moreRow("Level", String.valueOf(shownLevel()), v -> askText("Level (1 to 100)", String.valueOf(shownLevel()), true, t -> {
+                int n = 0;
+                try { n = Integer.parseInt(t); } catch (NumberFormatException ignored) { }
+                set.level = n < 1 || n >= 100 ? 0 : n; // 0 = the default, level 100
+            })), Views.full(46, 6));
+            w.addView(moreRow("Gender", set.gender.isEmpty() ? "Random" : set.gender.equals("M") ? "Male" : "Female", v -> {
+                List<Picker.Entry> g = new ArrayList<>();
+                g.add(new Picker.Entry("R", "Random", null));
+                g.add(new Picker.Entry("M", "Male", null));
+                g.add(new Picker.Entry("F", "Female", null));
+                Picker.mark = set.gender.isEmpty() ? "R" : set.gender;
+                Picker.show(c, "Gender", g, false, id -> { set.gender = id.equals("R") ? "" : id; save(); h.rebuild(); });
+            }), Views.full(46, 6));
+            w.addView(moreRow("Shiny", set.shiny ? "Yes" : "No", v -> { set.shiny = !set.shiny; save(); h.rebuild(); }), Views.full(46, 6));
+        }
+        h.addWin(w, 12);
+    }
+
+    private int shownLevel() { return set.level > 0 ? set.level : 100; }
+
+    private View moreRow(String label, String value, View.OnClickListener l) {
+        LinearLayout r = Emerald.hrow(c);
+        r.setBackground(Emerald.field());
+        r.setPadding(dp(12), 0, dp(10), 0);
+        r.addView(Views.text(c, label, 14.5f, Emerald.TTL, false), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView v = Views.text(c, value, 14.5f, Emerald.DIM, false);
+        v.setSingleLine();
+        v.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        r.addView(v);
+        r.addView(Views.text(c, "  ›", 18, Emerald.DIM, false));
+        r.setClickable(true);
+        r.setOnClickListener(l);
+        return r;
+    }
+
+    private void askText(String title, String value, boolean number, java.util.function.Consumer<String> set2) {
+        android.widget.EditText f = new android.widget.EditText(c);
+        f.setText(value);
+        f.setSelectAllOnFocus(true);
+        f.setSingleLine();
+        f.setTextColor(Emerald.TTL);
+        f.setTextSize(16);
+        f.setBackground(Emerald.field());
+        f.setPadding(dp(12), dp(10), dp(12), dp(10));
+        f.setInputType(number ? android.text.InputType.TYPE_CLASS_NUMBER : android.text.InputType.TYPE_CLASS_TEXT | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        new Sheet(c).setTitle(title).setView(f)
+                .setPositiveButton("Set", (d, x) -> { set2.accept(f.getText().toString().trim()); save(); h.rebuild(); })
+                .setNegativeButton("Cancel", null).show();
+    }
 
     // ---- species ----
     private void header(Dex.Mon mon) {
@@ -224,9 +297,11 @@ final class SetEditor {
 
     static void pickSpecies(Context c, boolean champions, java.util.function.Consumer<String> done) {
         List<Picker.Entry> list = new ArrayList<>();
+        boolean anyUse = false;
         for (Dex.Mon m : Dex.mons()) {
             if (champions && !m.champ) continue;
             if (m.name.contains("-Mega") || m.name.contains("-Primal")) continue; // chosen by holding the stone
+            if (m.battleOnly) continue; // Aegislash-Blade: a form it takes in battle, not one a team lists
             Dex.Species s = Dex.species(m.id);
             int bst = 0;
             for (int b : m.base) bst += b;
@@ -235,10 +310,18 @@ final class SetEditor {
             e.icon = m.name;
             e.search = String.join(" ", m.abilities) + (s == null ? "" : " " + String.join(" ", s.types));
             e.power = bst;
+            Dex.Usage u = Dex.usage(m.name, champions);
+            if (u != null && u.share > 0) {
+                e.pct = u.share; // per thousand teams: finer than a percent, for the order
+                anyUse = true;
+                int pc = Math.round(u.share / 10f);
+                e.right = (pc < 1 ? "<1" : String.valueOf(pc)) + "% of teams";
+            }
             list.add(e);
         }
         List<Picker.Sort> sorts = new ArrayList<>();
-        sorts.add(new Picker.Sort("A–Z", Picker.BY_NAME));
+        sorts.add(new Picker.Sort("A–Z", Picker.BY_NAME)); // alphabetical stays the first, default order
+        if (anyUse) sorts.add(new Picker.Sort("Most used", Picker.BY_USAGE));
         sorts.add(new Picker.Sort("Stat total", (a, b) -> a.power != b.power ? Integer.compare(b.power, a.power) : Picker.BY_NAME.compare(a, b)));
         Picker.show(c, champions ? "Pokémon (Champions)" : "Pokémon", list, true, sorts, null, null, done);
     }
@@ -324,6 +407,7 @@ final class SetEditor {
             Integer pct = u == null ? null : u.items.get(id);
             String name = Dex.itemName(id);
             Picker.Entry e = new Picker.Entry(name, name, null);
+            e.note = Dex.itemDesc(id); // what it does, under the name
             e.pct = pct == null ? -1 : pct;
             String mega = Dex.megaStoneFor(id);
             boolean other = mega != null && !(("," + mega + ",").contains("," + baseId + ","));
@@ -331,7 +415,7 @@ final class SetEditor {
         }
         Picker.mark = set.item;
         Picker.show(c, sp ? "Held item (Champions)" : "Held item", list, true, usageSorts(false),
-                hidden, "Show other Pokémon's Mega Stones", name -> { set.item = name; save(); h.rebuild(); });
+                sp ? hidden : null, "Show other Pokémon's Mega Stones", name -> { set.item = name; save(); h.rebuild(); });
     }
 
     /** Most used (from Showdown's usage stats) first, then A–Z; moves also by type and by power. */
@@ -407,8 +491,9 @@ final class SetEditor {
         b.setClickable(true);
         b.setOnClickListener(v -> {
             List<Picker.Entry> list = new ArrayList<>();
-            list.add(new Picker.Entry("0", "—  (neutral)", null));
+            list.add(new Picker.Entry("0", "No change", null));
             for (int i = 1; i < 6; i++) list.add(new Picker.Entry(String.valueOf(i), Team.STAT_NAMES[i], null));
+            Picker.mark = String.valueOf(current); // the stat already chosen gets the tick
             Picker.show(c, raise ? "Raise" : "Lower", list, false, id -> {
                 int k = Integer.parseInt(id);
                 int[] n = shownAlignment();
@@ -441,6 +526,9 @@ final class SetEditor {
         int accent = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
         bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
         bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
+        // The empty part of the track: visible on the card in both themes (it vanished in the light one).
+        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Emerald.dark ? 0xFF596273 : 0xFF8E95AD));
+        bar.setProgressBackgroundTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
         bars[i] = bar;
         r.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1));
         // The points, in a box: tap it to type a number or jump to none or the most.
@@ -530,7 +618,8 @@ final class SetEditor {
             boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
             String n = fin == null ? "—" : String.valueOf(fin[i]);
             finals[i].setText(upS ? n + " ▲" : downS ? n + " ▼" : n + "  ");
-            finals[i].setTextColor(upS ? up() : downS ? down() : Emerald.TTL);
+            // As on the team card: green when points are invested (or the nature raises it), red when the nature lowers it.
+            finals[i].setTextColor(set.evs[i] > 0 || upS ? up() : downS ? down() : Emerald.TTL);
         }
     }
 
@@ -540,7 +629,10 @@ final class SetEditor {
         w.addView(Emerald.label(c, "Moves"));
         for (int i = 0; i < 4; i++) {
             if (i > set.moves.size()) break;
-            w.addView(moveRow(i, mon), Views.full(56, i == 0 ? 8 : 8));
+            View mr = moveRow(i, mon);
+            mr.setMinimumHeight(dp(56));
+            mr.setPadding(mr.getPaddingLeft(), dp(6), mr.getPaddingRight(), dp(6));
+            w.addView(mr, Views.full(-1, 8));
         }
         h.addWin(w, 12);
     }
@@ -569,7 +661,11 @@ final class SetEditor {
             col.addView(add);
         } else {
             col.addView(Emerald.title(c, name, 15.5f));
-            if (m != null) col.addView(Emerald.dim(c, moveInfo(m, false), 12), Views.full(-1, 1));
+            if (m != null) {
+                TextView inf = Emerald.dim(c, moveInfo(m, false), 12);
+                inf.setSingleLine(false); // a long line (priority, power, accuracy) wraps instead of being cut off
+                col.addView(inf, Views.full(-1, 1));
+            }
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
         if (name != null) r.addView(Views.text(c, "›", 20, Emerald.DIM, false));
@@ -582,9 +678,10 @@ final class SetEditor {
     static String moveInfo(Dex.Move m, boolean withType) {
         String cat = m.cat == 'P' ? "Physical" : m.cat == 'S' ? "Special" : "Status";
         StringBuilder b = new StringBuilder(withType ? m.type + " · " : "").append(cat);
+        // Priority comes right after the category: at the end it was the first thing a narrow row cut off.
+        if (m.prio != 0) b.append(" · ").append(m.prio > 0 ? "+" : "−").append(Math.abs(m.prio)).append(" priority");
         if (m.bp > 0) b.append(" · ").append(m.bp).append(" power");
         if (!m.acc.equals("-")) b.append(" · ").append(m.acc).append("% acc");
-        if (m.prio != 0) b.append(" · ").append(m.prio > 0 ? "+" : "").append(m.prio).append(" priority");
         return b.toString();
     }
 
@@ -601,8 +698,8 @@ final class SetEditor {
             Dex.Move m = Dex.move(id, sp);
             if (m == null) continue;
             Integer pct = u == null ? null : u.moveUse.get(id);
-            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), moveInfo(m, true));
-            e.swatch = Dex.typeColor(m.type);
+            Picker.Entry e = new Picker.Entry(Dex.moveName(id), Dex.moveName(id), moveInfo(m, false));
+            e.note = m.desc;
             e.search = m.type;
             e.pct = pct == null ? -1 : pct;
             e.power = m.bp;

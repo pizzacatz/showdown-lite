@@ -11,6 +11,8 @@ import java.util.HashMap;
 final class Dex {
     static final class Move {
         String type; char cat; int bp; String acc; int prio;
+        /** What it does, in a sentence (Showdown's short description), or "". */
+        String desc = "";
         /** The move's target ("normal", "allAdjacentFoes"…), flags (Calc: c contact, p punch, b bite, u pulse, s slicing, d sound, k always crits, v variable power) and hits ("3", "2-5" or ""). */
         String target = "normal", flags = "", multihit = "";
     }
@@ -18,6 +20,8 @@ final class Dex {
     /** Team editor data (species.tsv): base stats, abilities, Champions legality and the learnset. */
     static final class Mon {
         String id, name; int[] base = new int[6]; String[] abilities; boolean champ; String learn;
+        /** A form it only takes during a battle (Aegislash-Blade): not something a team can list. */
+        boolean battleOnly;
         /** Its Champions move pool (champions-learnsets.tsv, from the champions-logic data), or null. */
         String[] champLearn;
         /** Move ids for a Champions (Stat Points) team: its Champions pool, else moves(). */
@@ -45,6 +49,7 @@ final class Dex {
     private static volatile HashMap<String, Species> species;
     private static volatile HashMap<String, String> items;
     private static volatile HashMap<String, String> moveNames;
+    private static volatile HashMap<String, String> itemDesc;
     private static volatile HashMap<String, String> megaStoneFor; // item id -> base species ids it Mega Evolves
     private static volatile HashMap<String, Usage> usage;          // "c:incineroar" / "v:incineroar"
 
@@ -55,6 +60,8 @@ final class Dex {
         String[] moves = new String[0];
         final java.util.LinkedHashMap<String, Integer> items = new java.util.LinkedHashMap<>(), moveUse = new java.util.LinkedHashMap<>();
         boolean champions;
+        /** How many teams in a thousand carry it (0 = the stats file has no figure). */
+        int share;
     }
     private static volatile String[] moveIds;
     private static volatile java.util.List<String> usableItems, champItems;
@@ -77,6 +84,7 @@ final class Dex {
                     if (f.length > 7) mv.target = f[7];
                     if (f.length > 8) mv.flags = f[8];
                     if (f.length > 9) mv.multihit = f[9];
+                    if (f.length > 10) mv.desc = f[10];
                     m.put(f[0], mv);
                     mid.add(f[0]);
                     if (f.length > 6) mn.put(f[0], f[6]);
@@ -95,12 +103,14 @@ final class Dex {
             HashMap<String, String> it = new HashMap<>(700);
             java.util.List<String> ui = new java.util.ArrayList<>(400), ci = new java.util.ArrayList<>(200);
             HashMap<String, String> mega = new HashMap<>(120);
+            HashMap<String, String> idesc = new HashMap<>(700);
             try (BufferedReader r = open(app, "items.tsv")) {
                 for (String l; (l = r.readLine()) != null; ) {
                     String[] f = l.split("\t");
                     if (f.length < 2) continue;
                     it.put(f[0], f[1]);
-                    if (f.length > 2 && !f[2].isEmpty()) ui.add(f[0]);
+                    if (f.length > 4 && !f[4].isEmpty()) idesc.put(f[0], f[4]);
+                    if (f.length > 2 && f[2].contains("g")) ui.add(f[0]); // a Mega Stone only Champions has is not a Gen 9 item
                     if (f.length > 2 && f[2].contains("c")) ci.add(f[0]);
                     if (f.length > 3 && !f[3].isEmpty()) mega.put(f[0], f[3]);
                 }
@@ -117,6 +127,7 @@ final class Dex {
                     for (int i = 0; i < 6 && i < b.length; i++) mo.base[i] = Integer.parseInt(b[i]);
                     mo.abilities = f[3].isEmpty() ? new String[0] : f[3].split("\\|");
                     mo.champ = f[4].contains("c");
+                    mo.battleOnly = f[4].contains("b");
                     mo.learn = f[5];
                     ml.add(mo);
                     mb.put(mo.id, mo);
@@ -155,7 +166,7 @@ final class Dex {
                     if (base == null || c.length < 6) continue;
                     Move mv = new Move();
                     mv.type = c[1]; mv.cat = c[2].charAt(0); mv.bp = Integer.parseInt(c[3]); mv.acc = c[4]; mv.target = c[5];
-                    mv.prio = base.prio; mv.flags = base.flags; mv.multihit = base.multihit;
+                    mv.prio = base.prio; mv.flags = base.flags; mv.multihit = base.multihit; mv.desc = base.desc;
                     cm.put(c[0], mv);
                 }
             } catch (Exception ignored) { }
@@ -163,6 +174,7 @@ final class Dex {
             moves = m;
             species = s;
             items = it;
+            itemDesc = idesc;
             if (done != null) done.run();
         }, "dex-load");
         t.setPriority(Thread.MIN_PRIORITY);
@@ -185,6 +197,7 @@ final class Dex {
             u.tera = d.length > 5 ? d[5] : "";
             pct(f[4], u.items);
             pct(f[5], u.moveUse);
+            if (f.length > 6) try { u.share = Integer.parseInt(f[6]); } catch (NumberFormatException ignored) { }
             us.put(f[0] + ":" + f[1], u);
         }
     }
@@ -323,6 +336,13 @@ final class Dex {
         HashMap<String, String> m = items;
         String n = m == null ? null : m.get(id);
         return n != null ? n : id;
+    }
+
+    /** What an item does, in a sentence, or "" (by id or display name). */
+    static String itemDesc(String idOrName) {
+        HashMap<String, String> m = itemDesc;
+        String d = m == null ? null : m.get(Login.toId(idOrName));
+        return d == null ? "" : d;
     }
 
     static String spriteId(String speciesName) {
