@@ -480,6 +480,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 else if (!boReadySent) boReadyCmd = null;
             } else if (l.startsWith("|win|") || l.equals("|tie") || l.startsWith("|tie|")) {
                 boEnded.put(room, l.startsWith("|win|") ? l.substring(5) : "");
+                // Also when a player gave up the rest of the set: the games alone wouldn't say it is over.
+                String sw = boEnded.get(room);
+                History.setSetResult(prefs, room, sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(username)) ? 'W' : 'L');
                 if (room.equals(boRoom)) { boRoom = null; boReadyCmd = null; }
             } else if (l.startsWith("|deinit")) {
                 boEnded.remove(room);
@@ -1128,7 +1131,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.oppLeads = String.join(",", b.foe().leads);
         e.replay = replayName;
         e.uploaded = opt("replayUpload", false);
-        if (b.isBestOf() && b.bestOfRoom != null) { e.set = b.bestOfRoom; e.game = b.game; }
+        if (b.isBestOf() && b.bestOfRoom != null) {
+            e.set = b.bestOfRoom;
+            e.game = b.game;
+            if (setOver(b)) {
+                String sw;
+                if (boEnded.containsKey(b.bestOfRoom)) sw = boEnded.get(b.bestOfRoom);
+                else { int[] w = b.wins(); sw = w[0] == w[1] ? "" : w[0] > w[1] ? b.p1.name : b.p2.name; }
+                e.setWon = sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(username)) ? 'W' : 'L';
+            }
+        }
         // What the log says beyond that: who Mega Evolved, open team sheets, and every move (kept in their own file).
         Ledger.Scan sc = Ledger.scan(new ArrayList<>(battleRaw));
         int me = "p2".equals(b.me) ? 1 : 0;
@@ -2274,6 +2286,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** "Dec 4 · 10:47 PM"; the year only when it isn't this one. */
+    /** "Dec 5", with the year when it isn't this one. */
+    private static String dayDate(long t) {
+        java.util.Calendar c = java.util.Calendar.getInstance(), now = java.util.Calendar.getInstance();
+        c.setTimeInMillis(t);
+        return new java.text.SimpleDateFormat(c.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) ? "MMM d" : "MMM d, yyyy", java.util.Locale.getDefault()).format(new java.util.Date(t));
+    }
+
     private static String shortDate(long t) {
         java.util.Calendar c = java.util.Calendar.getInstance(), now = java.util.Calendar.getInstance();
         c.setTimeInMillis(t);
@@ -3876,7 +3895,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(files, 16);
         addWin(winButton("Delete match history", v -> new Sheet(this)
                 .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
-                .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); builtMode = -1; refresh(); })
+                .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); Ledger.clear(this); builtMode = -1; refresh(); })
                 .setNegativeButton("Cancel", null).show()), 16);
     }
 
@@ -4013,9 +4032,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (cur != null) for (Team.Set ts : cur.sets()) if (ts.species != null && !ts.species.isEmpty()) curSix.add(ts.species);
         boolean anyCur = false;
         if (!curSix.isEmpty()) for (History.E e : all) if (Ledger.sameTeam(Ledger.csv(e.mine), curSix)) { anyCur = true; break; }
-        boolean useCur = repCurrent && anyCur; // nothing played with these six yet: every team, as before
+        // An exact version of a team: any change to a Pokémon, move, item or stat makes another (battles from 0.56 on).
+        String[] fp = cur == null ? null : Ledger.fingerprint(cur.text);
+        String curVer = fp == null ? "" : fp[0];
+        boolean anyVer = false, verFound = repFilter.version.isEmpty();
+        for (History.E e : all) {
+            if (e.teamVer.isEmpty()) continue;
+            if (e.teamVer.equals(curVer)) anyVer = true;
+            if (e.teamVer.equals(repFilter.version)) verFound = true;
+        }
+        if (!verFound) repFilter.version = "";
+        boolean useCur = repCurrent && anyCur && repFilter.version.isEmpty(); // nothing played with these six yet: every team, as before
         repFilter.members = useCur ? curSix : null;
-        if (useCur) repFilter.team = "";
+        if (useCur || !repFilter.version.isEmpty()) repFilter.team = "";
         List<History.E> list = Ledger.filter(all, repFilter);
         pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"));
         if (all.isEmpty()) {
@@ -4037,17 +4066,26 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
         for (History.E e : inFmt) if (!e.team.isEmpty()) teams.add(e.team);
         if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) repFilter.team = "";
-        boolean hasCur = anyCur;
-        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : repFilter.team,
-                useCur || !repFilter.team.isEmpty(), v -> {
+        boolean hasCur = anyCur, hasVer = anyVer;
+        String verLabel = "";
+        if (!repFilter.version.isEmpty()) {
+            Ledger.Ver vv = Ledger.version(this, repFilter.version);
+            long first = Long.MAX_VALUE;
+            for (History.E e : all) if (e.teamVer.equals(repFilter.version)) first = Math.min(first, e.time);
+            verLabel = (vv == null || vv.name.isEmpty() ? "Team" : vv.name) + " · " + (repFilter.version.equals(curVer) ? "this exact version" : "version from " + dayDate(first));
+        }
+        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(!verLabel.isEmpty() ? verLabel : useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : repFilter.team,
+                useCur || !repFilter.team.isEmpty() || !verLabel.isEmpty(), v -> {
             List<String> ts = new ArrayList<>(teams);
             List<String> items = new ArrayList<>();
             if (hasCur) items.add(cur.name + " · current six Pokémon");
+            if (hasVer) items.add(cur.name + " · this exact version");
             items.add("Any team");
             items.addAll(ts);
-            int skip = hasCur ? 2 : 1;
+            int six = hasCur ? 0 : -1, ver = hasVer ? (hasCur ? 1 : 0) : -1, skip = (hasCur ? 1 : 0) + (hasVer ? 1 : 0) + 1;
             new Sheet(this).setTitle("Team").setItems(items.toArray(new String[0]), (d, i) -> {
-                repCurrent = hasCur && i == 0;
+                repCurrent = i == six;
+                repFilter.version = i == ver ? curVer : "";
                 repFilter.team = i < skip ? "" : ts.get(i - skip);
                 repChanged();
             }).show();
@@ -4115,22 +4153,27 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // Each point averages a stretch of battles; the stretch grows with the history so the line stays readable.
         int win = Math.max(10, list.size() / 12);
         if (list.size() >= 12) {
+            // the newest stretch is always a point
             int step = Math.max(1, (list.size() - win) / 60);
             List<Integer> pts = new ArrayList<>();
-            for (int end = list.size() - win; end >= 0; end -= step) {
-                int wins = 0;
-                for (int k = end; k < end + win; k++) if (list.get(k).result == 'W') wins++;
-                pts.add(Math.round(wins * 100f / win));
+            for (int end = list.size() - win; ; end -= step) {
+                if (end < 0) end = 0;
+                int wins = 0, played = 0; // ties are left out
+                for (int k = end; k < end + win; k++) { char rs = list.get(k).result; if (rs == 'W') wins++; if (rs == 'W' || rs == 'L') played++; }
+                if (played > 0) pts.add(Math.round(wins * 100f / played));
+                if (end == 0) break;
             }
-            int[] a = new int[pts.size()];
-            for (int i = 0; i < a.length; i++) a[i] = pts.get(i);
-            LinearLayout cw = section("chart", "Win rate over time", "Each point is the last " + win + " battles.");
-            cw.addView(new EloChart(this, a, "%", "Win rate over time, from " + a[0] + "% to " + a[a.length - 1] + "%", true), Views.full(130, 6));
-            addWin(cw, 12);
+            if (pts.size() >= 2) {
+                int[] a = new int[pts.size()];
+                for (int i = 0; i < a.length; i++) a[i] = pts.get(i);
+                LinearLayout cw = section("chart", "Win rate over time", "Each point is the last " + win + " battles.");
+                cw.addView(new EloChart(this, a, "%", "Win rate over time, from " + a[0] + "% to " + a[a.length - 1] + "%", true), Views.full(130, 6));
+                addWin(cw, 12);
+            }
         }
 
         // ---- by team ----
-        if (repFilter.team.isEmpty() && !useCur) {
+        if (repFilter.team.isEmpty() && !useCur && repFilter.version.isEmpty()) {
             java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
             for (History.E e : list) if (!e.team.isEmpty()) byTeam.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
             if (byTeam.size() > 1) {
@@ -4148,6 +4191,70 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     tw.addView(row, Views.full(-1, 4));
                 }
                 addWin(tw, 12);
+            }
+        }
+
+        // ---- team versions: each exact version of the team these battles were played with ----
+        {
+            String keep = repFilter.version;
+            repFilter.version = "";
+            List<History.E> base = Ledger.filter(all, repFilter); // the same filters, every version
+            repFilter.version = keep;
+            java.util.LinkedHashMap<String, List<History.E>> byVer = new java.util.LinkedHashMap<>(); // newest version first
+            Ledger.WL before = new Ledger.WL();
+            for (History.E e : base) {
+                if (!e.teamVer.isEmpty()) byVer.computeIfAbsent(e.teamVer, k -> new ArrayList<>()).add(e);
+                else if (!e.team.isEmpty() && (e.result == 'W' || e.result == 'L')) before.add(e.result == 'W');
+            }
+            if (byVer.size() >= 2 || (!byVer.isEmpty() && !keep.isEmpty())) {
+                LinearLayout w = section("versions", "Team versions",
+                        "Any change to a Pokémon, move, item or stat starts a new version. Tap one to see only its battles.");
+                List<String> order = new ArrayList<>(byVer.keySet());
+                List<View> rows = new ArrayList<>();
+                for (int i = 0; i < order.size(); i++) {
+                    String v = order.get(i);
+                    List<History.E> games = byVer.get(v);
+                    Ledger.Ver me = Ledger.version(this, v), older = null;
+                    for (int k = i + 1; k < order.size() && older == null; k++) {
+                        Ledger.Ver o = Ledger.version(this, order.get(k));
+                        if (o != null && me != null && o.name.equals(me.name)) older = o;
+                    }
+                    long first = games.get(games.size() - 1).time, last = games.get(0).time;
+                    String when = dayDate(first).equals(dayDate(last)) ? dayDate(first) : dayDate(first) + " – " + dayDate(last);
+                    LinearLayout row = new LinearLayout(this);
+                    row.setOrientation(LinearLayout.VERTICAL);
+                    row.setPadding(dp(8), dp(6), dp(8), dp(6));
+                    LinearLayout l1 = Emerald.hrow(this);
+                    TextView nm = Views.text(this, (me == null || me.name.isEmpty() ? "Team" : me.name) + (v.equals(curVer) ? "  ·  current" : ""), 14.5f, Emerald.TTL, true);
+                    l1.addView(nm, textWeight());
+                    Ledger.WL wl = Ledger.record(games);
+                    l1.addView(Views.text(this, wl.n == 0 ? "–" : wl.w + "–" + (wl.n - wl.w) + "  ·  " + wl.pct() + "%", 14, pctInk(wl), true));
+                    row.addView(l1);
+                    row.addView(Emerald.dim(this, when + "  ·  " + games.size() + (games.size() == 1 ? " battle" : " battles"), 12.5f), Views.full(-1, 1));
+                    List<String> ch = me == null ? new ArrayList<>() : older == null ? java.util.Collections.singletonList("First version recorded") : Ledger.changes(older.text, me.text);
+                    if (ch.isEmpty()) ch = java.util.Collections.singletonList("Small change");
+                    for (String c : ch) {
+                        TextView ct = Views.text(this, c, 13, Emerald.TTL, false); // wraps: a long change is never cut off
+                        row.addView(ct, Views.full(-1, 2));
+                    }
+                    boolean on = v.equals(keep);
+                    if (on) {
+                        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
+                        GradientDrawable g = Views.round((ink & 0x00FFFFFF) | 0x1F000000, 10);
+                        g.setStroke(dp(1.5f), ink);
+                        row.setBackground(g);
+                    } else row.setBackground(Emerald.rowRipple());
+                    row.setOnClickListener(x -> { repFilter.version = on ? "" : v; repCurrent = on; repChanged(); });
+                    rows.add(row);
+                }
+                if (before.n > 0) {
+                    TextView bt = Emerald.dim(this, "Before versions were kept (0.56): " + before.w + "–" + (before.n - before.w) + ". Those battles can't be told apart by version.", 12.5f);
+                    bt.setSingleLine(false);
+                    bt.setPadding(dp(8), dp(4), dp(8), 0);
+                    rows.add(bt);
+                }
+                sectionRows(w, rows, 4);
+                addWin(w, 12);
             }
         }
 
@@ -4201,8 +4308,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 LinearLayout row = new LinearLayout(this);
                 row.setOrientation(LinearLayout.VERTICAL);
                 LinearLayout l1 = Emerald.hrow(this);
-                TextView res = Views.text(this, !s.complete() ? "Unfinished" : s.won() ? "Won " + s.w + "–" + s.l : "Lost " + s.w + "–" + s.l, 14,
-                        !s.complete() ? Emerald.DIM : s.won() ? GOOD : BAD, true);
+                TextView res = Views.text(this, !s.complete() ? "Unfinished" : s.tied() ? "Tied " + s.w + "–" + s.l : s.won() ? "Won " + s.w + "–" + s.l : "Lost " + s.w + "–" + s.l, 14,
+                        !s.complete() || s.tied() ? Emerald.DIM : s.won() ? GOOD : BAD, true);
                 l1.addView(res);
                 TextView who = Views.text(this, "  vs " + s.opp, 14, Emerald.TTL, false);
                 l1.addView(who, textWeight());
@@ -4265,6 +4372,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         TextView wait = Emerald.dim(this, "Reading…", 13);
         w.addView(wait, Views.full(-1, 6));
         new Thread(() -> {
+            Ledger.pruneMoves(this, History.all(prefs));
             List<Ledger.MoveUse> use = Ledger.moveUse(this, list, foe);
             main.post(() -> {
                 if (w.getParent() == null) return; // the page was rebuilt meanwhile

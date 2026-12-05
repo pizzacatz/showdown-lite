@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.57.0
+
+- Reports can tell one version of a team from the next. The Team filter has "this exact version", and a new Team versions section lists each version these battles were played with: its dates, record, and what changed from the version before (a Pokémon replaced, an item, ability or move swapped, stats changed). Tap a version to see only its battles. Versions are known for battles from 0.56 on.
+- A Zoroark's Illusion no longer counts the Pokémon it copied as brought or as a lead once the Illusion ends. Your own leads come from the game's own list, so your Zoroark is recorded as itself.
+- Best-of sets: a set a player gave up is recorded as won or lost instead of staying "Unfinished", and sets longer than three games need the right number of wins. Applies to sets played from now on.
+- Ties are left out of every win rate in Reports instead of counting as losses.
+- "Delete match history" also deletes the moves and team versions kept for those battles, and moves of battles that have dropped out of the history are cleared.
+- The win-rate chart's last point is always the newest stretch of battles.
+
 ## 0.56.0
 
 - Reports start on the team in use, counted by its six Pokémon as they are now. Battles played with other Pokémon (an older line-up under the same name, another team, a random team) are left out until you choose "Any team" in the Team filter.

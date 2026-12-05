@@ -258,7 +258,7 @@ final class Ledger {
         return true;
     }
 
-    private static java.util.Set<String> versions; // the team versions already written down; guarded by Ledger.class
+    private static Map<String, Ver> versions; // the team versions written down so far, by fingerprint; guarded by Ledger.class
 
     /**
      * A short fingerprint of a team exactly as it is now: any change to a Pokémon, move, item or stat gives
@@ -266,7 +266,7 @@ final class Ledger {
      * with, and the team's text is written once per fingerprint to files/teamvers.jsonl, so a report can later
      * tell one version of a team from the next.
      */
-    static String teamVersion(Context c, String name, String text) {
+    static String[] fingerprint(String text) {
         try {
             List<String> blocks = new ArrayList<>();
             for (String b : text.replace("\r", "").trim().split("\n\\s*\n")) {
@@ -274,28 +274,124 @@ final class Ledger {
                 for (String l : b.split("\n")) if (!l.trim().isEmpty()) sb.append(l.trim()).append('\n');
                 if (sb.length() > 0) blocks.add(sb.toString());
             }
-            if (blocks.isEmpty()) return "";
+            if (blocks.isEmpty()) return null;
             java.util.Collections.sort(blocks);
             String norm = String.join("\n", blocks);
             byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(norm.getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
             for (int i = 0; i < 5; i++) hex.append(String.format("%02x", h[i]));
-            String v = hex.toString();
-            synchronized (Ledger.class) {
-                File f = new File(c.getFilesDir(), "teamvers.jsonl");
-                if (versions == null) {
-                    versions = new java.util.HashSet<>();
-                    if (f.exists()) try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
-                        for (String l; (l = r.readLine()) != null; ) try { versions.add(new JSONObject(l).optString("v")); } catch (Exception ignored) { }
-                    }
-                }
-                if (versions.add(v)) try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, true)) {
-                    out.write((new JSONObject().put("v", v).put("name", name).put("t", System.currentTimeMillis()).put("text", norm) + "\n").getBytes(StandardCharsets.UTF_8));
-                }
-            }
-            return v;
+            return new String[]{hex.toString(), norm};
         } catch (Exception ex) {
-            return "";
+            return null;
+        }
+    }
+
+    /** A team version as it was written down: its fingerprint, the team's name then, and its text. */
+    static final class Ver {
+        String v = "", name = "", text = "";
+    }
+
+    private static Map<String, Ver> vers(Context c) {
+        synchronized (Ledger.class) {
+            if (versions != null) return versions;
+            Map<String, Ver> m = new HashMap<>();
+            File f = new File(c.getFilesDir(), "teamvers.jsonl");
+            if (f.exists()) try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+                for (String l; (l = r.readLine()) != null; ) try {
+                    JSONObject o = new JSONObject(l);
+                    Ver x = new Ver();
+                    x.v = o.optString("v");
+                    x.name = o.optString("name");
+                    x.text = o.optString("text");
+                    m.put(x.v, x);
+                } catch (Exception ignored) { }
+            } catch (Exception ignored) { }
+            return versions = m;
+        }
+    }
+
+    static Ver version(Context c, String v) {
+        synchronized (Ledger.class) { return vers(c).get(v); }
+    }
+
+    /** The fingerprint of the team as it is now, written down with its text the first time it is seen. */
+    static String teamVersion(Context c, String name, String text) {
+        String[] fp = fingerprint(text);
+        if (fp == null) return "";
+        synchronized (Ledger.class) {
+            Map<String, Ver> m = vers(c);
+            if (!m.containsKey(fp[0])) {
+                Ver x = new Ver();
+                x.v = fp[0];
+                x.name = name;
+                x.text = fp[1];
+                m.put(x.v, x);
+                try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(c.getFilesDir(), "teamvers.jsonl"), true)) {
+                    out.write((new JSONObject().put("v", x.v).put("name", name).put("t", System.currentTimeMillis()).put("text", x.text) + "\n").getBytes(StandardCharsets.UTF_8));
+                } catch (Exception ignored) { }
+            }
+        }
+        return fp[0];
+    }
+
+    /** What changed from one version of a team to the next, one line per Pokémon, in plain words. */
+    static List<String> changes(String oldText, String newText) {
+        Map<String, Team.Set> was = new LinkedHashMap<>(), now = new LinkedHashMap<>();
+        for (Team.Set x : Team.parse(oldText)) was.put(x.species, x);
+        for (Team.Set x : Team.parse(newText)) now.put(x.species, x);
+        List<String> out = new ArrayList<>(), gone = new ArrayList<>(), came = new ArrayList<>();
+        for (String sp : was.keySet()) if (!now.containsKey(sp)) gone.add(sp);
+        for (String sp : now.keySet()) if (!was.containsKey(sp)) came.add(sp);
+        if (gone.size() == 1 && came.size() == 1) out.add(gone.get(0) + " replaced by " + came.get(0));
+        else {
+            for (String sp : gone) out.add(sp + " removed");
+            for (String sp : came) out.add(sp + " added");
+        }
+        for (Map.Entry<String, Team.Set> en : now.entrySet()) {
+            Team.Set a = was.get(en.getKey()), b = en.getValue();
+            if (a == null) continue;
+            List<String> parts = new ArrayList<>();
+            if (!a.item.equals(b.item)) parts.add((a.item.isEmpty() ? "no item" : a.item) + " → " + (b.item.isEmpty() ? "no item" : b.item));
+            if (!a.ability.equals(b.ability)) parts.add((a.ability.isEmpty() ? "no ability" : a.ability) + " → " + (b.ability.isEmpty() ? "no ability" : b.ability));
+            List<String> out2 = new ArrayList<>(a.moves), in2 = new ArrayList<>(b.moves);
+            out2.removeAll(b.moves);
+            in2.removeAll(a.moves);
+            if (out2.size() == in2.size()) for (int i = 0; i < out2.size(); i++) parts.add(out2.get(i) + " → " + in2.get(i));
+            else {
+                for (String m : out2) parts.add(m + " dropped");
+                for (String m : in2) parts.add(m + " added");
+            }
+            if (!a.nature.equals(b.nature) || !Arrays.equals(a.evs, b.evs) || !Arrays.equals(a.ivs, b.ivs)) parts.add("stats changed");
+            if (parts.isEmpty() && (!a.name.equals(b.name) || !a.gender.equals(b.gender) || !a.tera.equals(b.tera) || a.level != b.level
+                    || a.shiny != b.shiny || a.happiness != b.happiness || !a.extra.equals(b.extra))) parts.add("other details changed");
+            if (!parts.isEmpty()) out.add(en.getKey() + ": " + String.join(", ", parts));
+        }
+        return out;
+    }
+
+    /** Forgets the moves and team versions kept for the history (when the history itself is deleted). */
+    static void clear(Context c) {
+        synchronized (Ledger.class) {
+            new File(c.getFilesDir(), "moves.jsonl").delete();
+            new File(c.getFilesDir(), "teamvers.jsonl").delete();
+            if (moves != null) moves.clear();
+            versions = null;
+        }
+    }
+
+    /** Drops the moves of battles that are no longer in the history, once there are enough of them to matter. */
+    static void pruneMoves(Context c, List<History.E> all) {
+        synchronized (Ledger.class) {
+            Map<String, JSONObject> m = moves(c);
+            if (m.size() <= all.size() + 50) return;
+            java.util.Set<String> rooms = new java.util.HashSet<>();
+            for (History.E e : all) rooms.add(e.room);
+            m.keySet().retainAll(rooms);
+            File tmp = new File(movesFile.getPath() + ".tmp");
+            try (java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                for (JSONObject o : m.values()) out.write((o + "\n").getBytes(StandardCharsets.UTF_8));
+            } catch (Exception ex) { return; }
+            tmp.renameTo(movesFile);
         }
     }
 
@@ -304,6 +400,7 @@ final class Ledger {
     static final class Filter {
         String format = "", team = "", vs = "";
         List<String> members; // only battles played with exactly these Pokémon; null for any
+        String version = "";  // only battles played with this exact version of a team; "" for any
         int days; // 0 = all time
         char result; // 0 = any, 'W' or 'L'
 
@@ -323,6 +420,7 @@ final class Ledger {
             if (!f.format.isEmpty() && !e.format.equals(f.format)) continue;
             if (!f.team.isEmpty() && !e.team.equals(f.team)) continue;
             if (f.members != null && !sameTeam(csv(e.mine), f.members)) continue;
+            if (!f.version.isEmpty() && !e.teamVer.equals(f.version)) continue;
             if (e.time < since) continue;
             if (f.result != 0 && e.result != f.result) continue;
             if (!f.vs.isEmpty() && !csv(e.theirs).contains(f.vs)) continue;
@@ -355,9 +453,11 @@ final class Ledger {
         String opp;
         long time;
         final List<History.E> games = new ArrayList<>();
-        int w, l;
-        boolean won() { return w > l; }
-        boolean complete() { return w >= 2 || l >= 2; }
+        int w, l, need = 2; // need: the wins that take the set (2 in a best of three)
+        char decided;       // how the set ended when the game says so (a player can give up the rest): 'W', 'L' or 'T'
+        boolean won() { return decided != 0 ? decided == 'W' : w > l; }
+        boolean tied() { return decided == 'T'; }
+        boolean complete() { return decided != 0 || w >= need || l >= need; }
     }
 
     static final class Report {
@@ -381,6 +481,8 @@ final class Ledger {
         return m.computeIfAbsent(sp, k -> { Mon x = new Mon(); x.name = k; return x; });
     }
 
+    private static final java.util.regex.Pattern BEST_OF = java.util.regex.Pattern.compile("bestof(\\d+)");
+
     static Report report(List<History.E> list) {
         Report r = new Report();
         Map<String, Mon> mine = new LinkedHashMap<>(), foes = new LinkedHashMap<>();
@@ -393,6 +495,20 @@ final class Ledger {
             r.all.add(win);
             if (e.result == 'L') r.losses++; else if (!win) r.ties++;
             if (e.turns > 0) { if (win) { tw += e.turns; nw++; } else if (e.result == 'L') { tl += e.turns; nl++; } }
+            if (!e.set.isEmpty()) {
+                SetRec s = sets.computeIfAbsent(e.set, k -> {
+                    SetRec x = new SetRec();
+                    java.util.regex.Matcher bo = BEST_OF.matcher(k);
+                    if (bo.find()) x.need = Integer.parseInt(bo.group(1)) / 2 + 1;
+                    return x;
+                });
+                if (e.setWon != 0) s.decided = e.setWon;
+                s.games.add(0, e); // the list is newest first
+                s.opp = e.opp;
+                s.time = e.time;
+                if (win) s.w++; else if (e.result == 'L') s.l++;
+            }
+            if (!win && e.result != 'L') continue; // a tie is neither a win nor a loss: it stays out of every win rate
             if (e.scanned || e.ots) { (e.ots ? r.ots : r.cts).add(win); if (e.ots) r.anyOts = true; }
             if (e.scanned) (e.mega.isEmpty() ? r.noMega : r.megaGames).add(win);
             List<String> myLeads = myLeads(e), oppLeads = oppLeads(e);
@@ -410,13 +526,6 @@ final class Ledger {
             if (oppLeads.size() == 2) pair(foeLeads, oppLeads).wl.add(win);
             List<String> bk = back(e);
             if (bk.size() == 2) pair(backs, bk).wl.add(win);
-            if (!e.set.isEmpty()) {
-                SetRec s = sets.computeIfAbsent(e.set, k -> new SetRec());
-                s.games.add(0, e); // the list is newest first
-                s.opp = e.opp;
-                s.time = e.time;
-                if (win) s.w++; else if (e.result == 'L') s.l++;
-            }
         }
         if (nw > 0) r.turnsWin = tw / (float) nw;
         if (nl > 0) r.turnsLoss = tl / (float) nl;
@@ -430,7 +539,7 @@ final class Ledger {
         }
         for (SetRec s : sets.values()) {
             r.sets.add(s);
-            if (s.complete()) { if (s.won()) r.setsWon++; else r.setsLost++; }
+            if (s.complete() && !s.tied()) { if (s.won()) r.setsWon++; else r.setsLost++; }
         }
         return r;
     }

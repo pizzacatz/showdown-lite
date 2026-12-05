@@ -19,6 +19,7 @@ final class Battle {
         String item, ability;
         /** It has been on the field this battle (History: the Pokémon each side brought). */
         boolean seen;
+        int shown; // times it has come in, less the times that turned out to be another Pokémon's Illusion
         final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
         /** The stat Protosynthesis / Quark Drive is raising ("atk", "def", "spa", "spd", "spe"), or null. */
         String paradox;
@@ -41,6 +42,7 @@ final class Battle {
         final List<String> preview = new ArrayList<>(); // species shown at team preview
         final List<String> leads = new ArrayList<>();   // species on the field when turn 1 began
         final List<String> picked = new ArrayList<>();  // your own side: the Pokémon the game says you are playing with
+        final List<String> onField = new ArrayList<>(); // your own side: the ones the game says are on the field now
 
         Mon mon(String name) {
             Mon m = team.get(name);
@@ -289,9 +291,11 @@ final class Battle {
                     // After team preview the list holds only the Pokémon you picked, whether or not they come in.
                     if (!r.optBoolean("teamPreview")) {
                         s.picked.clear();
+                        s.onField.clear();
                         for (int i = 0; i < ps.length(); i++) {
                             String sp = ps.getJSONObject(i).optString("details").split(",")[0].replaceFirst("-Mega(-[XYZ])?$", "");
                             if (!sp.isEmpty() && !s.picked.contains(sp)) s.picked.add(sp);
+                            if (!sp.isEmpty() && ps.getJSONObject(i).optBoolean("active")) s.onField.add(sp);
                         }
                     }
                     int slot = 0;
@@ -377,7 +381,11 @@ final class Battle {
                     turn = Integer.parseInt(a[1]);
                     if (turn == 1) for (Side sd : new Side[]{p1, p2}) {
                         sd.leads.clear();
-                        for (Mon m : sd.active) if (m != null) sd.leads.add(m.species);
+                        int out = 0;
+                        for (Mon m : sd.active) if (m != null) out++;
+                        // Your own leads as the game lists them: the log shows a Zoroark as the Pokémon it copies.
+                        if (me != null && sd == mine() && !sd.onField.isEmpty() && sd.onField.size() == out) sd.leads.addAll(sd.onField);
+                        else for (Mon m : sd.active) if (m != null) sd.leads.add(m.species);
                     }
                     log.line("Turn " + turn, K_TURN);
                     break;
@@ -398,6 +406,17 @@ final class Battle {
                     if (a.length > 3) applyCondition(m, a[3]);
                     s.active[slot] = m;
                     m.seen = true;
+                    m.shown++;
+                    if (cmd.equals("replace") && prev != null && prev != m) {
+                        // An Illusion ended: what looked like prev was m all along. If prev never really came in,
+                        // it wasn't brought as far as anyone saw, and a lead recorded under its name was m.
+                        if (--prev.shown <= 0) {
+                            prev.shown = 0;
+                            prev.seen = false;
+                            int li = s.leads.indexOf(prev.species);
+                            if (li >= 0 && !s.leads.contains(m.species)) s.leads.set(li, m.species);
+                        }
+                    }
                     if (!cmd.equals("replace")) {
                         if (s == foe()) log.line(s.name + " sent out " + m.name + "!", K_NORMAL);
                         else log.line("Go! " + m.name + "!", K_NORMAL);

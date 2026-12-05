@@ -36,6 +36,8 @@ final class History {
         /** Open team sheets were shown; a note of your own. */
         boolean ots;
         String note = "";
+        /** On the game that ended a best-of set: how the set went for you ('W', 'L' or 'T'), 0 when not known. */
+        char setWon;
         /** Which exact version of the team this was played with (see Ledger.teamVersion), "" when not known. */
         String teamVer = "";
         /** The moves were read from the log (so a report needn't look for the replay file again). */
@@ -56,6 +58,7 @@ final class History {
             if (!note.isEmpty()) o.put("n", note);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
+            if (setWon != 0) o.put("sw", String.valueOf(setWon));
             return o;
         }
 
@@ -89,6 +92,8 @@ final class History {
             e.note = o.optString("n");
             e.scanned = o.optBoolean("sc");
             e.teamVer = o.optString("tv");
+            String sw = o.optString("sw");
+            e.setWon = sw.isEmpty() ? 0 : sw.charAt(0);
             return e;
         }
 
@@ -217,6 +222,19 @@ final class History {
                 o.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             } catch (Exception ignored) { }
         });
+    }
+
+    /** A best-of set ended (also when a player gave up the rest of it): its newest game keeps how it went. */
+    static boolean setSetResult(SharedPreferences p, String setRoom, char won) {
+        List<E> l = all(p);
+        for (E e : l) {
+            if (!e.set.equals(setRoom)) continue;
+            if (e.setWon == won) return false;
+            e.setWon = won;
+            save(p, l);
+            return true;
+        }
+        return false;
     }
 
     /** The server's "rating: 1026 → 1075" for a battle just finished: its row gets the new rating and the change. */
