@@ -674,6 +674,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             lastNotifiedRqid = b.rqid;
             Notify.show(this, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
         }
+        if (b.ended && scene != null) scene.quiet(); // the music and sounds stop with the match
         if (!wasEnded && b.ended && player) {
             main.postDelayed(this::fetchRatings, 4000);
             main.postDelayed(this::fetchRatings, 20000); // the ladder can take a moment: the history's Elo needs the new rating
@@ -4127,7 +4128,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             prompt("Choose your lead");
             for (int i = 0; i < total; i++) {
                 int idx = i + 1;
-                controls.addView(monButton(mons.optJSONObject(i), "", v -> sendChoice("team " + idx)), Views.full(50, 6));
+                controls.addView(monButton(mons.optJSONObject(i), "", false, v -> sendChoice("team " + idx)), Views.full(52, 6));
             }
             return;
         }
@@ -4137,7 +4138,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int idx = i + 1;
             int pos = previewOrder.indexOf(idx);
             String tag = pos < 0 ? "" : (pos + 1) + (pos < battle.activeCount ? " · lead" : "");
-            View b = monButton(mons.optJSONObject(i), tag, v -> {
+            View b = monButton(mons.optJSONObject(i), tag, false, v -> {
                 if (previewOrder.contains(idx)) previewOrder.remove(Integer.valueOf(idx));
                 else if (previewOrder.size() < need) previewOrder.add(idx);
                 if (previewOrder.size() == need) {
@@ -4149,7 +4150,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 } else refresh();
             });
             if (pos >= 0) b.setBackground(Views.ripple(Views.darken(C_ACCENT, 0.7f), 12));
-            controls.addView(b, Views.full(50, 6));
+            controls.addView(b, Views.full(52, 6));
         }
     }
 
@@ -4235,7 +4236,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Views.enable(b, !fainted(p));
             tiles.add(b);
         }
-        addGrid(tiles, 62);
+        addGrid(tiles, 64);
     }
 
     /**
@@ -4522,8 +4523,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return t.equals("allAdjacent") || t.equals("allAdjacentFoes");
     }
 
-    /** A bench tile: name and status, types · item, then the HP bar and percentage. */
-    private View monButton(JSONObject p, String tag, View.OnClickListener l) {
+    /** A bench tile: the icon beside the name (and status) and types · item, then the HP bar and percentage. */
+    private View monButton(JSONObject p, String tag, View.OnClickListener l) { return monButton(p, tag, true, l); }
+
+    /** hpRow false leaves the HP line out (team preview, where everything is at full health). */
+    private View monButton(JSONObject p, String tag, boolean hpLine, View.OnClickListener l) {
         String species = p.optString("details").split(",")[0];
         String ident = Battle.shown(Battle.identName(p.optString("ident")), species, true);
         Battle.Mon tmp = new Battle.Mon();
@@ -4531,27 +4535,34 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         LinearLayout b = new LinearLayout(this);
         b.setOrientation(LinearLayout.VERTICAL);
-        b.setPadding(dp(10), dp(7), dp(10), dp(8));
+        b.setPadding(dp(10), dp(6), dp(10), dp(6));
         b.setBackground(Views.ripple(C_BTN, 10));
         b.setClickable(true);
         b.setOnClickListener(l);
+
+        LinearLayout top = new LinearLayout(this);
+        top.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView mi = new ImageView(this);
+        mi.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Icons.load(mi, species);
+        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(34), dp(30));
+        il.rightMargin = dp(6);
+        il.leftMargin = -dp(4);
+        top.addView(mi, il);
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        top.addView(col, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
 
         LinearLayout head = new LinearLayout(this);
         head.setGravity(Gravity.CENTER_VERTICAL);
         TextView n = Views.text(this, (tag.isEmpty() ? "" : tag + "   ") + ident, 15, Color.WHITE, true);
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
-        ImageView mi = new ImageView(this);
-        mi.setScaleType(ImageView.ScaleType.FIT_CENTER);
-        Icons.load(mi, species);
-        LinearLayout.LayoutParams il = new LinearLayout.LayoutParams(dp(30), dp(26));
-        il.rightMargin = dp(4);
-        il.leftMargin = -dp(4);
-        head.addView(mi, il);
+        n.setIncludeFontPadding(false);
         head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
         if (!tmp.status.isEmpty() && !tmp.fainted)
             head.addView(Views.text(this, tmp.status.toUpperCase(), 11, Battle.statusColor(tmp.status), true));
-        b.addView(head);
+        col.addView(head);
         Dex.Species sp = Dex.species(species);
         String item = p.optString("item", "");
         if (!item.isEmpty()) item = Dex.itemName(item);
@@ -4560,8 +4571,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             TextView t = Views.text(this, sub, 11, C_DIM, false);
             t.setSingleLine();
             t.setEllipsize(TextUtils.TruncateAt.END);
-            b.addView(t, Views.full(-1, 2));
+            t.setIncludeFontPadding(false);
+            col.addView(t, Views.full(-1, 2));
         }
+        b.addView(top);
+        if (!hpLine) { b.setGravity(Gravity.CENTER_VERTICAL); return b; }
         b.addView(new View(this), new LinearLayout.LayoutParams(1, 0, 1));
         LinearLayout hpRow = new LinearLayout(this);
         hpRow.setGravity(Gravity.CENTER_VERTICAL);
@@ -4569,6 +4583,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         bar.set(tmp.frac());
         hpRow.addView(bar, new LinearLayout.LayoutParams(0, dp(5), 1));
         TextView hp = Views.text(this, tmp.fainted ? "Fainted" : Math.round(tmp.frac() * 100) + "%", 11, C_TEXT, true);
+        hp.setIncludeFontPadding(false);
         LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         hl.leftMargin = dp(8);
         hpRow.addView(hp, hl);

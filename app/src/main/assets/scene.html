@@ -41,7 +41,17 @@ function applySound() {
   try {
     BattleSound.setBgmVolume(OPT.music);
     BattleSound.setEffectVolume(OPT.se);
-    BattleSound.setMute(!OPT.music && !OPT.se);
+    BattleSound.setMute(QUIET || (!OPT.music && !OPT.se));
+  } catch (e) {}
+}
+// The match is over (or left): the music and every sound still playing stop now, and nothing more plays
+// until the next battle starts.
+var QUIET = false;
+function psQuiet() {
+  QUIET = true;
+  try {
+    BattleSound.setMute(true);
+    for (var u in BattleSound.soundCache) { try { BattleSound.soundCache[u].pause(); } catch (e) {} }
   } catch (e) {}
 }
 function applyBattleOpts() {
@@ -67,6 +77,7 @@ function psStart(id, mute) {
   var host = document.getElementById('host');
   host.innerHTML = '<div class="battle"></div><div class="battle-log"></div>';
   side = null;
+  QUIET = false;
   applySound();
   B = new Battle({id: id, $frame: $('#host .battle'), $logFrame: $('#host .battle-log'), paused: false, autoresize: false});
   applyBattleOpts();

@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.49.1
+
+- Team preview: each Pokémon's types and item line is no longer cut off at the bottom. The icon now sits beside the name and the types line, and the HP bar is left out there (everything is at full health).
+- Switch tiles use the same layout, with the HP bar under it.
+- The music and sound effects stop the moment a match is over, and when you leave a battle. They come back when the next battle starts.
+
 ## 0.49.0
 
 - Every page's title is the same size, at the same height, and the content under it starts at the same place, so switching tabs or opening a page no longer makes things jump.

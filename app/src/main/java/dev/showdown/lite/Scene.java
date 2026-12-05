@@ -142,7 +142,10 @@ final class Scene extends WebView {
         if (out.length() > 0) js("psAdd(" + out + ")");
     }
 
-    void stop() { startedRoom = null; viewpoint = null; }
+    void stop() { startedRoom = null; viewpoint = null; quiet(); }
+
+    /** Stops the music and any sound still playing; the next battle's start turns them back on. */
+    void quiet() { js("psQuiet()"); }
 
     /** Options for the page (speed, volumes, hiding nicknames/chat, streaming). */
     void opts(org.json.JSONObject o) { js("psOpts(" + o + ")"); }
