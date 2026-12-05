@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.54.0
+
+- Choosing a team no longer looks like building one. Home's team card now opens a sheet over Home: one compact row per team with a radio mark, and a tap picks the team and closes the sheet. "Edit teams" at the bottom opens the Teams page.
+- Teams page: every card says "Edit" where a tap leads, and the team in use is marked by its pill alone.
+
 ## 0.53.2
 
 - History and Saved replay files: the tile behind each icon says what the Pokémon did. A filled tile in the side's colour led, an outlined tile came in later, and no tile stayed on the bench. Team order is kept and no icon is faded. Saved replay files now marks the leads too.

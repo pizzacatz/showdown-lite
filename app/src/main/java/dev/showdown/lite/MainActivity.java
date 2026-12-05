@@ -107,7 +107,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private SetEditor setEditor;
     private boolean editSp = true;
     private Runnable modeUpd;
-    private boolean pickingTeam; // Teams opened from the home screen's "Change": choosing one goes straight back
 
     // views
     private LinearLayout root, home, battleView, controls, chatRow;
@@ -2022,7 +2021,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         hideKeyboard();
         boolean editing = homeMode == M_EDIT || homeMode == M_SET;
         if (editing && mode != M_EDIT && mode != M_SET) autosaveTeam(true);
-        if (mode == M_HOME) pickingTeam = false;
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);
@@ -2076,7 +2074,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         navBar.removeAllViews();
         if (!top) return;
         navBar.addView(navButton(R.drawable.ic_battle, "Battle", homeMode == M_HOME, v -> go(M_HOME)), Views.weight(1));
-        navBar.addView(navButton(R.drawable.ic_teams, "Teams", homeMode == M_TEAMS, v -> { pickingTeam = false; go(M_TEAMS); }), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_teams, "Teams", homeMode == M_TEAMS, v -> go(M_TEAMS)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_history, "History", homeMode == M_HISTORY, v -> go(M_HISTORY)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_more, "More", homeMode == M_MORE, v -> go(M_MORE)), Views.weight(1));
     }
@@ -2296,7 +2294,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamRecords = History.byTeam(prefs);
         ImageView chev = Views.chevron(this, Emerald.DIM);
         chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamCard(team, true, chev) : new LinearLayout(this);
+        LinearLayout tr = team != null ? teamCard(team, true, chev, false) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);
             tr.setBackground(Emerald.button(Emerald.WIN));
@@ -2306,7 +2304,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         tr.setClickable(true);
         tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
-        tr.setOnClickListener(v -> { pickingTeam = true; go(M_TEAMS); });
+        tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) go(M_TEAMS); else chooseTeam(); });
         addWin(tr, update != null ? 8 : 0);
 
         // ---- things waiting on you: challenges, a best-of set's next game ----
@@ -2499,7 +2497,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         });
         LinearLayout hx = Emerald.hrow(this);
         hx.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        pageHeader(pickingTeam ? "Choose a team" : "Teams", "", hx);
+        pageHeader("Teams", "", hx);
         List<View> rows = new ArrayList<>();
         for (int i = 0; i < list.size(); i++) {
             Teams.T t = list.get(i);
@@ -2512,25 +2510,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pill.setPadding(dp(11), 0, dp(11), 0);
             pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
                     : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
-            LinearLayout w = teamCard(t, cur, pill);
-            Runnable use = () -> {
-                if (Teams.inUse(prefs) == idx) { if (pickingTeam) go(M_HOME); return; }
-                Teams.setInUse(prefs, idx);
-                if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
-                    send("|/cancelsearch");
-                    searching = false;
-                    searchingFmt = null;
-                    notice("Search cancelled: the team changed, so it would have used the old one.");
-                }
-                if (pickingTeam) go(M_HOME); else { builtMode = -1; refresh(); }
-            };
+            // This page builds teams: the one in use is marked by its pill alone, and a tap opens the editor.
+            LinearLayout w = teamCard(t, false, pill, true);
             if (!cur) {
                 pill.setContentDescription("Use " + t.name);
-                pill.setOnClickListener(v -> use.run());
+                pill.setOnClickListener(v -> { useTeam(idx); builtMode = -1; refresh(); });
             }
             w.setClickable(true);
-            // Coming from Home's team card, a tap chooses the team; otherwise it opens the editor.
-            w.setOnClickListener(v -> { if (pickingTeam) use.run(); else startEdit(idx, t.name, t.text); });
+            w.setContentDescription(t.name + (cur ? ", in use" : "") + ". Tap to edit.");
+            w.setOnClickListener(v -> startEdit(idx, t.name, t.text));
             addWin(w, 12);
             rows.add(w);
         }
@@ -2548,7 +2536,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             refresh();
         });
         if (list.size() > 1) {
-            TextView hint = Views.text(this, pickingTeam ? "Tap a team to use it." : "Tap a team to edit it. Hold and drag to reorder.", 12.5f, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
+            TextView hint = Views.text(this, "Hold and drag a team to reorder.", 12.5f, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
             hint.setPadding(dp(4), 0, 0, 0);
             homeCol.addView(hint, Views.full(-1, 10));
         }
@@ -2590,7 +2578,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * A team as a card: its name, something at the right (a pill, or a chevron), its six icons and its record.
      * Home and the Teams page both use it, so the team in use looks and sits the same on both.
      */
-    private LinearLayout teamCard(Teams.T t, boolean inUse, View right) {
+    private LinearLayout teamCard(Teams.T t, boolean inUse, View right, boolean edit) {
         LinearLayout w = new LinearLayout(this);
         w.setOrientation(LinearLayout.VERTICAL);
         w.setBackground(inUse ? Emerald.selected(Emerald.WIN) : Emerald.button(Emerald.WIN));
@@ -2601,8 +2589,131 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         w.addView(top, Views.full(34, 0));
         w.addView(iconRow(t.sets(), 6), Views.full(46, 2));
         int[] rec = teamRecords.get(t.name);
-        w.addView(Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games with this team yet", 12.5f), Views.full(-1, 4));
+        TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games with this team yet", 12.5f);
+        if (!edit) { w.addView(rc, Views.full(-1, 4)); return w; }
+        // On the Teams page the card says where a tap leads.
+        LinearLayout bot = Emerald.hrow(this);
+        bot.addView(rc, textWeight());
+        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
+        ImageView pen = new ImageView(this);
+        pen.setImageResource(R.drawable.ic_edit);
+        pen.setColorFilter(ink);
+        bot.addView(pen, new LinearLayout.LayoutParams(dp(14), dp(14)));
+        TextView et = Views.text(this, "Edit", 12.5f, ink, true);
+        et.setPadding(dp(4), 0, dp(4), 0);
+        bot.addView(et);
+        w.addView(bot, Views.full(-1, 4));
         return w;
+    }
+
+    /** Puts a team in use; a search that needs a team is cancelled, since it would have used the old one. */
+    private void useTeam(int idx) {
+        if (Teams.inUse(prefs) == idx) return;
+        Teams.setInUse(prefs, idx);
+        if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
+            send("|/cancelsearch");
+            searching = false;
+            searchingFmt = null;
+            notice("Search cancelled: the team changed, so it would have used the old one.");
+        }
+    }
+
+    /** A ring, filled in the middle when it is the chosen one. */
+    private android.graphics.drawable.Drawable radio(boolean on) {
+        int ink = on ? (Emerald.dark ? Emerald.VAL : Emerald.NAVY) : Emerald.DIM;
+        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
+        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        ring.setColor(0);
+        ring.setStroke(dp(2), ink);
+        if (!on) return ring;
+        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
+        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
+        dot.setColor(ink);
+        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ring, dot});
+        l.setLayerInset(1, dp(6), dp(6), dp(6), dp(6));
+        return l;
+    }
+
+    /**
+     * Home's team card opens this: a sheet that only chooses. Building, pasting, backing up and
+     * reordering live on the Teams page, which the link at the bottom opens.
+     */
+    private void chooseTeam() {
+        List<Teams.T> list = Teams.all(prefs);
+        int inUse = Teams.inUse(prefs);
+        teamRecords = History.byTeam(prefs);
+        android.app.Dialog[] dlg = new android.app.Dialog[1];
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        for (int i = 0; i < list.size(); i++) {
+            Teams.T t = list.get(i);
+            int idx = i;
+            boolean cur = i == inUse;
+            LinearLayout row = Emerald.hrow(this);
+            row.setMinimumHeight(dp(68));
+            row.setPadding(dp(10), dp(6), dp(6), dp(6));
+            int tint = ((Emerald.dark ? Emerald.VAL : Emerald.NAVY) & 0x00FFFFFF) | 0x1C000000;
+            row.setBackground(cur ? Views.ripple(tint, 12) : Emerald.rowRipple());
+            LinearLayout left = new LinearLayout(this);
+            left.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout top = Emerald.hrow(this);
+            TextView nm = Views.text(this, t.name, 15.5f, Emerald.TTL, true);
+            top.addView(nm, new LinearLayout.LayoutParams(-2, -2, 0));
+            int[] rec = teamRecords.get(t.name);
+            TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games yet", 12);
+            rc.setSingleLine(true);
+            rc.setPadding(dp(8), 0, 0, 0);
+            top.addView(rc, new LinearLayout.LayoutParams(-2, -2, 0));
+            // A long name wraps onto a second line; it is never cut off.
+            nm.setMaxWidth(dp(190));
+            left.addView(top);
+            LinearLayout icons = Emerald.hrow(this);
+            List<Team.Set> sets = t.sets();
+            for (int k = 0; k < 6; k++) {
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Icons.load(iv, k < sets.size() ? sets.get(k).species : null);
+                icons.addView(iv, new LinearLayout.LayoutParams(dp(38), dp(36)));
+            }
+            left.addView(icons);
+            row.addView(left, textWeight());
+            View rd = new View(this);
+            rd.setBackground(radio(cur));
+            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(22), dp(22));
+            rp.rightMargin = dp(6);
+            row.addView(rd, rp);
+            row.setClickable(true);
+            row.setContentDescription(t.name + (cur ? ", in use" : ". Tap to use."));
+            row.setOnClickListener(v -> {
+                if (dlg[0] != null) dlg[0].dismiss();
+                if (!cur) { useTeam(idx); builtMode = -1; refresh(); }
+            });
+            col.addView(row, Views.full(-1, i == 0 ? 0 : 2));
+        }
+        ScrollView sv = new ScrollView(this);
+        sv.addView(col);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        // More teams than fit scroll inside the sheet, so the link below stays on screen.
+        int maxH = getResources().getDisplayMetrics().heightPixels * 55 / 100;
+        box.addView(sv, new LinearLayout.LayoutParams(-1, list.size() * dp(70) > maxH ? maxH : -2));
+        View line = new View(this);
+        line.setBackgroundColor(Emerald.dark ? 0xFF2A313C : Emerald.DIVIDER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
+        lp.topMargin = dp(8);
+        box.addView(line, lp);
+        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
+        LinearLayout link = Emerald.hrow(this);
+        link.setGravity(Gravity.CENTER);
+        link.setBackground(Emerald.rowRipple());
+        link.addView(Views.text(this, "Edit teams", 14.5f, ink, true));
+        ImageView ch = Views.chevron(this, ink);
+        link.addView(ch, new LinearLayout.LayoutParams(dp(18), dp(18)));
+        link.setClickable(true);
+        link.setContentDescription("Edit teams: opens the Teams page");
+        link.setOnClickListener(v -> { if (dlg[0] != null) dlg[0].dismiss(); go(M_TEAMS); });
+        box.addView(link, new LinearLayout.LayoutParams(-1, dp(48)));
+        dlg[0] = new Sheet(this).setTitle("Choose a team").setView(box).show();
     }
 
     /** A footer bar button: an icon over a short label. */
