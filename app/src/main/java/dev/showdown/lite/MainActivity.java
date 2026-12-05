@@ -3856,16 +3856,30 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 int[] rc = mePlaying ? battle.ratingChange.get(Login.toId(username)) : null;
                 if (rc != null) {
                     int dlt = rc[1] - rc[0];
-                    SpannableStringBuilder rs = new SpannableStringBuilder(rc[0] + " → " + rc[1] + "   ");
-                    int st = rs.length();
-                    rs.append(dlt > 0 ? "+" + dlt : dlt < 0 ? "−" + (-dlt) : "±0");
-                    rs.setSpan(new ForegroundColorSpan(dlt > 0 ? 0xFF3FCF7A : dlt < 0 ? 0xFFF0655C : C_DIM), st, rs.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    rs.setSpan(new StyleSpan(Typeface.BOLD), st, rs.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    TextView rt = Views.text(this, "", 15, C_TEXT, false);
-                    rt.setText(rs);
-                    rt.setContentDescription("Rating " + rc[0] + " to " + rc[1]);
-                    bn.addView(rt, Views.full(-1, 1));
-                    rt.setGravity(Gravity.CENTER);
+                    // Old rating, a drawn arrow, new rating, the change. The arrow is an icon centred on the
+                    // digits: the "→" character sits below the middle of the line.
+                    LinearLayout rr = new LinearLayout(this);
+                    rr.setGravity(Gravity.CENTER);
+                    rr.setContentDescription("Rating " + rc[0] + " to " + rc[1]);
+                    TextView from = Views.text(this, String.valueOf(rc[0]), 15, C_TEXT, false);
+                    from.setIncludeFontPadding(false);
+                    rr.addView(from);
+                    ImageView ar = new ImageView(this);
+                    ar.setImageResource(R.drawable.ic_arrow_right);
+                    ar.setColorFilter(C_DIM);
+                    LinearLayout.LayoutParams arp = new LinearLayout.LayoutParams(dp(15), dp(15));
+                    arp.leftMargin = dp(6); arp.rightMargin = dp(6);
+                    rr.addView(ar, arp);
+                    TextView to = Views.text(this, String.valueOf(rc[1]), 15, C_TEXT, false);
+                    to.setIncludeFontPadding(false);
+                    rr.addView(to);
+                    TextView dt = Views.text(this, dlt > 0 ? "+" + dlt : dlt < 0 ? "−" + (-dlt) : "±0", 15,
+                            dlt > 0 ? 0xFF3FCF7A : dlt < 0 ? 0xFFF0655C : C_DIM, true);
+                    dt.setIncludeFontPadding(false);
+                    LinearLayout.LayoutParams dtp = new LinearLayout.LayoutParams(-2, -2);
+                    dtp.leftMargin = dp(10);
+                    rr.addView(dt, dtp);
+                    bn.addView(rr, Views.full(-1, 3));
                 }
                 String what = Formats.name(battle.formatId().isEmpty() ? lastFormat : battle.formatId());
                 if (mePlaying && !battle.foe().name.isEmpty()) what += " · vs " + battle.foe().name;
@@ -4879,6 +4893,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int st = sb.length();
         sb.append(text).append('\n');
         int e = sb.length() - 1;
+        PsLog.arrows(sb, st);
         switch (kind) {
             case Battle.K_TURN:
                 sb.setSpan(new StyleSpan(Typeface.BOLD), st, e, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);

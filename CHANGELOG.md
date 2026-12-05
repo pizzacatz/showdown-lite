@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.50.2
+
+- Rating changes: the arrow between the old and new rating is drawn centred on the digits, in the result banner and in the battle log. The "→" character sat below the middle of the numbers.
+- The log's rating lines have the missing space back: "1000 → 1040 (+40 for winning)".
+
 ## 0.50.1
 
 - The arrow at the right of a row (Home's team card, Challenge a player, More, Options, the Pokémon editor's item, Tera, nature and move rows) is now a drawn icon, centred on the row. It was the "›" character, which sits below the middle of its line.

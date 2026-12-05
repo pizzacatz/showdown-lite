@@ -55,9 +55,47 @@ final class PsLog {
                     default: break;
                 }
             }
+            arrows(sb, 0);
+            // "1000 → 1040(+40 for winning)": Showdown's line break before the bracket becomes a space.
+            for (int k = sb.length() - 2; k > 0; k--)
+                if (sb.charAt(k) == '(' && Character.isDigit(sb.charAt(k - 1)) && (sb.charAt(k + 1) == '+' || sb.charAt(k + 1) == '-')) sb.insert(k, " ");
             return sb;
         } catch (Exception ex) {
             return null;
+        }
+    }
+
+    /** Draws every "→" from this position on as an arrow centred on the digits beside it (rating changes). */
+    static void arrows(SpannableStringBuilder sb, int from) {
+        for (int k = Math.max(0, from); k < sb.length(); k++)
+            if (sb.charAt(k) == '→') sb.setSpan(new Arrow(), k, k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+    }
+
+    /**
+     * An arrow drawn at the middle of the digits' height. The "→" character itself sits lower than that in
+     * the system font, so beside numbers it looked off centre.
+     */
+    private static final class Arrow extends android.text.style.ReplacementSpan {
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) {
+            return Math.round(p.getTextSize() * 1.05f);
+        }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("0", 0, 1, r); // a digit's height: the arrow goes through its middle
+            float w = p.getTextSize() * 1.05f, mid = y - r.height() / 2f, head = p.getTextSize() * 0.22f;
+            float x0 = x + w * 0.08f, x1 = x + w * 0.92f;
+            Paint.Style st = p.getStyle();
+            float sw = p.getStrokeWidth();
+            Paint.Cap cap = p.getStrokeCap();
+            p.setStyle(Paint.Style.STROKE);
+            p.setStrokeWidth(Math.max(1f, p.getTextSize() * 0.085f));
+            p.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(x0, mid, x1, mid, p);
+            c.drawLine(x1, mid, x1 - head, mid - head, p);
+            c.drawLine(x1, mid, x1 - head, mid + head, p);
+            p.setStyle(st);
+            p.setStrokeWidth(sw);
+            p.setStrokeCap(cap);
         }
     }
 
