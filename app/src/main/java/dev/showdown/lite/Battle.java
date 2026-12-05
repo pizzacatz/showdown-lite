@@ -40,6 +40,7 @@ final class Battle {
         final List<String> conditions = new ArrayList<>();
         final List<String> preview = new ArrayList<>(); // species shown at team preview
         final List<String> leads = new ArrayList<>();   // species on the field when turn 1 began
+        final List<String> picked = new ArrayList<>();  // your own side: the Pokémon the game says you are playing with
 
         Mon mon(String name) {
             Mon m = team.get(name);
@@ -285,6 +286,14 @@ final class Battle {
                 JSONArray ps = side.optJSONArray("pokemon");
                 if (ps != null) {
                     s.teamSize = ps.length();
+                    // After team preview the list holds only the Pokémon you picked, whether or not they come in.
+                    if (!r.optBoolean("teamPreview")) {
+                        s.picked.clear();
+                        for (int i = 0; i < ps.length(); i++) {
+                            String sp = ps.getJSONObject(i).optString("details").split(",")[0].replaceFirst("-Mega(-[XYZ])?$", "");
+                            if (!sp.isEmpty() && !s.picked.contains(sp)) s.picked.add(sp);
+                        }
+                    }
                     int slot = 0;
                     for (int i = 0; i < ps.length(); i++) {
                         JSONObject p = ps.getJSONObject(i);

@@ -1118,6 +1118,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.theirs = History.speciesCsv(b.foe());
         e.turns = b.turn;
         e.myBrought = History.broughtCsv(b.mine());
+        // The game's own list of who you picked is better than who happened to come in: it has the Pokémon that
+        // stayed in the back all battle. (Where every Pokémon is brought, who came in is still the useful list.)
+        List<String> picked = b.mine().picked;
+        if (!picked.isEmpty() && (b.mine().preview.isEmpty() || picked.size() < b.mine().preview.size())) e.myBrought = String.join(",", picked);
+        if (t != null) e.teamVer = Ledger.teamVersion(this, t.name, t.text);
         e.oppBrought = History.broughtCsv(b.foe());
         e.myLeads = String.join(",", b.mine().leads);
         e.oppLeads = String.join(",", b.foe().leads);
@@ -3879,6 +3884,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private final Ledger.Filter repFilter = new Ledger.Filter();
     private final java.util.Set<String> repOpen = new java.util.HashSet<>(); // sections showing every row
     private boolean repToughest, repMoves, repFoeMoves, backfilling;
+    private boolean repCurrent = true; // reports start on the team in use, as its six Pokémon are now
     private String planId = "";
 
     private static final int GOOD = 0xFF2E9E4F, BAD = 0xFFE5484D;
@@ -4000,6 +4006,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         repFilter.format = histFmt;
         List<History.E> inFmt = new ArrayList<>();
         for (History.E e : all) if (histFmt.isEmpty() || e.format.equals(histFmt)) inFmt.add(e);
+        // The team in use, by its six Pokémon as they are now: battles played with other Pokémon (an older
+        // version of the team, another team, a random team) are left out unless "Any team" is chosen.
+        Teams.T cur = Teams.current(prefs);
+        List<String> curSix = new ArrayList<>();
+        if (cur != null) for (Team.Set ts : cur.sets()) if (ts.species != null && !ts.species.isEmpty()) curSix.add(ts.species);
+        boolean anyCur = false;
+        if (!curSix.isEmpty()) for (History.E e : all) if (Ledger.sameTeam(Ledger.csv(e.mine), curSix)) { anyCur = true; break; }
+        boolean useCur = repCurrent && anyCur; // nothing played with these six yet: every team, as before
+        repFilter.members = useCur ? curSix : null;
+        if (useCur) repFilter.team = "";
         List<History.E> list = Ledger.filter(all, repFilter);
         pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"));
         if (all.isEmpty()) {
@@ -4021,12 +4037,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
         for (History.E e : inFmt) if (!e.team.isEmpty()) teams.add(e.team);
         if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) repFilter.team = "";
-        if (!teams.isEmpty()) pills.addView(filterPill(repFilter.team.isEmpty() ? "Any team" : repFilter.team, !repFilter.team.isEmpty(), v -> {
+        boolean hasCur = anyCur;
+        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : repFilter.team,
+                useCur || !repFilter.team.isEmpty(), v -> {
             List<String> ts = new ArrayList<>(teams);
-            String[] items = new String[ts.size() + 1];
-            items[0] = "Any team";
-            for (int i = 0; i < ts.size(); i++) items[i + 1] = ts.get(i);
-            new Sheet(this).setTitle("Team").setItems(items, (d, i) -> { repFilter.team = i == 0 ? "" : ts.get(i - 1); repChanged(); }).show();
+            List<String> items = new ArrayList<>();
+            if (hasCur) items.add(cur.name + " · current six Pokémon");
+            items.add("Any team");
+            items.addAll(ts);
+            int skip = hasCur ? 2 : 1;
+            new Sheet(this).setTitle("Team").setItems(items.toArray(new String[0]), (d, i) -> {
+                repCurrent = hasCur && i == 0;
+                repFilter.team = i < skip ? "" : ts.get(i - skip);
+                repChanged();
+            }).show();
         }), new LinearLayout.LayoutParams(-2, dp(34)));
         TextView vsPill = filterPill(repFilter.vs.isEmpty() ? "Against any" : "Against " + repFilter.vs, !repFilter.vs.isEmpty(), v -> {
             java.util.Map<String, Integer> seen = new java.util.HashMap<>();
@@ -4106,7 +4130,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
 
         // ---- by team ----
-        if (repFilter.team.isEmpty()) {
+        if (repFilter.team.isEmpty() && !useCur) {
             java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
             for (History.E e : list) if (!e.team.isEmpty()) byTeam.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
             if (byTeam.size() > 1) {
@@ -4120,7 +4144,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     int[] c = en.getValue();
                     row.addView(Emerald.value(this, record(c[0], c[1], c[2]), 14));
                     row.setBackground(Emerald.rowRipple());
-                    row.setOnClickListener(v -> { repFilter.team = en.getKey(); repChanged(); });
+                    row.setOnClickListener(v -> { repCurrent = false; repFilter.team = en.getKey(); repChanged(); });
                     tw.addView(row, Views.full(-1, 4));
                 }
                 addWin(tw, 12);
@@ -4483,7 +4507,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // What you actually did against it: each lead and back you brought, with its record.
         java.util.LinkedHashMap<String, Object[]> combos = new java.util.LinkedHashMap<>();
         for (History.E e : games) {
-            List<String> l = Ledger.csv(e.myLeads), b = Ledger.back(e.myBrought, e.myLeads);
+            List<String> l = Ledger.myLeads(e), b = Ledger.back(e);
             if (l.isEmpty()) continue;
             java.util.Collections.sort(l);
             java.util.Collections.sort(b);

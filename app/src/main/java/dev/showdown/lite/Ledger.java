@@ -212,10 +212,98 @@ final class Ledger {
         return n;
     }
 
+    // ------------------------------------------------------------------ names and team versions
+
+    /** Two names for one Pokémon: the same, or one is a form of the other ("Aegislash" and "Aegislash-Blade"). */
+    static boolean sameMon(String a, String b) {
+        return a.equals(b) || a.startsWith(b + "-") || b.startsWith(a + "-");
+    }
+
+    /**
+     * Names as the team lists them. A battle keeps its teams under the names shown at team preview, but who came
+     * in and who led under the form they had at the time, so a Pokémon that changed form would count as another.
+     */
+    static List<String> fold(String namesCsv, String teamCsv) {
+        List<String> team = csv(teamCsv), out = new ArrayList<>();
+        for (String n : csv(namesCsv)) {
+            String as = n;
+            if (!team.contains(n)) for (String t : team) if (sameMon(n, t)) { as = t; break; }
+            if (!out.contains(as)) out.add(as);
+        }
+        return out;
+    }
+
+    static List<String> myLeads(History.E e) { return fold(e.myLeads, e.mine); }
+    static List<String> oppLeads(History.E e) { return fold(e.oppLeads, e.theirs); }
+
+    /** Everything a side brought; the leads are always part of it. */
+    static List<String> myBrought(History.E e) { return fold(e.myLeads + "," + e.myBrought, e.mine); }
+    static List<String> oppBrought(History.E e) { return fold(e.oppLeads + "," + e.oppBrought, e.theirs); }
+
+    /** Your Pokémon that were brought but did not lead. */
+    static List<String> back(History.E e) {
+        List<String> b = myBrought(e);
+        b.removeAll(myLeads(e));
+        return b;
+    }
+
+    /** Whether a battle's team is these Pokémon and no others. */
+    static boolean sameTeam(List<String> team, List<String> members) {
+        if (team.size() != members.size()) return false;
+        for (String m : members) {
+            boolean found = false;
+            for (String t : team) if (sameMon(t, m)) { found = true; break; }
+            if (!found) return false;
+        }
+        return true;
+    }
+
+    private static java.util.Set<String> versions; // the team versions already written down; guarded by Ledger.class
+
+    /**
+     * A short fingerprint of a team exactly as it is now: any change to a Pokémon, move, item or stat gives
+     * another, the order of the Pokémon doesn't. Each battle keeps the fingerprint of the team it was played
+     * with, and the team's text is written once per fingerprint to files/teamvers.jsonl, so a report can later
+     * tell one version of a team from the next.
+     */
+    static String teamVersion(Context c, String name, String text) {
+        try {
+            List<String> blocks = new ArrayList<>();
+            for (String b : text.replace("\r", "").trim().split("\n\\s*\n")) {
+                StringBuilder sb = new StringBuilder();
+                for (String l : b.split("\n")) if (!l.trim().isEmpty()) sb.append(l.trim()).append('\n');
+                if (sb.length() > 0) blocks.add(sb.toString());
+            }
+            if (blocks.isEmpty()) return "";
+            java.util.Collections.sort(blocks);
+            String norm = String.join("\n", blocks);
+            byte[] h = java.security.MessageDigest.getInstance("SHA-1").digest(norm.getBytes(StandardCharsets.UTF_8));
+            StringBuilder hex = new StringBuilder();
+            for (int i = 0; i < 5; i++) hex.append(String.format("%02x", h[i]));
+            String v = hex.toString();
+            synchronized (Ledger.class) {
+                File f = new File(c.getFilesDir(), "teamvers.jsonl");
+                if (versions == null) {
+                    versions = new java.util.HashSet<>();
+                    if (f.exists()) try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
+                        for (String l; (l = r.readLine()) != null; ) try { versions.add(new JSONObject(l).optString("v")); } catch (Exception ignored) { }
+                    }
+                }
+                if (versions.add(v)) try (java.io.FileOutputStream out = new java.io.FileOutputStream(f, true)) {
+                    out.write((new JSONObject().put("v", v).put("name", name).put("t", System.currentTimeMillis()).put("text", norm) + "\n").getBytes(StandardCharsets.UTF_8));
+                }
+            }
+            return v;
+        } catch (Exception ex) {
+            return "";
+        }
+    }
+
     // ------------------------------------------------------------------ filters
 
     static final class Filter {
         String format = "", team = "", vs = "";
+        List<String> members; // only battles played with exactly these Pokémon; null for any
         int days; // 0 = all time
         char result; // 0 = any, 'W' or 'L'
 
@@ -234,6 +322,7 @@ final class Ledger {
         for (History.E e : all) {
             if (!f.format.isEmpty() && !e.format.equals(f.format)) continue;
             if (!f.team.isEmpty() && !e.team.equals(f.team)) continue;
+            if (f.members != null && !sameTeam(csv(e.mine), f.members)) continue;
             if (e.time < since) continue;
             if (f.result != 0 && e.result != f.result) continue;
             if (!f.vs.isEmpty() && !csv(e.theirs).contains(f.vs)) continue;
@@ -292,12 +381,6 @@ final class Ledger {
         return m.computeIfAbsent(sp, k -> { Mon x = new Mon(); x.name = k; return x; });
     }
 
-    static List<String> back(String brought, String leads) {
-        List<String> b = csv(brought), l = csv(leads);
-        b.removeAll(l);
-        return b;
-    }
-
     static Report report(List<History.E> list) {
         Report r = new Report();
         Map<String, Mon> mine = new LinkedHashMap<>(), foes = new LinkedHashMap<>();
@@ -312,20 +395,20 @@ final class Ledger {
             if (e.turns > 0) { if (win) { tw += e.turns; nw++; } else if (e.result == 'L') { tl += e.turns; nl++; } }
             if (e.scanned || e.ots) { (e.ots ? r.ots : r.cts).add(win); if (e.ots) r.anyOts = true; }
             if (e.scanned) (e.mega.isEmpty() ? r.noMega : r.megaGames).add(win);
-            List<String> myLeads = csv(e.myLeads), oppLeads = csv(e.oppLeads);
+            List<String> myLeads = myLeads(e), oppLeads = oppLeads(e);
             boolean preview = !e.myBrought.isEmpty() || !e.oppBrought.isEmpty();
             if (preview) r.anyPreview = true;
             for (String sp : csv(e.mine)) mon(mine, sp).team.add(win);
-            for (String sp : csv(e.myBrought)) mon(mine, sp).brought.add(win);
+            for (String sp : myBrought(e)) mon(mine, sp).brought.add(win);
             for (String sp : myLeads) mon(mine, sp).led.add(win);
-            if (!e.mega.isEmpty()) mon(mine, e.mega).mega.add(win);
+            for (String sp : fold(e.mega, e.mine)) mon(mine, sp).mega.add(win);
             for (String sp : csv(e.theirs)) mon(foes, sp).team.add(win);
-            for (String sp : csv(e.oppBrought)) mon(foes, sp).brought.add(win);
+            for (String sp : oppBrought(e)) mon(foes, sp).brought.add(win);
             for (String sp : oppLeads) mon(foes, sp).led.add(win);
-            if (!e.oppMega.isEmpty()) mon(foes, e.oppMega).mega.add(win);
+            for (String sp : fold(e.oppMega, e.theirs)) mon(foes, sp).mega.add(win);
             if (myLeads.size() == 2) pair(leads, myLeads).wl.add(win);
             if (oppLeads.size() == 2) pair(foeLeads, oppLeads).wl.add(win);
-            List<String> bk = back(e.myBrought, e.myLeads);
+            List<String> bk = back(e);
             if (bk.size() == 2) pair(backs, bk).wl.add(win);
             if (!e.set.isEmpty()) {
                 SetRec s = sets.computeIfAbsent(e.set, k -> new SetRec());
@@ -444,8 +527,8 @@ final class Ledger {
         List<History.E> out = new ArrayList<>();
         if (lead.isEmpty() && back.isEmpty()) return out;
         for (History.E e : games) {
-            if (!lead.isEmpty() && !sameSet(lead, csv(e.myLeads))) continue;
-            if (!back.isEmpty() && !sameSet(back, back(e.myBrought, e.myLeads))) continue;
+            if (!lead.isEmpty() && !sameSet(lead, myLeads(e))) continue;
+            if (!back.isEmpty() && !sameSet(back, back(e))) continue;
             out.add(e);
         }
         return out;

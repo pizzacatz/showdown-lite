@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.56.0
+
+- Reports start on the team in use, counted by its six Pokémon as they are now. Battles played with other Pokémon (an older line-up under the same name, another team, a random team) are left out until you choose "Any team" in the Team filter.
+- A Pokémon that changed form in battle (Aegislash, Palafin, Mimikyu, Morpeko, Castform) no longer shows as a second Pokémon in Reports, and no longer drops the battle from back pairs and game-plan records.
+- New battles record the Pokémon you picked at team preview, not only the ones that came in, so "Brought", back pairs and game-plan records include battles where a Pokémon stayed in the back. Older battles keep what they had.
+- Each new battle also notes which exact version of the team it was played with (any change to a Pokémon, move, item or stat is a new version). Nothing shows this yet.
+
 ## 0.55.1
 
 - History opens straight away. Its battle cards are now drawn as you scroll to them instead of all 150 before the page shows, and working out each battle's format name is much cheaper. (The same fix is in 0.54.4.)

@@ -36,6 +36,8 @@ final class History {
         /** Open team sheets were shown; a note of your own. */
         boolean ots;
         String note = "";
+        /** Which exact version of the team this was played with (see Ledger.teamVersion), "" when not known. */
+        String teamVer = "";
         /** The moves were read from the log (so a report needn't look for the replay file again). */
         boolean scanned;
         /** How much the rating changed in this battle (the server's own figure), or NO_DELTA when it wasn't told. */
@@ -53,6 +55,7 @@ final class History {
             if (ots) o.put("ots", true);
             if (!note.isEmpty()) o.put("n", note);
             if (scanned) o.put("sc", true);
+            if (!teamVer.isEmpty()) o.put("tv", teamVer);
             return o;
         }
 
@@ -85,6 +88,7 @@ final class History {
             e.ots = o.optBoolean("ots");
             e.note = o.optString("n");
             e.scanned = o.optBoolean("sc");
+            e.teamVer = o.optString("tv");
             return e;
         }
 
