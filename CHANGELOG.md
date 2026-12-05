@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.54.1
+
+- The team in use: a name too long for its card now scrolls through it on Home and on the Teams page, instead of being cut off.
+
 ## 0.54.0
 
 - Choosing a team no longer looks like building one. Home's team card now opens a sheet over Home: one compact row per team with a radio mark, and a tap picks the team and closes the sheet. "Edit teams" at the bottom opens the Teams page.

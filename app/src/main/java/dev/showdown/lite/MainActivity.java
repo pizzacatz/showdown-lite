@@ -2294,7 +2294,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamRecords = History.byTeam(prefs);
         ImageView chev = Views.chevron(this, Emerald.DIM);
         chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamCard(team, true, chev, false) : new LinearLayout(this);
+        LinearLayout tr = team != null ? teamCard(team, true, chev, false, true) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);
             tr.setBackground(Emerald.button(Emerald.WIN));
@@ -2511,7 +2511,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
                     : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
             // This page builds teams: the one in use is marked by its pill alone, and a tap opens the editor.
-            LinearLayout w = teamCard(t, false, pill, true);
+            LinearLayout w = teamCard(t, false, pill, true, cur);
             if (!cur) {
                 pill.setContentDescription("Use " + t.name);
                 pill.setOnClickListener(v -> { useTeam(idx); builtMode = -1; refresh(); });
@@ -2578,13 +2578,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * A team as a card: its name, something at the right (a pill, or a chevron), its six icons and its record.
      * Home and the Teams page both use it, so the team in use looks and sits the same on both.
      */
-    private LinearLayout teamCard(Teams.T t, boolean inUse, View right, boolean edit) {
+    private LinearLayout teamCard(Teams.T t, boolean inUse, View right, boolean edit, boolean scroll) {
         LinearLayout w = new LinearLayout(this);
         w.setOrientation(LinearLayout.VERTICAL);
         w.setBackground(inUse ? Emerald.selected(Emerald.WIN) : Emerald.button(Emerald.WIN));
         w.setPadding(dp(14), dp(10), dp(10), dp(10));
         LinearLayout top = Emerald.hrow(this);
-        top.addView(Emerald.title(this, t.name, 16.5f), textWeight());
+        TextView nm = Emerald.title(this, t.name, 16.5f);
+        if (scroll) {
+            // The team in use: a name too long for the card scrolls through it instead of being cut off.
+            nm.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
+            nm.setMarqueeRepeatLimit(-1);
+            nm.setHorizontalFadingEdgeEnabled(true);
+            nm.setSelected(true); // a marquee only runs on a selected view
+        }
+        top.addView(nm, textWeight());
         if (right != null) top.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26)));
         w.addView(top, Views.full(34, 0));
         w.addView(iconRow(t.sets(), 6), Views.full(46, 2));
