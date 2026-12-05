@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.54.3
+
+- The team in use has its blue border again on Home, and now on the Teams page too, so it is easy to spot among the others.
+
 ## 0.54.2
 
 - Home: the team card no longer has a blue border.

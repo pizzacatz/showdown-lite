@@ -2294,7 +2294,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamRecords = History.byTeam(prefs);
         ImageView chev = Views.chevron(this, Emerald.DIM);
         chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamCard(team, false, chev, false, true) : new LinearLayout(this);
+        LinearLayout tr = team != null ? teamCard(team, true, chev, false, true) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);
             tr.setBackground(Emerald.button(Emerald.WIN));
@@ -2510,8 +2510,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pill.setPadding(dp(11), 0, dp(11), 0);
             pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
                     : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
-            // This page builds teams: the one in use is marked by its pill alone, and a tap opens the editor.
-            LinearLayout w = teamCard(t, false, pill, true, cur);
+            // This page builds teams: a tap opens the editor. The team in use has the outline it has on Home.
+            LinearLayout w = teamCard(t, cur, pill, true, cur);
             if (!cur) {
                 pill.setContentDescription("Use " + t.name);
                 pill.setOnClickListener(v -> { useTeam(idx); builtMode = -1; refresh(); });
