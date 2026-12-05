@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.49.0
+
+- Every page's title is the same size, at the same height, and the content under it starts at the same place, so switching tabs or opening a page no longer makes things jump.
+  - Home's title is your name, set like the other titles, with the connection at its right. Tap it for Account.
+  - Options' title and back arrow line up with the other pages'.
+- Home's team card is the same card the Teams page shows for the team in use (name, icons, record), in the same position.
+- Team editor: the Pokémon cards span the page like the cards on other pages; the extra frame around them is gone.
+- Battle: the "Left · Name" and "Right · Name" chips always show the whole name. The text shrinks to fit, and the Mega chip is shorter ("Mega").
+
 ## 0.48.1
 
 - Battle: the Mega / Tera chip no longer gains a tick when it is on. The tick made the chip wider and resized the Left and Right chips; the colour change alone shows it is on.
