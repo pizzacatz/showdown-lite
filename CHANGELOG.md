@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.53.1
+
+- History and Saved replay files: each team has its own row of icons (six fit at 40dp), labelled You and Foe. No icon is faded any more: a coloured line under an icon means it led, a grey line that it came in later, and no line that it stayed on the bench.
+
 ## 0.53.0
 
 - History rows show how much the battle moved your rating, beside the rating ("1312 Elo +18"). New battles store the server's own figure; older rows work it out from the rated battle before, when the two are consecutive.

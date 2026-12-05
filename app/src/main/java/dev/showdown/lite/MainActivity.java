@@ -2197,12 +2197,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * Both teams in one strip: one side's Pokémon, "vs", the other's. With team preview, the ones that stayed
      * on the bench are faded and the leads have a line under them (blue for the left side, red for the right).
      */
-    private View teamsRow(String leftCsv, String leftBrought, String leftLeads, String rightCsv, String rightBrought, String rightLeads) {
+    private View teamsRow(String leftLabel, String leftCsv, String leftBrought, String leftLeads,
+                          String rightLabel, String rightCsv, String rightBrought, String rightLeads) {
         String[] l = leftCsv.isEmpty() ? new String[0] : leftCsv.split(","), r = rightCsv.isEmpty() ? new String[0] : rightCsv.split(",");
         int n = Math.max(4, Math.max(l.length, r.length));
         float wdp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
-        // Two rows (one per team, bigger icons) or one strip: prefs "historyTwoRows".
-        boolean two = prefs.getBoolean("historyTwoRows", false);
+        // One row per team, so six icons fit at a size you can recognise (the single strip made them 24dp).
+        boolean two = true;
         int slot = two ? (int) Math.min(40, (wdp - 28 - 28 - 34) / n) : (int) Math.min(34, (wdp - 28 - 28 - 20) / (2 * n)); // page and card padding, the label
         LinearLayout row = two ? new LinearLayout(this) : Emerald.hrow(this);
         if (two) row.setOrientation(LinearLayout.VERTICAL);
@@ -2213,7 +2214,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             g.setGravity(two || side == 0 ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.END);
             if (two) {
                 if (sp.length == 0) continue;
-                TextView who = Views.text(this, side == 0 ? "You" : "Foe", 10.5f, side == 0 ? PsLog.ME : PsLog.FOE, true);
+                TextView who = Views.text(this, side == 0 ? leftLabel : rightLabel, 10.5f, side == 0 ? PsLog.ME : PsLog.FOE, true);
                 g.addView(who, new LinearLayout.LayoutParams(dp(34), -2));
             }
             for (String x : sp) {
@@ -2224,11 +2225,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 Icons.load(iv, x);
                 iv.setContentDescription(x);
-                boolean bench = !brought.isEmpty() && !inCsv(brought, x);
-                if (bench) iv.setAlpha(0.3f);
+                // Nothing is faded: a faded icon is hard to recognise. The line under it says what it did.
+                boolean cameIn = !brought.isEmpty() && inCsv(brought, x);
                 cell.addView(iv, new LinearLayout.LayoutParams(dp(slot), dp(Math.round(slot * 0.86f))));
                 View mark = new View(this);
-                if (inCsv(leads, x)) mark.setBackground(Views.round(side == 0 ? PsLog.ME : PsLog.FOE, 1));
+                if (inCsv(leads, x)) mark.setBackground(Views.round(side == 0 ? PsLog.ME : PsLog.FOE, 1)); // led
+                else if (cameIn) mark.setBackground(Views.round(Emerald.dark ? 0xFF6C7686 : 0xFF9AA0B5, 1)); // came in later
+                // no line: stayed on the bench
                 cell.addView(mark, new LinearLayout.LayoutParams(dp(slot - 8), dp(2)));
                 g.addView(cell);
             }
@@ -3419,7 +3422,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     // Both teams, as in History: your side at the left when you played, else player 1.
                     int ls = mine && Login.toId(p2).equals(me) ? 1 : 0;
                     if (!in.teamCsv(0).isEmpty() || !in.teamCsv(1).isEmpty())
-                        w.addView(teamsRow(in.teamCsv(ls), in.broughtCsv(ls), "", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), ""), Views.full(-1, 6));
+                        w.addView(teamsRow(mine ? "You" : "P1", in.teamCsv(ls), in.broughtCsv(ls), "", mine ? "Foe" : "P2", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), ""), Views.full(-1, 6));
                     w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
                     w.setClickable(true);
                     w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
@@ -3610,7 +3613,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean anyTeams = false;
         for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
-            TextView key = Emerald.dim(this, "Icons: your team, then theirs. Faded stayed on the bench; a line marks the leads.", 12);
+            TextView key = Emerald.dim(this, "Under an icon: a coloured line led, a grey line came in later, no line stayed on the bench.", 12);
             key.setSingleLine(false);
             key.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(key, Views.full(-1, 6));
@@ -3654,7 +3657,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             bw.addView(st, Views.full(-1, 2));
             // Both teams: yours, then theirs. (Older entries only know the opponent's.)
             if (!e.mine.isEmpty() || !e.theirs.isEmpty())
-                bw.addView(teamsRow(e.mine, e.myBrought, e.myLeads, e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
+                bw.addView(teamsRow("You", e.mine, e.myBrought, e.myLeads, "Foe", e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
             bw.setClickable(hasReplay);
             if (hasReplay) bw.setOnClickListener(v -> openHistoryReplay(e));
             bw.setTag(new Object[]{(e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs).toLowerCase(java.util.Locale.ROOT).replace(",", " "),
