@@ -33,6 +33,10 @@ Built on the `battle-ledger` branch. Reports and game plans are modelled on Batt
 - Each battle now also keeps who Mega Evolved, whether team sheets were open, its best-of set and every move used. Older battles get these from their saved replay file the first time Reports opens.
 - History: hold a battle to add a note. Notes show on the row and are searchable. The Insights and By team cards moved into Reports.
 
+## 0.54.4
+
+- History opens straight away. With many battles stored there was a pause of up to about a second when switching to it, because every battle was read again and all 150 battle cards were drawn before the page showed. The battles are now read once, and cards are drawn as you scroll to them.
+
 ## 0.54.3
 
 - The team in use has its blue border again on Home, and now on the Teams page too, so it is easy to spot among the others.
