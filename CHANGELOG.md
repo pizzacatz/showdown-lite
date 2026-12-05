@@ -18,6 +18,17 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.55.0
+
+Built on the `battle-ledger` branch. Reports and game plans are modelled on Battle Ledger.
+
+- History now lives in its own file, not in the settings. The app no longer reads it at start, a finished battle adds one line to it, and it keeps up to 10,000 battles (was 1,000). Existing history moves over on the first run. Once moved, a build older than 0.55.0 will show an empty history.
+- Reports (History → Reports): record, average length of wins and losses, win rate over time, your Pokémon's win rate when brought, led and Mega Evolved, your lead and back pairs, the win rate against every opposing Pokémon and lead pair, best-of sets, and move usage for both sides. Filters for format, team, opposing Pokémon and period.
+- Game plans (History → Game plans): save a team you keep facing, from your history or the clipboard, and write plans against it (lead, back, notes). Each plan shows your real record when you played it that way, and the line-ups you have actually brought can be turned into plans with a tap.
+- Team preview: when the opponent's team matches a saved one, its plans show above your picks, with a Use button that picks the plan's Pokémon.
+- Each battle now also keeps who Mega Evolved, whether team sheets were open, its best-of set and every move used. Older battles get these from their saved replay file the first time Reports opens.
+- History: hold a battle to add a note. Notes show on the row and are searchable. The Insights and By team cards moved into Reports.
+
 ## 0.54.3
 
 - The team in use has its blue border again on Home, and now on the Teams page too, so it is easy to spot among the others.

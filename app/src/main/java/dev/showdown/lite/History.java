@@ -9,12 +9,17 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Your finished battles, kept on the phone (prefs "history", newest first, at most MAX): the format, the
- * opponent, the result, the team you used, both sides' Pokémon, your Elo after the battle (filled in once
+ * Your finished battles, kept on the phone (newest first, at most MAX): the format, the opponent, the
+ * result, the team you used, both sides' Pokémon, your Elo after the battle (filled in once
  * pokemonshowdown.com shows the new rating) and the saved or uploaded replay.
+ *
+ * They live in their own file (files/history.jsonl, one battle per line, oldest first), not in the
+ * settings: the settings file is read at every start and rewritten at every change, and thousands of
+ * battles don't belong in it. The file is read once, off the main thread, and kept in memory; a finished
+ * battle appends one line.
  */
 final class History {
-    static final int MAX = 1000;
+    static final int MAX = 10000;
 
     static final class E {
         long time;
@@ -25,15 +30,30 @@ final class History {
         String myBrought = "", oppBrought = "", myLeads = "", oppLeads = "";
         int turns, elo = -1, gamesBefore = -1; // gamesBefore: the format's W+L before this battle (to spot the new rating)
         boolean uploaded;
+        /** Who Mega Evolved (species, "" for nobody), the best-of set this was a game of (its room, "" for none) and which game. */
+        String mega = "", oppMega = "", set = "";
+        int game;
+        /** Open team sheets were shown; a note of your own. */
+        boolean ots;
+        String note = "";
+        /** The moves were read from the log (so a report needn't look for the replay file again). */
+        boolean scanned;
         /** How much the rating changed in this battle (the server's own figure), or NO_DELTA when it wasn't told. */
         int delta = NO_DELTA;
         static final int NO_DELTA = Integer.MIN_VALUE;
 
         JSONObject json() throws Exception {
-            return new JSONObject().put("t", time).put("room", room).put("f", format).put("fn", formatName).put("o", opp)
+            JSONObject o = new JSONObject().put("t", time).put("room", room).put("f", format).put("fn", formatName).put("o", opp)
                     .put("team", team).put("rp", replay).put("r", String.valueOf(result)).put("m", mine).put("th", theirs)
                     .put("turns", turns).put("elo", elo).put("gb", gamesBefore).put("up", uploaded)
                     .put("d", delta).put("mb", myBrought).put("ob", oppBrought).put("ml", myLeads).put("ol", oppLeads);
+            if (!mega.isEmpty()) o.put("mg", mega);
+            if (!oppMega.isEmpty()) o.put("omg", oppMega);
+            if (!set.isEmpty()) o.put("set", set).put("g", game);
+            if (ots) o.put("ots", true);
+            if (!note.isEmpty()) o.put("n", note);
+            if (scanned) o.put("sc", true);
+            return o;
         }
 
         static E from(JSONObject o) {
@@ -58,6 +78,13 @@ final class History {
             e.oppBrought = o.optString("ob");
             e.myLeads = o.optString("ml");
             e.oppLeads = o.optString("ol");
+            e.mega = o.optString("mg");
+            e.oppMega = o.optString("omg");
+            e.set = o.optString("set");
+            e.game = o.optInt("g");
+            e.ots = o.optBoolean("ots");
+            e.note = o.optString("n");
+            e.scanned = o.optBoolean("sc");
             return e;
         }
 
@@ -72,27 +99,114 @@ final class History {
 
     private History() { }
 
-    static List<E> all(SharedPreferences p) {
-        List<E> out = new ArrayList<>();
-        try {
-            JSONArray a = new JSONArray(p.getString("history", "[]"));
-            for (int i = 0; i < a.length(); i++) out.add(E.from(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
-        return out;
+    private static java.io.File file;
+    private static volatile ArrayList<E> cache; // newest first; changed only under History.class
+    /** Run (on the loading thread) when reading the file changed the team records, so a page drawn before that can redraw. */
+    static volatile Runnable onLoaded;
+    /** One thread writes the file, so an append and a rewrite can't cross. */
+    private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** Call once at start: says where the file is and starts reading it in the background. */
+    static void init(android.content.Context c, SharedPreferences p) {
+        synchronized (History.class) {
+            if (file != null) return;
+            file = new java.io.File(c.getFilesDir(), "history.jsonl");
+        }
+        new Thread(() -> {
+            load(p);
+            boolean changed = teamSummary(p);
+            Runnable r = onLoaded;
+            if (changed && r != null) r.run();
+        }, "history-load").start();
     }
 
+    private static void load(SharedPreferences p) {
+        synchronized (History.class) {
+            if (cache != null) return;
+            ArrayList<E> out = new ArrayList<>();
+            if (file != null && file.exists()) {
+                try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(file), java.nio.charset.StandardCharsets.UTF_8), 65536)) {
+                    for (String l; (l = r.readLine()) != null; ) {
+                        if (l.isEmpty()) continue;
+                        try { out.add(E.from(new JSONObject(l))); } catch (Exception ignored) { } // a torn last line
+                    }
+                } catch (Exception ignored) { }
+                java.util.Collections.reverse(out);
+                cache = out;
+            } else {
+                // Before 0.55 the battles were one string in the settings: move them over once.
+                try {
+                    JSONArray a = new JSONArray(p.getString("history", "[]"));
+                    for (int i = 0; i < a.length(); i++) out.add(E.from(a.getJSONObject(i)));
+                } catch (Exception ignored) { }
+                cache = out;
+                if (file != null && p.contains("history")) {
+                    String text = text(out);
+                    IO.execute(() -> { if (write(text)) p.edit().remove("history").apply(); });
+                }
+            }
+        }
+    }
+
+    /** Every battle, newest first. The list is the caller's own; the battles in it are shared. */
+    static List<E> all(SharedPreferences p) {
+        synchronized (History.class) {
+            if (cache == null) load(p);
+            return new ArrayList<>(cache);
+        }
+    }
+
+    static int count(SharedPreferences p) {
+        synchronized (History.class) {
+            if (cache == null) load(p);
+            return cache.size();
+        }
+    }
+
+    private static String text(List<E> newestFirst) {
+        StringBuilder sb = new StringBuilder(newestFirst.size() * 420);
+        for (int i = Math.min(newestFirst.size(), MAX) - 1; i >= 0; i--) {
+            try { sb.append(newestFirst.get(i).json()).append('\n'); } catch (Exception ignored) { }
+        }
+        return sb.toString();
+    }
+
+    private static boolean write(String text) {
+        if (file == null) return false;
+        java.io.File tmp = new java.io.File(file.getPath() + ".tmp");
+        try (java.io.FileOutputStream o = new java.io.FileOutputStream(tmp)) {
+            o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            o.getFD().sync();
+        } catch (Exception e) { return false; }
+        return tmp.renameTo(file);
+    }
+
+    /** Replaces the list (after a change to battles already in it): the file is rewritten in the background. */
     static void save(SharedPreferences p, List<E> list) {
-        JSONArray a = new JSONArray();
-        try { for (int i = 0; i < list.size() && i < MAX; i++) a.put(list.get(i).json()); } catch (Exception ignored) { }
-        p.edit().putString("history", a.toString()).apply();
+        String text;
+        synchronized (History.class) {
+            cache = new ArrayList<>(list.size() > MAX ? list.subList(0, MAX) : list);
+            text = text(cache);
+        }
+        teamSummary(p);
+        IO.execute(() -> write(text));
     }
 
     /** Adds a finished battle (once per battle room). */
     static void add(SharedPreferences p, E e) {
         List<E> l = all(p);
         for (E x : l) if (!e.room.isEmpty() && x.room.equals(e.room)) return;
-        l.add(0, e);
-        save(p, l);
+        if (l.size() >= MAX) { l.add(0, e); save(p, l); return; }
+        String line;
+        try { line = e.json() + "\n"; } catch (Exception x) { return; }
+        synchronized (History.class) { ArrayList<E> c = new ArrayList<>(cache); c.add(0, e); cache = c; }
+        teamSummary(p);
+        IO.execute(() -> {
+            if (file == null) return;
+            try (java.io.FileOutputStream o = new java.io.FileOutputStream(file, true)) {
+                o.write(line.getBytes(java.nio.charset.StandardCharsets.UTF_8));
+            } catch (Exception ignored) { }
+        });
     }
 
     /** The server's "rating: 1026 → 1075" for a battle just finished: its row gets the new rating and the change. */
@@ -166,14 +280,41 @@ final class History {
         return r;
     }
 
-    /** Each team's record {wins, losses, ties}, by team name. */
+    /**
+     * Each team's record {wins, losses, ties}, by team name. Home draws this at start, so it never waits for
+     * the file: until the battles are in memory it answers from a small summary kept in the settings.
+     */
     static java.util.Map<String, int[]> byTeam(SharedPreferences p) {
         java.util.Map<String, int[]> m = new java.util.HashMap<>();
+        if (cache == null && file != null) {
+            try {
+                JSONObject o = new JSONObject(p.getString("teamRec", "{}"));
+                for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
+                    String k = it.next();
+                    JSONArray a = o.getJSONArray(k);
+                    m.put(k, new int[]{a.getInt(0), a.getInt(1), a.getInt(2)});
+                }
+            } catch (Exception ignored) { }
+            return m;
+        }
         for (E e : all(p)) {
             if (e.team.isEmpty()) continue;
             m.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
         }
         return m;
+    }
+
+    /** Keeps the summary byTeam() answers from before the file is read. */
+    private static boolean teamSummary(SharedPreferences p) {
+        try {
+            JSONObject o = new JSONObject();
+            for (java.util.Map.Entry<String, int[]> e : byTeam(p).entrySet())
+                o.put(e.getKey(), new JSONArray().put(e.getValue()[0]).put(e.getValue()[1]).put(e.getValue()[2]));
+            String s = o.toString();
+            if (s.equals(p.getString("teamRec", "{}"))) return false;
+            p.edit().putString("teamRec", s).apply();
+            return true;
+        } catch (Exception ignored) { return false; }
     }
 
     /** A side's Pokémon: the six shown at team preview, or (no preview) the ones seen in the battle. */

@@ -47,7 +47,7 @@ final class ReplayFiles {
         String search() { return (p1 + " " + p2 + " " + format + " " + String.join(" ", species)).toLowerCase(Locale.ROOT); }
     }
 
-    private static final java.util.regex.Pattern LOG = java.util.regex.Pattern.compile("class=\"battle-log-data\">([\\s\\S]*?)</script>");
+    static final java.util.regex.Pattern LOG = java.util.regex.Pattern.compile("class=\"battle-log-data\">([\\s\\S]*?)</script>");
 
     /** Reads a replay file's log for its Info (cached in prefs "replayIdx" by file name, since files don't change). */
     static Info info(Context c, SharedPreferences p, Item it, org.json.JSONObject cache) {
