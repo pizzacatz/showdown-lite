@@ -89,6 +89,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private LinearLayout pinBar;
     private LinearLayout footBar; // a page's floating action bar at the bottom (Teams)
     private ScrollView homeScroll;
+    private Runnable onHomeScroll; // set by a page that adds to itself as it is scrolled
     private TextView searchTimer;
     /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
     private TextView timerPill, logToggle;
@@ -1358,7 +1359,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         pinBar.setVisibility(View.GONE);
         home.addView(pinBar, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
         // A shadow under the bar once the page scrolls beneath it
-        homeScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> pinBar.setElevation(y > 0 ? dp(6) : 0));
+        homeScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
+            pinBar.setElevation(y > 0 ? dp(6) : 0);
+            if (onHomeScroll != null) onHomeScroll.run();
+        });
         home.addView(homeScroll, sl);
         footBar = new LinearLayout(this);
         footBar.setOrientation(LinearLayout.HORIZONTAL);
@@ -2048,6 +2052,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             footBar.removeAllViews();
             footBar.setVisibility(View.GONE);
             searchTimer = null;
+            onHomeScroll = null;
             switch (homeMode) {
                 case M_TEAMS: buildTeams(); break;
                 case M_EDIT: buildTeamEdit(); break;
@@ -3646,7 +3651,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // Formats, most played first
         java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
         java.util.Map<String, String> names = new java.util.HashMap<>();
-        for (History.E e : all) { count.merge(e.format, 1, Integer::sum); names.putIfAbsent(e.format, e.fmtName()); }
+        for (History.E e : all) { count.merge(e.format, 1, Integer::sum); if (!names.containsKey(e.format)) names.put(e.format, e.fmtName()); }
         List<String> fmts = new ArrayList<>(count.keySet());
         fmts.sort((a, b) -> count.get(b) - count.get(a));
         if (!histFmt.isEmpty() && !count.containsKey(histFmt)) histFmt = "";
@@ -3732,7 +3737,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeCol.addView(hChips, Views.full(-2, 8));
         TextView hCount = Emerald.dim(this, "", 13);
         homeCol.addView(hCount, Views.full(-1, 8));
-        List<View> hRows = new ArrayList<>();
         boolean anyTeams = false;
         for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
@@ -3741,8 +3745,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             key.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(key, Views.full(-1, 6));
         }
+        // A battle's card is only made when it is about to scroll into view: making all of them at once is
+        // what used to hold the page back for half a second.
         int shown = Math.min(list.size(), 150);
+        LinearLayout rowsBox = new LinearLayout(this);
+        rowsBox.setOrientation(LinearLayout.VERTICAL);
+        homeCol.addView(rowsBox, Views.full(-1, 0));
+        View[] rowView = new View[shown];
+        String[] hay = new String[shown];
         for (int i = 0; i < shown; i++) {
+            History.E e = list.get(i);
+            hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
+        }
+        java.util.function.IntFunction<View> makeRow = i -> {
             History.E e = list.get(i);
             LinearLayout bw = new LinearLayout(this);
             bw.setOrientation(LinearLayout.VERTICAL);
@@ -3783,24 +3798,38 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 bw.addView(teamsRow("You", e.mine, e.myBrought, e.myLeads, "Foe", e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
             bw.setClickable(hasReplay);
             if (hasReplay) bw.setOnClickListener(v -> openHistoryReplay(e));
-            bw.setTag(new Object[]{(e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs).toLowerCase(java.util.Locale.ROOT).replace(",", " "),
-                    e.result == 'W' ? "Won" : e.result == 'L' ? "Lost" : ""});
-            addWin(bw, 10);
-            hRows.add(bw);
-        }
-        // Search and Won / Lost narrow the rows in place (the record and insights above stay for the whole format).
-        Runnable filter = () -> {
-            String[] words = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
-            int n = 0;
-            for (View r : hRows) {
-                Object[] tag = (Object[]) r.getTag();
-                String hay = (String) tag[0], res = (String) tag[1];
-                boolean ok = histResult == 0 || (histResult == 1 ? res.equals("Won") : res.equals("Lost"));
-                for (String wd : words) if (!wd.isEmpty() && !hay.contains(wd) && !hay.replace("-", " ").contains(wd)) ok = false;
-                r.setVisibility(ok ? View.VISIBLE : View.GONE);
-                if (ok) n++;
+            return bw;
+        };
+        // Search and Won / Lost narrow the battles (the record and insights above stay for the whole format).
+        String[][] words = {new String[0]};
+        java.util.function.IntPredicate match = i -> {
+            char r = list.get(i).result;
+            if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
+            for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
+            return true;
+        };
+        int[] next = {0}; // the first battle not yet looked at for a card
+        Runnable more = () -> {
+            for (int added = 0; next[0] < shown && added < 6; ) {
+                int i = next[0]++;
+                if (!match.test(i)) continue;
+                if (rowView[i] == null) rowView[i] = makeRow.apply(i);
+                rowsBox.addView(rowView[i], Views.full(-1, 10));
+                added++;
             }
-            hCount.setText(n == hRows.size() ? hRows.size() + (hRows.size() == 1 ? " battle" : " battles") : n + " of " + hRows.size() + " battles");
+        };
+        Runnable filter = () -> {
+            words[0] = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+            int n = 0;
+            for (int i = 0; i < shown; i++) if (match.test(i)) n++;
+            hCount.setText(n == shown ? shown + (shown == 1 ? " battle" : " battles") : n + " of " + shown + " battles");
+            rowsBox.removeAllViews();
+            next[0] = 0;
+            more.run();
+        };
+        // More cards as the list is scrolled, kept three screens ahead of the bottom edge.
+        onHomeScroll = () -> {
+            if (next[0] < shown && rowsBox.getBottom() - homeScroll.getScrollY() - homeScroll.getHeight() < 3 * homeScroll.getHeight()) more.run();
         };
         Runnable[] drawChips = new Runnable[1];
         drawChips[0] = () -> {

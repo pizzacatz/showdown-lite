@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.54.4
+
+- History opens straight away. With many battles stored there was a pause of up to about a second when switching to it, because every battle was read again and all 150 battle cards were drawn before the page showed. The battles are now read once, and cards are drawn as you scroll to them.
+
 ## 0.54.3
 
 - The team in use has its blue border again on Home, and now on the Teams page too, so it is easy to spot among the others.

@@ -62,9 +62,15 @@ final class History {
         }
 
         /** The format as the rest of the app words it ("Champions · Random Doubles Battle", not "[Gen 9 Champions] …"). */
+        private String shownFmt; // worked out once: pages ask for it for every battle
+
         String fmtName() {
+            if (shownFmt != null) return shownFmt;
             String n = formatName.isEmpty() ? Formats.name(format) : formatName;
-            return n.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
+            if (n.startsWith("[Gen 9] ")) n = n.substring(8);
+            else if (n.startsWith("[Gen 9 Champions] ")) n = "Champions · " + n.substring(18);
+            if (!formatName.isEmpty()) shownFmt = n; // a name looked up from the id can still change when the server's list arrives
+            return n;
         }
     }
 
@@ -72,13 +78,22 @@ final class History {
 
     private History() { }
 
-    static List<E> all(SharedPreferences p) {
-        List<E> out = new ArrayList<>();
-        try {
-            JSONArray a = new JSONArray(p.getString("history", "[]"));
-            for (int i = 0; i < a.length(); i++) out.add(E.from(a.getJSONObject(i)));
-        } catch (Exception ignored) { }
-        return out;
+    // The stored text and the battles read from it: reading a thousand battles again on every page was slow.
+    private static String readText;
+    private static List<E> readList;
+
+    static synchronized List<E> all(SharedPreferences p) {
+        String text = p.getString("history", "[]");
+        if (text != readText) { // the settings hand back the same string until it is saved again
+            List<E> out = new ArrayList<>();
+            try {
+                JSONArray a = new JSONArray(text);
+                for (int i = 0; i < a.length(); i++) out.add(E.from(a.getJSONObject(i)));
+            } catch (Exception ignored) { }
+            readText = text;
+            readList = out;
+        }
+        return new ArrayList<>(readList);
     }
 
     static void save(SharedPreferences p, List<E> list) {
