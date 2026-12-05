@@ -2294,7 +2294,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         teamRecords = History.byTeam(prefs);
         ImageView chev = Views.chevron(this, Emerald.DIM);
         chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamCard(team, true, chev, false, true) : new LinearLayout(this);
+        LinearLayout tr = team != null ? teamCard(team, false, chev, false, true) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);
             tr.setBackground(Emerald.button(Emerald.WIN));
