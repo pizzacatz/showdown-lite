@@ -2184,6 +2184,62 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return w;
     }
 
+    /** Whether a comma-separated species list has this one, allowing for forms ("Urshifu" at preview, "Urshifu-Rapid-Strike" on the field). */
+    private static boolean inCsv(String csv, String sp) {
+        if (csv.isEmpty()) return false;
+        for (String x : csv.split(",")) if (x.equals(sp) || x.startsWith(sp + "-") || sp.startsWith(x + "-")) return true;
+        return false;
+    }
+
+    /**
+     * Both teams in one strip: one side's Pokémon, "vs", the other's. With team preview, the ones that stayed
+     * on the bench are faded and the leads have a line under them (blue for the left side, red for the right).
+     */
+    private View teamsRow(String leftCsv, String leftBrought, String leftLeads, String rightCsv, String rightBrought, String rightLeads) {
+        String[] l = leftCsv.isEmpty() ? new String[0] : leftCsv.split(","), r = rightCsv.isEmpty() ? new String[0] : rightCsv.split(",");
+        int n = Math.max(4, Math.max(l.length, r.length));
+        float wdp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
+        int slot = (int) Math.min(34, (wdp - 28 - 28 - 20) / (2 * n)); // page and card padding, the "vs"
+        LinearLayout row = Emerald.hrow(this);
+        for (int side = 0; side < 2; side++) {
+            String[] sp = side == 0 ? l : r;
+            String brought = side == 0 ? leftBrought : rightBrought, leads = side == 0 ? leftLeads : rightLeads;
+            LinearLayout g = new LinearLayout(this);
+            g.setGravity(side == 0 ? Gravity.START : Gravity.END);
+            for (String x : sp) {
+                LinearLayout cell = new LinearLayout(this);
+                cell.setOrientation(LinearLayout.VERTICAL);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Icons.load(iv, x);
+                iv.setContentDescription(x);
+                boolean bench = !brought.isEmpty() && !inCsv(brought, x);
+                if (bench) iv.setAlpha(0.3f);
+                cell.addView(iv, new LinearLayout.LayoutParams(dp(slot), dp(Math.round(slot * 0.86f))));
+                View mark = new View(this);
+                if (inCsv(leads, x)) mark.setBackground(Views.round(side == 0 ? PsLog.ME : PsLog.FOE, 1));
+                cell.addView(mark, new LinearLayout.LayoutParams(dp(slot - 8), dp(2)));
+                g.addView(cell);
+            }
+            row.addView(g, new LinearLayout.LayoutParams(0, -2, 1));
+            if (side == 0) {
+                TextView vs = Views.text(this, "vs", 10, Emerald.DIM, false);
+                vs.setGravity(Gravity.CENTER);
+                row.addView(vs, new LinearLayout.LayoutParams(dp(20), -2));
+            }
+        }
+        return row;
+    }
+
+    /** "Dec 4 · 10:47 PM"; the year only when it isn't this one. */
+    private static String shortDate(long t) {
+        java.util.Calendar c = java.util.Calendar.getInstance(), now = java.util.Calendar.getInstance();
+        c.setTimeInMillis(t);
+        String pat = c.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) ? "MMM d · h:mm a" : "MMM d, yyyy · h:mm a";
+        return new java.text.SimpleDateFormat(pat, java.util.Locale.getDefault()).format(new java.util.Date(t));
+    }
+
     /** Six icon slots spread evenly across the window's width. */
     private LinearLayout iconRow(List<Team.Set> sets, int count) {
         LinearLayout r = Emerald.hrow(this);
@@ -3341,12 +3397,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     tt.setEllipsize(TextUtils.TruncateAt.END);
                     top.addView(tt, textWeight());
                     w.addView(top);
-                    String sub = (fmtName.isEmpty() ? "" : fmtName + "  ·  ") + (it.time > 0 ? df.format(new java.util.Date(it.time)) : "");
+                    String sub = (fmtName.isEmpty() ? "" : fmtName + "  ·  ") + (it.time > 0 ? shortDate(it.time) : "");
                     if (!sub.isEmpty()) {
                         TextView st2 = Emerald.dim(this, sub, 13);
                         st2.setSingleLine(false); // the date wraps under a long format name instead of being cut off
                         w.addView(st2, Views.full(-1, 3));
                     }
+                    // Both teams, as in History: your side at the left when you played, else player 1.
+                    int ls = mine && Login.toId(p2).equals(me) ? 1 : 0;
+                    if (!in.teamCsv(0).isEmpty() || !in.teamCsv(1).isEmpty())
+                        w.addView(teamsRow(in.teamCsv(ls), in.broughtCsv(ls), "", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), ""), Views.full(-1, 6));
                     w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
                     w.setClickable(true);
                     w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
@@ -3522,7 +3582,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         historyInsights(list);
 
         // Battles, newest first
-        java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
+        boolean anyTeams = false;
+        for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
+        if (anyTeams) {
+            TextView key = Emerald.dim(this, "Icons: your team, then theirs. Faded stayed on the bench; a line marks the leads.", 12);
+            key.setSingleLine(false);
+            key.setPadding(dp(4), 0, dp(4), 0);
+            homeCol.addView(key, Views.full(-1, 14));
+        }
         int shown = Math.min(list.size(), 150);
         for (int i = 0; i < shown; i++) {
             History.E e = list.get(i);
@@ -3539,22 +3606,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             vs.setEllipsize(TextUtils.TruncateAt.END);
             top.addView(vs, textWeight());
             if (e.elo >= 0) top.addView(Emerald.value(this, e.elo + " Elo", 14));
+            boolean hasReplay = !e.replay.isEmpty() || (e.uploaded && e.room.startsWith("battle-"));
+            if (hasReplay) { // at the right of the first line: the card opens the replay
+                TextView rp = Views.text(this, "▶ Replay", 12, Emerald.VAL, true);
+                rp.setPadding(dp(10), 0, 0, 0);
+                top.addView(rp);
+            }
             bw.addView(top);
             String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
-                    + df.format(new java.util.Date(e.time)) + (e.turns > 0 ? "  ·  " + e.turns + (e.turns == 1 ? " turn" : " turns") : "");
+                    + shortDate(e.time) + (e.turns > 0 ? "  ·  " + e.turns + (e.turns == 1 ? " turn" : " turns") : "");
             TextView st = Emerald.dim(this, sub, 13);
             st.setSingleLine(false);
             bw.addView(st, Views.full(-1, 2));
-            if (!e.theirs.isEmpty()) {
-                List<Team.Set> foes = new ArrayList<>();
-                for (String sp : e.theirs.split(",")) { Team.Set x = new Team.Set(); x.species = sp; foes.add(x); }
-                bw.addView(iconRow(foes, 6), Views.full(44, 4));
-            }
-            boolean hasReplay = !e.replay.isEmpty() || (e.uploaded && e.room.startsWith("battle-"));
-            if (hasReplay) {
-                TextView rp = Views.text(this, "▶  Watch replay", 12.5f, Emerald.VAL, true);
-                bw.addView(rp, Views.full(-1, 4));
-            }
+            // Both teams: yours, then theirs. (Older entries only know the opponent's.)
+            if (!e.mine.isEmpty() || !e.theirs.isEmpty())
+                bw.addView(teamsRow(e.mine, e.myBrought, e.myLeads, e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
             bw.setClickable(hasReplay);
             if (hasReplay) bw.setOnClickListener(v -> openHistoryReplay(e));
             addWin(bw, 10);

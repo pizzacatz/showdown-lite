@@ -60,6 +60,29 @@ final class CompactLog {
         return out;
     }
 
+    /** What the turn band should say instead of the battle's current field state (a replay sets it per turn). */
+    String band;
+
+    /**
+     * A whole log at once, for a replay: the text, and in ends[i] how much of it exists once line i has been
+     * read (a spread move's results join its line when the next line starts, so they count from there).
+     */
+    SpannableStringBuilder all(List<String> lines, Battle battle, String[] bands, int[] ends) {
+        out = new SpannableStringBuilder();
+        b = battle;
+        for (int i = 0; i < lines.size(); i++) {
+            band = bands == null ? "" : bands[i];
+            try { line(lines.get(i)); } catch (Exception ignored) { }
+            ends[i] = main != null ? main.length() : out.length();
+        }
+        flush();
+        if (out.length() > 0 && out.charAt(out.length() - 1) != '\n') out.append('\n');
+        if (!lines.isEmpty()) ends[lines.size() - 1] = out.length();
+        PsLog.arrows(out, 0);
+        band = null;
+        return out;
+    }
+
     // ---- small helpers ----
     private static String key(String ident) {
         int c = ident.indexOf(':');
@@ -201,7 +224,7 @@ final class CompactLog {
             case "teamsize": size[sideNo(p)] = Integer.parseInt(a[2]); break;
             case "turn": {
                 newLine();
-                PsLog.turn(out, "Turn " + p, b == null ? "" : b.fieldSummary());
+                PsLog.turn(out, "Turn " + p, band != null ? band : b == null ? "" : b.fieldSummary());
                 break;
             }
             case "switch": case "drag": case "replace": {
@@ -293,7 +316,13 @@ final class CompactLog {
                 chip("miss", PsLog.WARN);
                 break;
             }
-            case "-fail": if (k != null) about(k); chip("failed", PsLog.WARN); break;
+            case "-fail": {
+                if (k != null) about(k);
+                // "|-fail|p1b: Kangaskhan|unboost|Attack|[from] ability: Scrappy": a stat drop that didn't land, not a failed move
+                if (a.length > 2 && a[2].equals("unboost")) { String why = from(a); chip((why.isEmpty() ? "" : why + ": ") + "drop blocked", PsLog.GOOD); }
+                else chip("failed", PsLog.WARN);
+                break;
+            }
             case "-block": if (k != null) about(k); chip("blocked", TXT); break;
             case "-boost": case "-unboost": case "-setboost": {
                 about(k);

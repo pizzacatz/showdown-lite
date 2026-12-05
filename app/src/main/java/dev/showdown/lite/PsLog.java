@@ -47,7 +47,7 @@ final class PsLog {
                 JSONArray e = a.optJSONArray(i);
                 if (e == null) continue;
                 switch (e.optString(0)) {
-                    case "h2": turn(sb, e.optString(1), b == null ? "" : b.fieldSummary()); break;
+                    case "h2": turn(sb, e.optString(1), band != null ? band : b == null ? "" : b.fieldSummary()); break;
                     case "m": message(sb, e.optString(1)); break;
                     case "chat": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), false); break;
                     case "emote": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), true); break;
@@ -140,6 +140,8 @@ final class PsLog {
     // ---- colour on Showdown's wording (the default log): nothing is reworded ----
     static final int ME = 0xFF8FB8FF, FOE = 0xFFFF9D96, GOOD = 0xFF5FD98A, BAD = 0xFFF0655C, WARN = 0xFFFFD34D, DIM = 0xFF8D96A6;
     private static Battle ctx;
+    /** What the next turn band says instead of the battle's current field state (a replay sets it per turn), or null. */
+    static String band;
     private static final java.util.regex.Pattern USED = java.util.regex.Pattern.compile(" used ([^!]+)!"),
             LOST = java.util.regex.Pattern.compile("lost (\\d+(\\.\\d+)?%)"),
             STAT = java.util.regex.Pattern.compile("\\b(rose|fell)( sharply| harshly| drastically| severely)?\\b");

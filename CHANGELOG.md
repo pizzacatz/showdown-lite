@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.52.0
+
+- Replays: the log is coloured like the battle's (your side blue, the other red, moves on their type colour, each turn band showing what was on the field when that turn began). A switch in the log's header changes it to the compact log and back; it starts as Options → Compact battle log is set and remembers what you pick.
+- Replays: the top bar shows who played, with the format under it in small type.
+- History and Saved replay files: each row shows both teams in one strip, yours then theirs. Pokémon that stayed on the bench are faded, and a line marks the leads. One line above the list explains it.
+- History: the date is shorter ("Dec 5 · 1:15 AM"), and "▶ Replay" sits at the right of the first line instead of taking a row.
+- Compact log: a stat drop stopped by an ability reads "Scrappy: drop blocked" instead of "failed".
+
 ## 0.51.0
 
 - Battle log, in colour. Showdown's wording is unchanged: your Pokémon are blue and the foe's red, each move sits on its type colour, the result lines are indented under the move, and the words that carry the outcome are coloured (super effective, not very effective, the damage figure, rose / fell, fainted). The turn band shows the weather, terrain, Trick Room, Tailwind and screens with the turns each has left.

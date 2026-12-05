@@ -34,6 +34,13 @@ final class ReplayFiles {
     static final class Info {
         String p1 = "", p2 = "", winner = "", format = "";
         final java.util.LinkedHashSet<String> species = new java.util.LinkedHashSet<>();
+        /** Each player's team (index 0 = p1, 1 = p2): the team preview, and the ones that came onto the field. */
+        @SuppressWarnings("unchecked")
+        final java.util.LinkedHashSet<String>[] preview = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()},
+                brought = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()};
+        /** A side's Pokémon for the row's icons: its preview if there was one, else the ones seen. */
+        String teamCsv(int side) { return String.join(",", preview[side].isEmpty() ? brought[side] : preview[side]); }
+        String broughtCsv(int side) { return preview[side].isEmpty() ? "" : String.join(",", brought[side]); }
 
         String search() { return (p1 + " " + p2 + " " + format + " " + String.join(" ", species)).toLowerCase(Locale.ROOT); }
     }
@@ -44,7 +51,7 @@ final class ReplayFiles {
     static Info info(Context c, SharedPreferences p, Item it, org.json.JSONObject cache) {
         Info in = new Info();
         org.json.JSONObject o = cache.optJSONObject(it.name);
-        if (o == null) {
+        if (o == null || !o.has("t1")) { // not read yet, or read before the rows showed both teams
             try {
                 String html = read(c, it.uri);
                 java.util.regex.Matcher m = LOG.matcher(html);
@@ -56,14 +63,24 @@ final class ReplayFiles {
                         case "player": if (a.length > 3 && !a[3].isEmpty()) { if (a[2].equals("p1")) in.p1 = a[3]; else if (a[2].equals("p2")) in.p2 = a[3]; } break;
                         case "tier": in.format = a[2]; break;
                         case "win": in.winner = a[2]; break;
-                        case "poke": in.species.add(a[3].split(",")[0].replace("-*", "")); break;
-                        case "switch": case "drag": case "replace": if (a.length > 3) in.species.add(a[3].split(",")[0]); break;
+                        case "poke":
+                            in.species.add(a[3].split(",")[0].replace("-*", ""));
+                            in.preview[a[2].startsWith("p2") ? 1 : 0].add(a[3].split(",")[0].replace("-*", ""));
+                            break;
+                        case "switch": case "drag": case "replace":
+                            if (a.length > 3) {
+                                in.species.add(a[3].split(",")[0]);
+                                in.brought[a[2].startsWith("p2") ? 1 : 0].add(a[3].split(",")[0].replaceFirst("-Mega(-[XYZ])?$", ""));
+                            }
+                            break;
                         case "detailschange": if (a.length > 3) in.species.add(a[3].split(",")[0]); break;
                         default: break;
                     }
                 }
                 o = new org.json.JSONObject().put("p1", in.p1).put("p2", in.p2).put("w", in.winner).put("f", in.format)
-                        .put("sp", String.join(",", in.species));
+                        .put("sp", String.join(",", in.species))
+                        .put("t1", String.join(",", in.preview[0])).put("t2", String.join(",", in.preview[1]))
+                        .put("b1", String.join(",", in.brought[0])).put("b2", String.join(",", in.brought[1]));
                 cache.put(it.name, o);
             } catch (Exception e) {
                 return in;
@@ -74,6 +91,10 @@ final class ReplayFiles {
             in.winner = o.optString("w");
             in.format = o.optString("f");
             for (String sp : o.optString("sp").split(",")) if (!sp.isEmpty()) in.species.add(sp);
+            for (int k = 0; k < 2; k++) {
+                for (String sp : o.optString(k == 0 ? "t1" : "t2").split(",")) if (!sp.isEmpty()) in.preview[k].add(sp);
+                for (String sp : o.optString(k == 0 ? "b1" : "b2").split(",")) if (!sp.isEmpty()) in.brought[k].add(sp);
+            }
         }
         return in;
     }

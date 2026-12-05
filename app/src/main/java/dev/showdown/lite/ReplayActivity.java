@@ -51,6 +51,11 @@ public final class ReplayActivity extends Activity {
     private boolean dragging, destroyed, music;
     private final List<String> lines = new ArrayList<>();
     private final List<CharSequence> chunks = new ArrayList<>(); // styled log text per protocol line
+    /** The compact log (one line per action) for the whole replay, and how much of it each protocol line reaches. */
+    private SpannableStringBuilder compactText;
+    private int[] compactEnds;
+    private boolean compact;
+    private TextView logToggle;
     private int shown = -1, totalTurns, speed = 2;
     private String view = "p1";
 
@@ -167,6 +172,29 @@ public final class ReplayActivity extends Activity {
 
         controls.addView(buildSpeedRow(), Views.full(40, 6));
         root.addView(controls, Views.full(-1, 0));
+
+        // the log's header: its name, and the switch between Showdown's wording and one line per action
+        LinearLayout lh = new LinearLayout(this);
+        lh.setGravity(Gravity.CENTER_VERTICAL);
+        lh.setBackgroundColor(PsLog.BG);
+        lh.setPadding(dp(12), 0, dp(4), 0);
+        TextView ll = Views.text(this, "BATTLE LOG", 11, 0xFF8D96A6, true);
+        ll.setLetterSpacing(0.09f);
+        ll.setGravity(Gravity.CENTER_VERTICAL);
+        lh.addView(ll, new LinearLayout.LayoutParams(0, dp(30), 1));
+        compact = prefs.getBoolean("replayCompact", prefs.getBoolean("compactLog", false)); // starts as the battle option is set
+        logToggle = Views.text(this, "", 13, 0xFF9DBDFF, true);
+        logToggle.setGravity(Gravity.CENTER);
+        logToggle.setPadding(dp(10), 0, dp(10), 0);
+        logToggle.setOnClickListener(v -> {
+            compact = !compact;
+            prefs.edit().putBoolean("replayCompact", compact).apply();
+            renderLogToggle();
+            shown = -1; // redraw in the other style
+        });
+        renderLogToggle();
+        lh.addView(logToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
+        root.addView(lh, Views.full(30, 0));
 
         // the log, styled like Showdown's
         logScroll = new ScrollView(this);
@@ -325,7 +353,18 @@ public final class ReplayActivity extends Activity {
         addMissingWin(p1, p2);
         String meId = Login.toId(me());
         if (!meId.isEmpty() && meId.equals(Login.toId(p2))) view = "p2"; // your side at the bottom
-        titleView.setText((tier.isEmpty() ? "" : tier.replaceFirst("^\\[Gen 9\\] ", "") + " · ") + p1 + " vs " + p2);
+        // Who played, then the format under it in small type (the format alone used to push the names off the bar).
+        SpannableStringBuilder tt = new SpannableStringBuilder(p1 + " vs " + p2);
+        if (!tier.isEmpty()) {
+            int s0 = tt.length();
+            tt.append('\n').append(tier.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · "));
+            tt.setSpan(new android.text.style.RelativeSizeSpan(0.8f), s0, tt.length(), 0);
+            tt.setSpan(new android.text.style.ForegroundColorSpan(0xFF8D96A6), s0, tt.length(), 0);
+            tt.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.NORMAL), s0, tt.length(), 0);
+        }
+        titleView.setSingleLine(false);
+        titleView.setMaxLines(2);
+        titleView.setText(tt);
         seek.setMax(Math.max(1, totalTurns));
         if (scene == null) { fail("This phone has no WebView to play replays."); return; }
         scene.replay("replay", lines, view);
@@ -416,6 +455,12 @@ public final class ReplayActivity extends Activity {
     }
 
     /** "p1a: Name" → "p1:Name". */
+    /** The switch names the style it changes to. */
+    private void renderLogToggle() {
+        logToggle.setText(compact ? "Showdown wording" : "Compact");
+        logToggle.setContentDescription(compact ? "Show the log in Showdown's wording" : "Show the compact log, one line per action");
+    }
+
     private static String key(String ident) {
         int c = ident.indexOf(':');
         return ident.substring(0, 2) + ":" + (c >= 0 ? ident.substring(c + 1).trim() : ident);
@@ -428,18 +473,31 @@ public final class ReplayActivity extends Activity {
         Battle b = new Battle("replay");
         b.me = view;
         List<String> text = new ArrayList<>();
-        b.feed(lines.toArray(new String[0]), 0, (t, k) -> { }, text);
+        // Line by line, so each turn band can say what was on the field when that turn began.
+        String[] bands = new String[lines.size()];
+        String[] one = new String[1];
+        for (int i = 0; i < lines.size(); i++) {
+            one[0] = lines.get(i);
+            int before = text.size();
+            b.feed(one, 0, (t, k) -> { }, text);
+            if (text.size() == before) text.add(""); // a line the model keeps to itself: still one entry per line
+            bands[i] = one[0].startsWith("|turn|") ? b.fieldSummary() : "";
+        }
         List<String> forText = text.size() == lines.size() ? text : lines;
+        compactEnds = new int[forText.size()];
+        compactText = new CompactLog().all(forText, b, bands, compactEnds);
         scene.call("psTextEach(" + new JSONArray(forText) + "," + JSONObject.quote(view) + ")", json -> {
             if (json == null) return;
             List<CharSequence> out = new ArrayList<>();
             try {
                 JSONArray a = new JSONArray(json);
                 for (int i = 0; i < a.length(); i++) {
-                    SpannableStringBuilder sb = PsLog.render(a.getJSONArray(i).toString());
+                    PsLog.band = i < bands.length ? bands[i] : "";
+                    SpannableStringBuilder sb = PsLog.render(a.getJSONArray(i).toString(), b); // coloured, like the battle's log
                     out.add(sb == null ? "" : sb);
                 }
             } catch (Exception ignored) { }
+            PsLog.band = null;
             chunks.clear();
             chunks.addAll(out);
             shown = -1; // redraw from scratch
@@ -485,7 +543,10 @@ public final class ReplayActivity extends Activity {
     /** Show the log for lines before the scene's current step (append, or rebuild after a seek back). */
     private void showLog(int step) {
         if (chunks.isEmpty() || step == shown) return;
-        if (shown >= 0 && step > shown) {
+        if (compact && compactText != null && compactEnds != null) {
+            int end = step <= 0 ? 0 : compactEnds[Math.min(step, compactEnds.length) - 1];
+            logView.setText(compactText.subSequence(0, Math.min(end, compactText.length())), TextView.BufferType.EDITABLE);
+        } else if (shown >= 0 && step > shown) {
             android.text.Editable ed = (android.text.Editable) logView.getText();
             for (int i = shown; i < step && i < chunks.size(); i++) ed.append(chunks.get(i));
         } else {
