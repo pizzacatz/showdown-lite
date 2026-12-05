@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.55.1
+
+- History opens straight away. Its battle cards are now drawn as you scroll to them instead of all 150 before the page shows, and working out each battle's format name is much cheaper. (The same fix is in 0.54.4.)
+
 ## 0.55.0
 
 Built on the `battle-ledger` branch. Reports and game plans are modelled on Battle Ledger.

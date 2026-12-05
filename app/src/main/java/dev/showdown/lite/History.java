@@ -89,9 +89,15 @@ final class History {
         }
 
         /** The format as the rest of the app words it ("Champions · Random Doubles Battle", not "[Gen 9 Champions] …"). */
+        private String shownFmt; // worked out once: pages ask for it for every battle
+
         String fmtName() {
+            if (shownFmt != null) return shownFmt;
             String n = formatName.isEmpty() ? Formats.name(format) : formatName;
-            return n.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
+            if (n.startsWith("[Gen 9] ")) n = n.substring(8);
+            else if (n.startsWith("[Gen 9 Champions] ")) n = "Champions · " + n.substring(18);
+            if (!formatName.isEmpty()) shownFmt = n; // a name looked up from the id can still change when the server's list arrives
+            return n;
         }
     }
 
