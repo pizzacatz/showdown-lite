@@ -2218,22 +2218,25 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 g.addView(who, new LinearLayout.LayoutParams(dp(34), -2));
             }
             for (String x : sp) {
+                // The tile behind an icon says what it did, and the icon itself is never faded: filled in the
+                // side's colour = led, outlined = came in later, no tile = stayed on the bench.
                 LinearLayout cell = new LinearLayout(this);
-                cell.setOrientation(LinearLayout.VERTICAL);
-                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.setGravity(Gravity.CENTER);
+                boolean led = inCsv(leads, x), cameIn = !brought.isEmpty() && inCsv(brought, x);
+                if (led) cell.setBackground(Views.round(side == 0 ? (Emerald.dark ? 0xFF27406B : 0xFFC9DAFA) : (Emerald.dark ? 0xFF6B2F2C : 0xFFF8CFCB), 9));
+                else if (cameIn) {
+                    GradientDrawable o = Views.round(0x00000000, 9);
+                    o.setStroke(dp(1.5f), Emerald.dark ? 0xFF4A5466 : 0xFF9AA0B5);
+                    cell.setBackground(o);
+                }
                 ImageView iv = new ImageView(this);
                 iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
                 Icons.load(iv, x);
-                iv.setContentDescription(x);
-                // Nothing is faded: a faded icon is hard to recognise. The line under it says what it did.
-                boolean cameIn = !brought.isEmpty() && inCsv(brought, x);
-                cell.addView(iv, new LinearLayout.LayoutParams(dp(slot), dp(Math.round(slot * 0.86f))));
-                View mark = new View(this);
-                if (inCsv(leads, x)) mark.setBackground(Views.round(side == 0 ? PsLog.ME : PsLog.FOE, 1)); // led
-                else if (cameIn) mark.setBackground(Views.round(Emerald.dark ? 0xFF6C7686 : 0xFF9AA0B5, 1)); // came in later
-                // no line: stayed on the bench
-                cell.addView(mark, new LinearLayout.LayoutParams(dp(slot - 8), dp(2)));
-                g.addView(cell);
+                iv.setContentDescription(x + (led ? ", led" : cameIn ? ", came in later" : brought.isEmpty() ? "" : ", stayed on the bench"));
+                cell.addView(iv, new LinearLayout.LayoutParams(dp(slot - 6), dp(Math.round((slot - 6) * 0.9f))));
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(slot - 2), dp(Math.round(slot * 0.9f)));
+                cp.rightMargin = dp(2);
+                g.addView(cell, cp);
             }
             if (two) { row.addView(g, Views.full(-1, side == 0 ? 0 : 2)); continue; }
             row.addView(g, new LinearLayout.LayoutParams(0, -2, 1));
@@ -3422,7 +3425,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     // Both teams, as in History: your side at the left when you played, else player 1.
                     int ls = mine && Login.toId(p2).equals(me) ? 1 : 0;
                     if (!in.teamCsv(0).isEmpty() || !in.teamCsv(1).isEmpty())
-                        w.addView(teamsRow(mine ? "You" : "P1", in.teamCsv(ls), in.broughtCsv(ls), "", mine ? "Foe" : "P2", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), ""), Views.full(-1, 6));
+                        w.addView(teamsRow(mine ? "You" : "P1", in.teamCsv(ls), in.broughtCsv(ls), String.join(",", in.leads[ls]),
+                                mine ? "Foe" : "P2", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), String.join(",", in.leads[1 - ls])), Views.full(-1, 6));
                     w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
                     w.setClickable(true);
                     w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
@@ -3613,7 +3617,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean anyTeams = false;
         for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
-            TextView key = Emerald.dim(this, "Under an icon: a coloured line led, a grey line came in later, no line stayed on the bench.", 12);
+            TextView key = Emerald.dim(this, "Behind an icon: a filled tile led, an outlined tile came in later, no tile stayed on the bench.", 12);
             key.setSingleLine(false);
             key.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(key, Views.full(-1, 6));

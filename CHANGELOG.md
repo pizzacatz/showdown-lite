@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.53.2
+
+- History and Saved replay files: the tile behind each icon says what the Pokémon did. A filled tile in the side's colour led, an outlined tile came in later, and no tile stayed on the bench. Team order is kept and no icon is faded. Saved replay files now marks the leads too.
+
 ## 0.53.1
 
 - History and Saved replay files: each team has its own row of icons (six fit at 40dp), labelled You and Foe. No icon is faded any more: a coloured line under an icon means it led, a grey line that it came in later, and no line that it stayed on the bench.

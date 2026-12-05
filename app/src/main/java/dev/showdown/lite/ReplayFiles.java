@@ -38,7 +38,8 @@ final class ReplayFiles {
         /** Each player's team (index 0 = p1, 1 = p2): the team preview, and the ones that came onto the field. */
         @SuppressWarnings("unchecked")
         final java.util.LinkedHashSet<String>[] preview = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()},
-                brought = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()};
+                brought = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()},
+                leads = new java.util.LinkedHashSet[]{new java.util.LinkedHashSet<String>(), new java.util.LinkedHashSet<String>()}; // sent out before turn 1
         /** A side's Pokémon for the row's icons: its preview if there was one, else the ones seen. */
         String teamCsv(int side) { return String.join(",", preview[side].isEmpty() ? brought[side] : preview[side]); }
         String broughtCsv(int side) { return preview[side].isEmpty() ? "" : String.join(",", brought[side]); }
@@ -52,7 +53,7 @@ final class ReplayFiles {
     static Info info(Context c, SharedPreferences p, Item it, org.json.JSONObject cache) {
         Info in = new Info();
         org.json.JSONObject o = cache.optJSONObject(it.name);
-        if (o == null || !o.has("tn")) { // not read yet, or read before the rows showed both teams
+        if (o == null || !o.has("l1")) { // not read yet, or read before the rows showed both teams
             try {
                 String html = read(c, it.uri);
                 java.util.regex.Matcher m = LOG.matcher(html);
@@ -73,6 +74,7 @@ final class ReplayFiles {
                             if (a.length > 3) {
                                 in.species.add(a[3].split(",")[0]);
                                 in.brought[a[2].startsWith("p2") ? 1 : 0].add(a[3].split(",")[0].replaceFirst("-Mega(-[XYZ])?$", ""));
+                                if (in.turns == 0) in.leads[a[2].startsWith("p2") ? 1 : 0].add(a[3].split(",")[0].replaceFirst("-Mega(-[XYZ])?$", ""));
                             }
                             break;
                         case "detailschange": if (a.length > 3) in.species.add(a[3].split(",")[0]); break;
@@ -82,7 +84,8 @@ final class ReplayFiles {
                 o = new org.json.JSONObject().put("p1", in.p1).put("p2", in.p2).put("w", in.winner).put("f", in.format)
                         .put("sp", String.join(",", in.species)).put("tn", in.turns)
                         .put("t1", String.join(",", in.preview[0])).put("t2", String.join(",", in.preview[1]))
-                        .put("b1", String.join(",", in.brought[0])).put("b2", String.join(",", in.brought[1]));
+                        .put("b1", String.join(",", in.brought[0])).put("b2", String.join(",", in.brought[1]))
+                        .put("l1", String.join(",", in.leads[0])).put("l2", String.join(",", in.leads[1]));
                 cache.put(it.name, o);
             } catch (Exception e) {
                 return in;
@@ -97,6 +100,7 @@ final class ReplayFiles {
             for (int k = 0; k < 2; k++) {
                 for (String sp : o.optString(k == 0 ? "t1" : "t2").split(",")) if (!sp.isEmpty()) in.preview[k].add(sp);
                 for (String sp : o.optString(k == 0 ? "b1" : "b2").split(",")) if (!sp.isEmpty()) in.brought[k].add(sp);
+                for (String sp : o.optString(k == 0 ? "l1" : "l2").split(",")) if (!sp.isEmpty()) in.leads[k].add(sp);
             }
         }
         return in;
