@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.53.0
+
+- History rows show how much the battle moved your rating, beside the rating ("1312 Elo +18"). New battles store the server's own figure; older rows work it out from the rated battle before, when the two are consecutive.
+- History has a search box (player, Pokémon, team or format) and All / Won / Lost above the battles, as Saved replay files does. The record and insights above stay for the whole format.
+- Saved replay files: rows show the turn count, and a file that has no result says "no result saved".
+- History: the date and the turn count stay together when the line wraps.
+
 ## 0.52.0
 
 - Replays: the log is coloured like the battle's (your side blue, the other red, moves on their type colour, each turn band showing what was on the field when that turn began). A switch in the log's header changes it to the compact log and back; it starts as Options → Compact battle log is set and remembers what you pick.

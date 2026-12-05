@@ -686,6 +686,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Notify.show(this, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
         }
         if (b.ended && scene != null) scene.quiet(); // the music and sounds stop with the match
+        int[] rc = b.ended && player ? b.ratingChange.get(Login.toId(username)) : null;
+        if (rc != null && History.setRating(prefs, b.room, rc[0], rc[1]) && homeMode == M_HISTORY) builtMode = -1;
         if (!wasEnded && b.ended && player) {
             main.postDelayed(this::fetchRatings, 4000);
             main.postDelayed(this::fetchRatings, 20000); // the ladder can take a moment: the history's Elo needs the new rating
@@ -2199,13 +2201,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String[] l = leftCsv.isEmpty() ? new String[0] : leftCsv.split(","), r = rightCsv.isEmpty() ? new String[0] : rightCsv.split(",");
         int n = Math.max(4, Math.max(l.length, r.length));
         float wdp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
-        int slot = (int) Math.min(34, (wdp - 28 - 28 - 20) / (2 * n)); // page and card padding, the "vs"
-        LinearLayout row = Emerald.hrow(this);
+        // Two rows (one per team, bigger icons) or one strip: prefs "historyTwoRows".
+        boolean two = prefs.getBoolean("historyTwoRows", false);
+        int slot = two ? (int) Math.min(40, (wdp - 28 - 28 - 34) / n) : (int) Math.min(34, (wdp - 28 - 28 - 20) / (2 * n)); // page and card padding, the label
+        LinearLayout row = two ? new LinearLayout(this) : Emerald.hrow(this);
+        if (two) row.setOrientation(LinearLayout.VERTICAL);
         for (int side = 0; side < 2; side++) {
             String[] sp = side == 0 ? l : r;
             String brought = side == 0 ? leftBrought : rightBrought, leads = side == 0 ? leftLeads : rightLeads;
             LinearLayout g = new LinearLayout(this);
-            g.setGravity(side == 0 ? Gravity.START : Gravity.END);
+            g.setGravity(two || side == 0 ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.END);
+            if (two) {
+                if (sp.length == 0) continue;
+                TextView who = Views.text(this, side == 0 ? "You" : "Foe", 10.5f, side == 0 ? PsLog.ME : PsLog.FOE, true);
+                g.addView(who, new LinearLayout.LayoutParams(dp(34), -2));
+            }
             for (String x : sp) {
                 LinearLayout cell = new LinearLayout(this);
                 cell.setOrientation(LinearLayout.VERTICAL);
@@ -2222,6 +2232,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 cell.addView(mark, new LinearLayout.LayoutParams(dp(slot - 8), dp(2)));
                 g.addView(cell);
             }
+            if (two) { row.addView(g, Views.full(-1, side == 0 ? 0 : 2)); continue; }
             row.addView(g, new LinearLayout.LayoutParams(0, -2, 1));
             if (side == 0) {
                 TextView vs = Views.text(this, "vs", 10, Emerald.DIM, false);
@@ -3397,7 +3408,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     tt.setEllipsize(TextUtils.TruncateAt.END);
                     top.addView(tt, textWeight());
                     w.addView(top);
-                    String sub = (fmtName.isEmpty() ? "" : fmtName + "  ·  ") + (it.time > 0 ? shortDate(it.time) : "");
+                    String sub = (fmtName.isEmpty() ? "" : fmtName + "  ·  ") + (it.time > 0 ? shortDate(it.time) : "")
+                            + (in.turns > 0 ? "  ·  " + in.turns + (in.turns == 1 ? " turn" : " turns") : "")
+                            + (in.winner.isEmpty() ? "  ·  no result saved" : "");
                     if (!sub.isEmpty()) {
                         TextView st2 = Emerald.dim(this, sub, 13);
                         st2.setSingleLine(false); // the date wraps under a long format name instead of being cut off
@@ -3457,8 +3470,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }, "replay-list").start();
     }
 
-    /** The match history page's format filter ("" = all formats). */
+    /** The match history page's format filter ("" = all formats), its search text and All / Won / Lost (0/1/2). */
     private String histFmt = "";
+    private String histQuery = "";
+    private int histResult = 0;
 
     /** A row of filter chips (like the pickers' sort chips); onPick gets the chosen index. */
     private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) {
@@ -3581,14 +3596,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         historyInsights(list);
 
-        // Battles, newest first
+        // Battles, newest first: a search box and All / Won / Lost above them, as in Saved replay files
+        homeCol.addView(Emerald.label(this, "Battles"), Views.full(-1, 18));
+        EditText hq = field("Search: player, Pokémon, team or format", false);
+        if (Emerald.dark) hq.setBackground(Views.round(Emerald.BTN, 10));
+        hq.setText(histQuery);
+        homeCol.addView(hq, Views.full(46, 8));
+        LinearLayout hChips = new LinearLayout(this);
+        homeCol.addView(hChips, Views.full(-2, 8));
+        TextView hCount = Emerald.dim(this, "", 13);
+        homeCol.addView(hCount, Views.full(-1, 8));
+        List<View> hRows = new ArrayList<>();
         boolean anyTeams = false;
         for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
             TextView key = Emerald.dim(this, "Icons: your team, then theirs. Faded stayed on the bench; a line marks the leads.", 12);
             key.setSingleLine(false);
             key.setPadding(dp(4), 0, dp(4), 0);
-            homeCol.addView(key, Views.full(-1, 14));
+            homeCol.addView(key, Views.full(-1, 6));
         }
         int shown = Math.min(list.size(), 150);
         for (int i = 0; i < shown; i++) {
@@ -3605,7 +3630,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             vs.setSingleLine(true);
             vs.setEllipsize(TextUtils.TruncateAt.END);
             top.addView(vs, textWeight());
-            if (e.elo >= 0) top.addView(Emerald.value(this, e.elo + " Elo", 14));
+            if (e.elo >= 0) {
+                top.addView(Emerald.value(this, e.elo + " Elo", 14));
+                int dl = History.deltaAt(list, i); // how much this battle moved the rating
+                if (dl != History.NO_DELTA) {
+                    TextView dv = Views.text(this, dl > 0 ? "+" + dl : dl < 0 ? "−" + (-dl) : "±0", 13, dl > 0 ? 0xFF2E9E4F : dl < 0 ? 0xFFE5484D : Emerald.DIM, true);
+                    dv.setPadding(dp(6), 0, 0, 0);
+                    top.addView(dv);
+                }
+            }
             boolean hasReplay = !e.replay.isEmpty() || (e.uploaded && e.room.startsWith("battle-"));
             if (hasReplay) { // at the right of the first line: the card opens the replay
                 TextView rp = Views.text(this, "▶ Replay", 12, Emerald.VAL, true);
@@ -3614,7 +3647,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
             bw.addView(top);
             String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
-                    + shortDate(e.time) + (e.turns > 0 ? "  ·  " + e.turns + (e.turns == 1 ? " turn" : " turns") : "");
+                    // the date and the turn count stay together when the line wraps (non-breaking spaces)
+                    + (shortDate(e.time) + (e.turns > 0 ? " · " + e.turns + (e.turns == 1 ? " turn" : " turns") : "")).replace(' ', '\u00A0');
             TextView st = Emerald.dim(this, sub, 13);
             st.setSingleLine(false);
             bw.addView(st, Views.full(-1, 2));
@@ -3623,8 +3657,41 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 bw.addView(teamsRow(e.mine, e.myBrought, e.myLeads, e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
             bw.setClickable(hasReplay);
             if (hasReplay) bw.setOnClickListener(v -> openHistoryReplay(e));
+            bw.setTag(new Object[]{(e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs).toLowerCase(java.util.Locale.ROOT).replace(",", " "),
+                    e.result == 'W' ? "Won" : e.result == 'L' ? "Lost" : ""});
             addWin(bw, 10);
+            hRows.add(bw);
         }
+        // Search and Won / Lost narrow the rows in place (the record and insights above stay for the whole format).
+        Runnable filter = () -> {
+            String[] words = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
+            int n = 0;
+            for (View r : hRows) {
+                Object[] tag = (Object[]) r.getTag();
+                String hay = (String) tag[0], res = (String) tag[1];
+                boolean ok = histResult == 0 || (histResult == 1 ? res.equals("Won") : res.equals("Lost"));
+                for (String wd : words) if (!wd.isEmpty() && !hay.contains(wd) && !hay.replace("-", " ").contains(wd)) ok = false;
+                r.setVisibility(ok ? View.VISIBLE : View.GONE);
+                if (ok) n++;
+            }
+            hCount.setText(n == hRows.size() ? hRows.size() + (hRows.size() == 1 ? " battle" : " battles") : n + " of " + hRows.size() + " battles");
+        };
+        Runnable[] drawChips = new Runnable[1];
+        drawChips[0] = () -> {
+            hChips.removeAllViews();
+            hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost"), histResult, ix -> {
+                histResult = ix;
+                drawChips[0].run();
+                filter.run();
+            }));
+        };
+        drawChips[0].run();
+        hq.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
+            @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
+            @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
+        });
+        filter.run();
         if (list.size() > shown) homeCol.addView(Emerald.dim(this, "Showing the newest " + shown + " of " + list.size() + ".", 13), Views.full(-1, 8));
         LinearLayout files = groupCard();
         addRow(files, listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> go(M_REPLAYS)));

@@ -33,6 +33,7 @@ final class ReplayFiles {
     /** What a replay's search matches: the players, the winner, the format and every Pokémon in it. */
     static final class Info {
         String p1 = "", p2 = "", winner = "", format = "";
+        int turns;
         final java.util.LinkedHashSet<String> species = new java.util.LinkedHashSet<>();
         /** Each player's team (index 0 = p1, 1 = p2): the team preview, and the ones that came onto the field. */
         @SuppressWarnings("unchecked")
@@ -51,7 +52,7 @@ final class ReplayFiles {
     static Info info(Context c, SharedPreferences p, Item it, org.json.JSONObject cache) {
         Info in = new Info();
         org.json.JSONObject o = cache.optJSONObject(it.name);
-        if (o == null || !o.has("t1")) { // not read yet, or read before the rows showed both teams
+        if (o == null || !o.has("tn")) { // not read yet, or read before the rows showed both teams
             try {
                 String html = read(c, it.uri);
                 java.util.regex.Matcher m = LOG.matcher(html);
@@ -63,6 +64,7 @@ final class ReplayFiles {
                         case "player": if (a.length > 3 && !a[3].isEmpty()) { if (a[2].equals("p1")) in.p1 = a[3]; else if (a[2].equals("p2")) in.p2 = a[3]; } break;
                         case "tier": in.format = a[2]; break;
                         case "win": in.winner = a[2]; break;
+                        case "turn": try { in.turns = Math.max(in.turns, Integer.parseInt(a[2].trim())); } catch (NumberFormatException ignored) { } break;
                         case "poke":
                             in.species.add(a[3].split(",")[0].replace("-*", ""));
                             in.preview[a[2].startsWith("p2") ? 1 : 0].add(a[3].split(",")[0].replace("-*", ""));
@@ -78,7 +80,7 @@ final class ReplayFiles {
                     }
                 }
                 o = new org.json.JSONObject().put("p1", in.p1).put("p2", in.p2).put("w", in.winner).put("f", in.format)
-                        .put("sp", String.join(",", in.species))
+                        .put("sp", String.join(",", in.species)).put("tn", in.turns)
                         .put("t1", String.join(",", in.preview[0])).put("t2", String.join(",", in.preview[1]))
                         .put("b1", String.join(",", in.brought[0])).put("b2", String.join(",", in.brought[1]));
                 cache.put(it.name, o);
@@ -90,6 +92,7 @@ final class ReplayFiles {
             in.p2 = o.optString("p2");
             in.winner = o.optString("w");
             in.format = o.optString("f");
+            in.turns = o.optInt("tn");
             for (String sp : o.optString("sp").split(",")) if (!sp.isEmpty()) in.species.add(sp);
             for (int k = 0; k < 2; k++) {
                 for (String sp : o.optString(k == 0 ? "t1" : "t2").split(",")) if (!sp.isEmpty()) in.preview[k].add(sp);

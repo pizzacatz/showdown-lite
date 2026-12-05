@@ -25,12 +25,15 @@ final class History {
         String myBrought = "", oppBrought = "", myLeads = "", oppLeads = "";
         int turns, elo = -1, gamesBefore = -1; // gamesBefore: the format's W+L before this battle (to spot the new rating)
         boolean uploaded;
+        /** How much the rating changed in this battle (the server's own figure), or NO_DELTA when it wasn't told. */
+        int delta = NO_DELTA;
+        static final int NO_DELTA = Integer.MIN_VALUE;
 
         JSONObject json() throws Exception {
             return new JSONObject().put("t", time).put("room", room).put("f", format).put("fn", formatName).put("o", opp)
                     .put("team", team).put("rp", replay).put("r", String.valueOf(result)).put("m", mine).put("th", theirs)
                     .put("turns", turns).put("elo", elo).put("gb", gamesBefore).put("up", uploaded)
-                    .put("mb", myBrought).put("ob", oppBrought).put("ml", myLeads).put("ol", oppLeads);
+                    .put("d", delta).put("mb", myBrought).put("ob", oppBrought).put("ml", myLeads).put("ol", oppLeads);
         }
 
         static E from(JSONObject o) {
@@ -50,6 +53,7 @@ final class History {
             e.elo = o.optInt("elo", -1);
             e.gamesBefore = o.optInt("gb", -1);
             e.uploaded = o.optBoolean("up");
+            e.delta = o.optInt("d", NO_DELTA);
             e.myBrought = o.optString("mb");
             e.oppBrought = o.optString("ob");
             e.myLeads = o.optString("ml");
@@ -63,6 +67,8 @@ final class History {
             return n.replaceFirst("^\\[Gen 9\\] ", "").replaceFirst("^\\[Gen 9 Champions\\] ", "Champions · ");
         }
     }
+
+    static final int NO_DELTA = E.NO_DELTA;
 
     private History() { }
 
@@ -87,6 +93,36 @@ final class History {
         for (E x : l) if (!e.room.isEmpty() && x.room.equals(e.room)) return;
         l.add(0, e);
         save(p, l);
+    }
+
+    /** The server's "rating: 1026 → 1075" for a battle just finished: its row gets the new rating and the change. */
+    static boolean setRating(SharedPreferences p, String room, int from, int to) {
+        List<E> l = all(p);
+        for (E e : l) {
+            if (!e.room.equals(room)) continue;
+            if (e.elo == to && e.delta == to - from) return false;
+            e.elo = to;
+            e.delta = to - from;
+            save(p, l);
+            return true;
+        }
+        return false;
+    }
+
+    /**
+     * The change to show on a row: the stored one, else the difference from the next older rated battle of the
+     * same format (right when no rated game in between is missing from the history). list is newest first.
+     */
+    static int deltaAt(List<E> list, int i) {
+        E e = list.get(i);
+        if (e.delta != NO_DELTA) return e.delta;
+        if (e.elo < 0) return NO_DELTA;
+        for (int k = i + 1; k < list.size(); k++) {
+            E o = list.get(k);
+            if (!o.format.equals(e.format)) continue;
+            return o.elo >= 0 && o.gamesBefore >= 0 && e.gamesBefore == o.gamesBefore + 1 ? e.elo - o.elo : NO_DELTA;
+        }
+        return NO_DELTA;
     }
 
     /**
