@@ -53,6 +53,19 @@ final class Views {
         return new RippleDrawable(ColorStateList.valueOf(0x40FFFFFF), round(color, radiusDp), round(Color.WHITE, radiusDp));
     }
 
+    /**
+     * The "opens something" arrow at the right of a row: a drawn icon, not the "›" character, whose glyph
+     * sits below the middle of its line and so never lined up with the row's text.
+     */
+    static android.widget.ImageView chevron(Context c, int color) {
+        android.widget.ImageView v = new android.widget.ImageView(c);
+        v.setImageResource(R.drawable.ic_chevron);
+        v.setColorFilter(color);
+        v.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        v.setLayoutParams(new LinearLayout.LayoutParams(dp(20), dp(20)));
+        return v;
+    }
+
     static TextView text(Context c, CharSequence s, float sp, int color, boolean bold) {
         TextView t = new TextView(c);
         t.setText(s);

@@ -1563,7 +1563,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         if (overlay != OV_PICK) {
             sectionHeader("Home screen");
-            addOpt(optionRow("Formats", sel.size() + " on home  ›", null, v -> openFormatPicker()));
+            addOpt(optionRow("Formats", sel.size() + " on home ›", null, v -> openFormatPicker()));
             renderOptions();
             versionFooter();
             return;
@@ -1709,7 +1709,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         sectionHeader("Replays");
         switchRow("Save replays (a file after each battle)", "replaySave", false, false, null);
-        addOpt(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + "  ›", null, v -> pickReplayFolder()));
+        addOpt(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + " ›", null, v -> pickReplayFolder()));
         if (ReplayFiles.tree(prefs) != null)
             addOpt(optionRow("Use the app folder instead", null, null, v -> {
                 prefs.edit().remove("replayTree").apply();
@@ -1852,11 +1852,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             r.addView(Emerald.toggle(this, on), tl);
         } else if (value != null) {
             // The same "(explanation)" rule for a value: "On (starts it every battle)" shows just "On".
+            // A value ending in "›" opens something: the arrow is drawn as an icon, centred on the row.
+            boolean opens = value.endsWith("›");
+            if (opens) value = value.substring(0, value.length() - 1).trim();
             int par = value.indexOf(" (");
-            TextView v = Views.text(this, par > 0 ? value.substring(0, par) : value, 14, Emerald.DIM, false);
-            v.setGravity(Gravity.END);
-            v.setPadding(dp(10), 0, 0, 0);
-            r.addView(v);
+            if (!value.isEmpty()) {
+                TextView v = Views.text(this, par > 0 ? value.substring(0, par) : value, 14, Emerald.DIM, false);
+                v.setGravity(Gravity.END);
+                v.setPadding(dp(10), 0, 0, 0);
+                r.addView(v);
+            }
+            if (opens) {
+                LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(dp(20), dp(20));
+                chp.leftMargin = dp(2);
+                r.addView(Views.chevron(this, Emerald.DIM), chp);
+            }
         }
         r.setClickable(true);
         r.setFocusable(true);
@@ -2107,9 +2117,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             r.addView(v);
         }
         if (l != null) {
-            TextView ch = Views.text(this, "›", 20, Emerald.DIM, false);
-            ch.setPadding(dp(8), 0, 0, dp(2));
-            r.addView(ch);
+            LinearLayout.LayoutParams chp = new LinearLayout.LayoutParams(dp(20), dp(20));
+            chp.leftMargin = dp(4);
+            r.addView(Views.chevron(this, Emerald.DIM), chp);
             r.setClickable(true);
             r.setOnClickListener(l);
         }
@@ -2187,8 +2197,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         // ---- team in use: the very card the Teams page shows, so it doesn't move when you switch tabs ----
         teamRecords = History.byTeam(prefs);
-        TextView chev = Views.text(this, "›", 22, Emerald.DIM, false);
-        chev.setPadding(dp(8), 0, dp(4), dp(2));
+        ImageView chev = Views.chevron(this, Emerald.DIM);
+        chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
         LinearLayout tr = team != null ? teamCard(team, true, chev) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);

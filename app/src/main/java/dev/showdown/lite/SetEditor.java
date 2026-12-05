@@ -163,7 +163,7 @@ final class SetEditor {
         v.setSingleLine();
         v.setEllipsize(android.text.TextUtils.TruncateAt.END);
         r.addView(v);
-        r.addView(Views.text(c, "  ›", 18, Emerald.DIM, false));
+        r.addView(Views.chevron(c, Emerald.DIM));
         r.setClickable(true);
         r.setOnClickListener(l);
         return r;
@@ -391,7 +391,7 @@ final class SetEditor {
         TextView t = value == null ? Views.text(c, placeholder, 15, Emerald.HINT, false) : Views.text(c, value, 15, Emerald.TTL, false);
         t.setSingleLine();
         r.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
-        r.addView(Views.text(c, "›", 20, Emerald.DIM, false));
+        r.addView(Views.chevron(c, Emerald.DIM));
         r.setClickable(true);
         r.setOnClickListener(open);
         return r;
@@ -487,7 +487,7 @@ final class SetEditor {
         col.addView(lbl);
         col.addView(val);
         b.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        b.addView(Views.text(c, "›", 20, Emerald.DIM, false));
+        b.addView(Views.chevron(c, Emerald.DIM));
         b.setClickable(true);
         b.setOnClickListener(v -> {
             List<Picker.Entry> list = new ArrayList<>();
@@ -668,7 +668,7 @@ final class SetEditor {
             }
         }
         r.addView(col, new LinearLayout.LayoutParams(0, -2, 1));
-        if (name != null) r.addView(Views.text(c, "›", 20, Emerald.DIM, false));
+        if (name != null) r.addView(Views.chevron(c, Emerald.DIM));
         r.setClickable(true);
         r.setOnClickListener(v -> pickMove(i, mon));
         return r;

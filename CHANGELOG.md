@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.50.1
+
+- The arrow at the right of a row (Home's team card, Challenge a player, More, Options, the Pokémon editor's item, Tera, nature and move rows) is now a drawn icon, centred on the row. It was the "›" character, which sits below the middle of its line.
+
 ## 0.50.0
 
 Second round of the interface audit.
