@@ -79,6 +79,33 @@ final class Battle {
     private static final java.util.regex.Pattern RATING = java.util.regex.Pattern.compile("(?m)^(.+?)'s rating: (\\d+)\\D+?(\\d+)");
     String weather;
     final List<String> field = new ArrayList<>();
+    /** The turn each weather ("w"), field effect ("f:Trick Room") and side condition ("s:p1:Tailwind") began. */
+    final java.util.Map<String, Integer> since = new java.util.HashMap<>();
+
+    /** How many turns it has left counting this one (" 3"), from its usual length; "" when unknown or overdue. */
+    private String left(String key, int length) {
+        Integer t = since.get(key);
+        if (t == null) return "";
+        int l = length - (Math.max(1, turn) - t);
+        return l > 0 ? " " + l : "";
+    }
+
+    /** What is up on the field at the start of this turn, for the log's turn band: "Rain 3 · Tailwind 2 (yours)". */
+    String fieldSummary() {
+        List<String> out = new ArrayList<>();
+        if (weather != null) {
+            String w = weather.equals("RainDance") || weather.equals("PrimordialSea") ? "Rain" : weather.equals("SunnyDay") || weather.equals("DesolateLand") ? "Sun"
+                    : weather.equals("Sandstorm") ? "Sand" : weather.equals("Snowscape") || weather.equals("Hail") ? "Snow" : weather;
+            out.add(w + left("w", 5));
+        }
+        for (String f : field) out.add(f + left("f:" + f, 5));
+        for (Side sd : new Side[]{p1, p2}) for (String c : sd.conditions) {
+            int len = c.equals("Tailwind") ? 4 : c.equals("Reflect") || c.equals("Light Screen") || c.equals("Aurora Veil") ? 5 : 0;
+            if (len == 0) continue;
+            out.add(c + left("s:" + (sd == p2 ? "p2" : "p1") + ":" + c, len) + (sd == mine() ? " (yours)" : " (foe)"));
+        }
+        return String.join(" · ", out);
+    }
     JSONObject request;
     int rqid = -1;
     boolean waiting; // choice sent, awaiting next request
@@ -445,14 +472,16 @@ final class Battle {
                     break;
                 }
                 case "-weather":
+                    if (!line.contains("[upkeep]")) since.put("w", Math.max(1, turn));
                     weather = a[1].equals("none") ? null : a[1];
                     if (!line.contains("[upkeep]")) log.line(weather == null ? "The weather cleared." : "Weather: " + weather, K_MINOR);
                     break;
-                case "-fieldstart": field.add(eff(a[1])); log.line("  " + eff(a[1]) + " started.", K_MINOR); break;
+                case "-fieldstart": since.put("f:" + eff(a[1]), Math.max(1, turn)); field.add(eff(a[1])); log.line("  " + eff(a[1]) + " started.", K_MINOR); break;
                 case "-fieldend": field.remove(eff(a[1])); log.line("  " + eff(a[1]) + " ended.", K_MINOR); break;
                 case "-sidestart": {
                     Side s = side(a[1]);
                     s.conditions.add(eff(a[2]));
+                    since.put("s:" + (s == p2 ? "p2" : "p1") + ":" + eff(a[2]), Math.max(1, turn));
                     log.line("  " + eff(a[2]) + " on " + (s == foe() ? "the opposing" : "your") + " side.", K_MINOR);
                     break;
                 }

@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.51.0
+
+- Battle log, in colour. Showdown's wording is unchanged: your Pokémon are blue and the foe's red, each move sits on its type colour, the result lines are indented under the move, and the words that carry the outcome are coloured (super effective, not very effective, the damage figure, rose / fell, fainted). The turn band shows the weather, terrain, Trick Room, Tailwind and screens with the turns each has left.
+- New option, Options → Log and chat → Compact battle log (off by default). During a turn the small log shows one line per action: who, the move, a drawn arrow to the target, the damage with the HP left as a bar, then chips for effectiveness (2×, ½×, immune, crit, miss), stat changes with the number of stages, status, and abilities and items (yellow the first time one is seen). Faints show how many Pokémon the side has left; switches show who left and who came in. Full log always keeps Showdown's wording.
+
 ## 0.50.2
 
 - Rating changes: the arrow between the old and new rating is drawn centred on the digits, in the result banner and in the battle log. The "→" character sat below the middle of the numbers.

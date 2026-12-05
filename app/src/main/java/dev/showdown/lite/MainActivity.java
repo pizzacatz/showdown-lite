@@ -124,6 +124,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private final ImageView[][] dSprites = new ImageView[2][2];
     private ScrollView logScroll;
     private TextView logView;
+    /** The compact log (Options → Compact battle log): the same battle, one line per action. */
+    private TextView logViewB;
+    private LinearLayout logBox;
+    private CompactLog compact;
     private boolean logStick = true, logTouching, resumed;
     private final java.util.Set<String> timerRooms = new java.util.HashSet<>();
     private int lastNotifiedRqid = -1;
@@ -627,6 +631,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (scene == null) warmScene();
             if (scene != null) scene.textReset();
             pickRqid = Integer.MIN_VALUE;
+            compact = new CompactLog();
             clearLog();
             if (overlay != OV_NONE) closeOverlay();
         }
@@ -641,6 +646,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean wasEnded = battle.ended, hadRequest = battle.request != null;
         int prevRqid = battle.rqid;
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
+        if (compact != null && !text.isEmpty()) appendTo(logViewB, compact.feed(text, battle));
         for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
         afterBattleUpdate(wasEnded, hadRequest, prevRqid);
         if (scene != null && animOn()) {
@@ -654,7 +660,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             // Showdown's own text parser (in the scene page) gives the exact Showdown log; the native
             // lines are the fallback if the page can't run it.
             scene.text(text, battle.me, json -> {
-                SpannableStringBuilder ps = json == null ? null : PsLog.render(json);
+                SpannableStringBuilder ps = json == null ? null : PsLog.render(json, battle);
                 SpannableStringBuilder out = ps != null ? ps : chunk;
                 if (out.length() > 0) appendLog(out);
             });
@@ -1260,17 +1266,26 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logView.setLineSpacing(dp(1.5f), 1f);
         logView.setHintTextColor(C_DIM);
         logView.setText("", TextView.BufferType.EDITABLE);
-        logScroll.addView(logView);
+        logViewB = Views.text(this, "", 12.5f, PsLog.TEXT, false);
+        logViewB.setPadding(dp(12), dp(4), dp(12), dp(6));
+        logViewB.setLineSpacing(dp(3), 1f);
+        logViewB.setText("", TextView.BufferType.EDITABLE);
+        logViewB.setVisibility(View.GONE);
+        logBox = new LinearLayout(this);
+        logBox.setOrientation(LinearLayout.VERTICAL);
+        logBox.addView(logView, Views.full(-1, 0));
+        logBox.addView(logViewB, Views.full(-1, 0));
+        logScroll.addView(logBox);
         // After every layout pass, pin the log to the bottom unless the user scrolled up.
         logScroll.getViewTreeObserver().addOnGlobalLayoutListener(() -> {
-            int target = Math.max(0, logView.getHeight() - logScroll.getHeight());
+            int target = Math.max(0, logBox.getHeight() - logScroll.getHeight());
             if (logStick && logScroll.getScrollY() != target) logScroll.scrollTo(0, target);
         });
         logScroll.addOnLayoutChangeListener((lv, l1, t1, r1, b1, l0, t0, r0, b0) -> {
-            if (logStick && b1 - t1 != b0 - t0) logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+            if (logStick && b1 - t1 != b0 - t0) logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logBox.getHeight() - logScroll.getHeight())));
         });
         logScroll.setOnScrollChangeListener((v, x, y, ox, oy) -> {
-            boolean atBottom = y + logScroll.getHeight() >= logView.getHeight() - dp(24);
+            boolean atBottom = y + logScroll.getHeight() >= logBox.getHeight() - dp(24);
             if (logScroll.getVisibility() != View.VISIBLE || logScroll.getHeight() == 0) return;
             if (atBottom) logStick = true;
             else if (logTouching) logStick = false;
@@ -1698,7 +1713,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         switchRow("Add friend button", "addFriend", true, false, null);
         switchRow("Search again (finds another battle in the same format by itself)", "findAgain", false, false, null);
 
-        sectionHeader("Names and chat");
+        sectionHeader("Log and chat");
+        switchRow("Compact battle log (one line per action during a turn; Full log keeps Showdown's wording)", "compactLog", false, false, null);
         switchRow("Chat box (the text field and Send under the battle log)", "chatBox", true, false, null);
         switchRow("Nicknames (off shows species names)", "ignoreNicks", false, true, this::sendSceneOpts);
         switchRow("Opponent's name and chat", "ignoreOpp", false, true, this::sendSceneOpts);
@@ -1929,11 +1945,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!inBattle) logFull = false;
         logToggle.setText(logFull ? "Close log" : "Full log");
         controls.setVisibility(logFull ? View.GONE : View.VISIBLE);
+        // The small log during a turn is the compact one when that option is on; Full log is always Showdown's wording.
+        boolean showB = inBattle && !logFull && opt("compactLog", false) && compact != null;
+        if ((logViewB.getVisibility() == View.VISIBLE) != showB) {
+            logViewB.setVisibility(showB ? View.VISIBLE : View.GONE);
+            logView.setVisibility(showB ? View.GONE : View.VISIBLE);
+            logStick = true;
+            logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logBox.getHeight() - logScroll.getHeight())));
+        }
         if (logWasHidden && (inBattle || logMode)) {
             // It was hidden while text arrived: re-measure, then show the newest lines.
             logStick = true;
             logView.requestLayout();
-            logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+            logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logBox.getHeight() - logScroll.getHeight())));
         }
         chatRow.setVisibility((inBattle || logMode) && opt("chatBox", true) ? View.VISIBLE : View.GONE); // Options → Chat box
         applyBars(inBattle || logMode ? C_PANEL : Emerald.BG);
@@ -4925,17 +4949,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         SpannableStringBuilder sb = new SpannableStringBuilder();
         styleLine(sb, text, kind);
         appendLog(sb);
+        if (battle != null) appendTo(logViewB, new SpannableStringBuilder(sb)); // the compact log gets app notices too
     }
 
-    private void appendLog(CharSequence chunk) {
-        if (logView == null) return;
-        Editable ed = (Editable) logView.getText();
+    private void appendLog(CharSequence chunk) { appendTo(logView, chunk); }
+
+    private void appendTo(TextView view, CharSequence chunk) {
+        if (view == null) return;
+        Editable ed = (Editable) view.getText();
         ed.append(chunk);
         if (ed.length() > 60000) ed.delete(0, ed.length() - 40000);
-        logView.requestLayout(); // a TextView doesn't always re-measure after an Editable append
+        view.requestLayout(); // a TextView doesn't always re-measure after an Editable append
         if (logStick) {
             // Pin after the text view has re-measured (it may append from an async callback).
-            Runnable pin = () -> { if (logStick) logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())); };
+            Runnable pin = () -> { if (logStick) logScroll.scrollTo(0, Math.max(0, logBox.getHeight() - logScroll.getHeight())); };
             logView.post(pin);
             logView.postDelayed(pin, 60);
         }
@@ -4943,5 +4970,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void clearLog() {
         if (logView != null) ((Editable) logView.getText()).clear();
+        if (logViewB != null) ((Editable) logViewB.getText()).clear();
     }
 }

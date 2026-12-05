@@ -35,7 +35,11 @@ final class PsLog {
     private PsLog() { }
 
     /** @return the styled text, or null if the JSON is unusable (the caller falls back). */
-    static SpannableStringBuilder render(String json) {
+    static SpannableStringBuilder render(String json) { return render(json, null); }
+
+    /** b: the battle the lines belong to (for the colours and the turn band's field state), or null for plain text. */
+    static SpannableStringBuilder render(String json, Battle b) {
+        ctx = b;
         try {
             JSONArray a = new JSONArray(json);
             SpannableStringBuilder sb = new SpannableStringBuilder();
@@ -43,7 +47,7 @@ final class PsLog {
                 JSONArray e = a.optJSONArray(i);
                 if (e == null) continue;
                 switch (e.optString(0)) {
-                    case "h2": turn(sb, e.optString(1)); break;
+                    case "h2": turn(sb, e.optString(1), b == null ? "" : b.fieldSummary()); break;
                     case "m": message(sb, e.optString(1)); break;
                     case "chat": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), false); break;
                     case "emote": chat(sb, e.optString(1), e.optString(2), e.optString(3), e.optString(4), true); break;
@@ -75,7 +79,7 @@ final class PsLog {
      * An arrow drawn at the middle of the digits' height. The "→" character itself sits lower than that in
      * the system font, so beside numbers it looked off centre.
      */
-    private static final class Arrow extends android.text.style.ReplacementSpan {
+    static final class Arrow extends android.text.style.ReplacementSpan {
         @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) {
             return Math.round(p.getTextSize() * 1.05f);
         }
@@ -100,15 +104,20 @@ final class PsLog {
     }
 
     /** &lt;h2 class="battle-history"&gt;Turn 7&lt;/h2&gt; after a 6px spacer. */
-    private static void turn(SpannableStringBuilder sb, String text) {
+    static void turn(SpannableStringBuilder sb, String text, String extra) {
         int s = sb.length();
         sb.append(text);
+        if (extra != null && !extra.isEmpty()) { // what is up on the field as the turn starts, smaller and plain
+            int x = sb.length();
+            sb.append("    ").append(extra);
+            sb.setSpan(new RelativeSizeSpan(0.9f), x, sb.length(), X);
+        }
         int e = sb.length();
         sb.append('\n');
         sb.setSpan(new Band(), s, e + 1, X);
         sb.setSpan(new LeadingMarginSpan.Standard(dp(8)), s, e + 1, X);
         sb.setSpan(new RelativeSizeSpan(0.92f), s, e, X);
-        sb.setSpan(new StyleSpan(Typeface.BOLD), s, e, X);
+        sb.setSpan(new StyleSpan(Typeface.BOLD), s, s + text.length(), X);
         sb.setSpan(new ForegroundColorSpan(0xFF9AA3AE), s, e, X);
     }
 
@@ -124,6 +133,147 @@ final class PsLog {
             int e = sb.length();
             sb.append('\n');
             if (small && e > s) sb.setSpan(new RelativeSizeSpan(SMALL), s, e, X);
+            if (ctx != null && e > s) colour(sb, s, e, small);
+        }
+    }
+
+    // ---- colour on Showdown's wording (the default log): nothing is reworded ----
+    static final int ME = 0xFF8FB8FF, FOE = 0xFFFF9D96, GOOD = 0xFF5FD98A, BAD = 0xFFF0655C, WARN = 0xFFFFD34D, DIM = 0xFF8D96A6;
+    private static Battle ctx;
+    private static final java.util.regex.Pattern USED = java.util.regex.Pattern.compile(" used ([^!]+)!"),
+            LOST = java.util.regex.Pattern.compile("lost (\\d+(\\.\\d+)?%)"),
+            STAT = java.util.regex.Pattern.compile("\\b(rose|fell)( sharply| harshly| drastically| severely)?\\b");
+
+    /**
+     * Your Pokémon blue and the foe's red, the move in its type colour, the result lines indented under it,
+     * and the words that carry the outcome (effectiveness, the damage figure, rose / fell, fainted) coloured.
+     */
+    private static void colour(SpannableStringBuilder sb, int s, int e, boolean small) {
+        String t = sb.subSequence(s, e).toString();
+        if (small) sb.setSpan(new LeadingMarginSpan.Standard(dp(12)), s, e, X);
+        java.util.Set<String> names = new java.util.TreeSet<>((a, b2) -> a.length() != b2.length() ? b2.length() - a.length() : a.compareTo(b2));
+        for (Battle.Side sd : new Battle.Side[]{ctx.p1, ctx.p2}) for (Battle.Mon m : sd.team.values()) {
+            if (m.name != null && m.name.length() > 1) names.add(m.name);
+            if (m.species != null && m.species.length() > 1) names.add(m.species);
+        }
+        // "Alice sent out Beedrill!" and "Alice withdrew Beedrill!" name the other player's Pokémon without "opposing".
+        String myName = ctx.mine().name;
+        boolean theirs = (t.contains(" sent out ") || t.contains(" withdrew ")) && (myName.isEmpty() || !t.startsWith(myName + " "));
+        boolean[] done = new boolean[t.length()];
+        for (String n : names) {
+            for (int i = t.indexOf(n); i >= 0; i = t.indexOf(n, i + n.length())) {
+                int end = i + n.length();
+                if (done[i] || (i > 0 && Character.isLetterOrDigit(t.charAt(i - 1))) || (end < t.length() && Character.isLetterOrDigit(t.charAt(end)))) continue;
+                String before = t.substring(Math.max(0, i - 9), i).toLowerCase(java.util.Locale.ROOT);
+                sb.setSpan(new ForegroundColorSpan(theirs || before.endsWith("opposing ") ? FOE : ME), s + i, s + end, X);
+                sb.setSpan(new StyleSpan(Typeface.BOLD), s + i, s + end, X);
+                for (int k = i; k < end; k++) done[k] = true;
+            }
+        }
+        java.util.regex.Matcher m = USED.matcher(t);
+        if (!small && m.find()) {
+            Dex.Move mv = Dex.move(Login.toId(m.group(1)), ctx.formatId().contains("champions"));
+            if (mv != null) sb.setSpan(new Chip(Views.darken(Dex.typeColor(mv.type), 0.78f), 0xFFFFFFFF, true), s + m.start(1), s + m.end(1), X);
+        }
+        boolean foeLine = t.toLowerCase(java.util.Locale.ROOT).contains("opposing ");
+        m = LOST.matcher(t);
+        if (m.find()) span(sb, s + m.start(1), s + m.end(1), foeLine ? GOOD : BAD);
+        m = STAT.matcher(t);
+        if (m.find()) span(sb, s + m.start(), s + m.end(), m.group(1).equals("rose") ? GOOD : BAD);
+        word(sb, s, t, "It's super effective", GOOD);
+        word(sb, s, t, "It's not very effective", BAD);
+        word(sb, s, t, "A critical hit", WARN);
+        word(sb, s, t, "fainted", BAD);
+        word(sb, s, t, "avoided the attack", WARN);
+        word(sb, s, t, "But it failed", WARN);
+    }
+
+    private static void word(SpannableStringBuilder sb, int s, String t, String w, int color) {
+        int i = t.indexOf(w);
+        if (i >= 0) span(sb, s + i, s + i + w.length(), color);
+    }
+
+    private static void span(SpannableStringBuilder sb, int a, int b, int color) {
+        sb.setSpan(new ForegroundColorSpan(color), a, b, X);
+        sb.setSpan(new StyleSpan(Typeface.BOLD), a, b, X);
+    }
+
+    /** Text on a rounded fill: a move in its type colour, or a small tag ("2×", "Atk ▼1", "BRN"). */
+    static final class Chip extends android.text.style.ReplacementSpan {
+        private final int bg, fg;
+        private final boolean bold;
+        Chip(int bg, int fg, boolean bold) { this.bg = bg; this.fg = fg; this.bold = bold; }
+        private Paint tp(Paint p) {
+            Paint q = new Paint(p);
+            q.setFakeBoldText(false);
+            q.setTypeface(Typeface.create(Typeface.DEFAULT, bold ? Typeface.BOLD : Typeface.NORMAL));
+            q.setTextSize(p.getTextSize() * 0.92f);
+            return q;
+        }
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) {
+            return Math.round(tp(p).measureText(t, s, e) + p.getTextSize() * 0.7f);
+        }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            Paint q = tp(p);
+            float pad = p.getTextSize() * 0.35f, w = q.measureText(t, s, e) + 2 * pad;
+            Paint.FontMetrics fm = q.getFontMetrics();
+            q.setColor(bg);
+            q.setStyle(Paint.Style.FILL);
+            c.drawRoundRect(x, y + fm.ascent * 0.98f, x + w, y + fm.descent * 0.9f, pad * 0.9f, pad * 0.9f, q);
+            q.setColor(fg);
+            c.drawText(t, s, e, x + pad, y, q);
+        }
+    }
+
+    /** A small HP bar in the line: green, yellow under half, red under a fifth. */
+    static final class Bar extends android.text.style.ReplacementSpan {
+        private final float frac;
+        Bar(float frac) { this.frac = Math.max(0, Math.min(1, frac)); }
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) { return Math.round(p.getTextSize() * 2.6f); }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("0", 0, 1, r);
+            float w = p.getTextSize() * 2.3f, h = p.getTextSize() * 0.36f, mid = y - r.height() / 2f, x0 = x + p.getTextSize() * 0.15f;
+            Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+            q.setColor(0xFF39414F);
+            c.drawRoundRect(x0, mid - h / 2, x0 + w, mid + h / 2, h / 2, h / 2, q);
+            if (frac > 0) {
+                q.setColor(frac > 0.5f ? GOOD : frac > 0.2f ? 0xFFE0B030 : BAD);
+                c.drawRoundRect(x0, mid - h / 2, x0 + Math.max(h, w * frac), mid + h / 2, h / 2, h / 2, q);
+            }
+        }
+    }
+
+    /** The dot that opens an action line, in the side's colour. */
+    static final class Dot extends android.text.style.ReplacementSpan {
+        private final int color;
+        Dot(int color) { this.color = color; }
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) { return Math.round(p.getTextSize() * 0.95f); }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("0", 0, 1, r);
+            Paint q = new Paint(Paint.ANTI_ALIAS_FLAG);
+            q.setColor(color);
+            c.drawCircle(x + p.getTextSize() * 0.32f, y - r.height() / 2f, p.getTextSize() * 0.26f, q);
+        }
+    }
+
+    /** Two arrows, one each way: a switch (drawn, like the single arrow, so it sits on the text's middle). */
+    static final class Swap extends android.text.style.ReplacementSpan {
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) { return Math.round(p.getTextSize() * 1.1f); }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("0", 0, 1, r);
+            float w = p.getTextSize() * 1.1f, mid = y - r.height() / 2f, gap = p.getTextSize() * 0.2f, head = p.getTextSize() * 0.17f;
+            float x0 = x + w * 0.1f, x1 = x + w * 0.9f;
+            Paint q = new Paint(p);
+            q.setStyle(Paint.Style.STROKE);
+            q.setStrokeWidth(Math.max(1f, p.getTextSize() * 0.08f));
+            q.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(x0, mid - gap, x1, mid - gap, q);
+            c.drawLine(x1, mid - gap, x1 - head, mid - gap - head, q);
+            c.drawLine(x0, mid + gap, x1, mid + gap, q);
+            c.drawLine(x0, mid + gap, x0 + head, mid + gap + head, q);
         }
     }
 
