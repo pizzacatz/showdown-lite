@@ -2769,12 +2769,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout link = Emerald.hrow(this);
         link.setGravity(Gravity.CENTER);
         link.setBackground(Emerald.rowRipple());
-        link.addView(Views.text(this, "Edit teams", 14.5f, ink, true));
+        link.addView(Views.text(this, "Edit team", 14.5f, ink, true));
         ImageView ch = Views.chevron(this, ink);
         link.addView(ch, new LinearLayout.LayoutParams(dp(18), dp(18)));
         link.setClickable(true);
-        link.setContentDescription("Edit teams: opens the Teams page");
-        link.setOnClickListener(v -> { if (dlg[0] != null) dlg[0].dismiss(); go(M_TEAMS); });
+        // Straight to the editor of the team in use (the one marked in the list); the Teams tab has the rest.
+        boolean has = inUse >= 0 && inUse < list.size();
+        link.setContentDescription(has ? "Edit team: opens " + list.get(inUse).name + " in the editor" : "Edit team");
+        link.setOnClickListener(v -> {
+            if (dlg[0] != null) dlg[0].dismiss();
+            if (has) startEdit(inUse, list.get(inUse).name, list.get(inUse).text); else go(M_TEAMS);
+        });
         box.addView(link, new LinearLayout.LayoutParams(-1, dp(48)));
         dlg[0] = new Sheet(this).setTitle("Choose a team").setView(box).show();
     }

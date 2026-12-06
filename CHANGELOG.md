@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.61.1
+
+- Choosing a team on Home: the link under the list is now "Edit team" and opens the team in use straight in its editor, instead of going to the Teams page.
+
 ## 0.61.0
 
 - Reports is split into four views, each a screen or two long, in place of one page of eight screens: Summary (record, win rate over time, why you lost, by team, versions), Your team (your Pokémon, leads, back pairs, moves), Opponents (opposing Pokémon, leads, moves) and Sets.
