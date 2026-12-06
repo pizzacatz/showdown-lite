@@ -131,6 +131,17 @@ final class ReplayFiles {
     }
 
     /** Builds the replay file the same way Showdown's client does (createReplayFile). */
+    /**
+     * A battle's lines without a doubled opening. Files saved before 0.63.3 hold everything up to a reconnect
+     * twice, because the server sent the log again and both copies were kept. The second copy is the whole
+     * battle so far, so the lines from the last |gametype| on are the battle; a log has that line once.
+     */
+    static List<String> whole(List<String> lines) {
+        int n = 0, at = -1;
+        for (int i = 0; i < lines.size(); i++) if (lines.get(i).startsWith("|gametype|")) { n++; at = i; }
+        return n < 2 ? lines : new ArrayList<>(lines.subList(at, lines.size()));
+    }
+
     static String html(Battle b, List<String> raw) {
         StringBuilder log = new StringBuilder();
         for (int i = 0; i < raw.size(); i++) {

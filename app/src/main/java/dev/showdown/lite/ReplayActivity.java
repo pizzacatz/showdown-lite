@@ -358,6 +358,14 @@ public final class ReplayActivity extends Activity {
             else if (l.startsWith("|player|p1|") && l.length() > 11) p1 = l.substring(11).split("\\|")[0];
             else if (l.startsWith("|player|p2|") && l.length() > 11) p2 = l.substring(11).split("\\|")[0];
         }
+        List<String> whole = ReplayFiles.whole(lines);
+        if (whole != lines) { // the opening was saved twice (a reconnect, before 0.63.3): play the battle once
+            List<String> keep = new ArrayList<>(whole);
+            lines.clear();
+            lines.addAll(keep);
+            totalTurns = 0;
+            for (String l : lines) if (l.startsWith("|turn|")) totalTurns++;
+        }
         addMissingWin(p1, p2);
         String meId = Login.toId(me());
         if (!meId.isEmpty() && meId.equals(Login.toId(p2))) view = "p2"; // your side at the bottom

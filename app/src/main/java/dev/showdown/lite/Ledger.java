@@ -49,6 +49,7 @@ final class Ledger {
     }
 
     static Scan scan(Iterable<String> lines) {
+        if (lines instanceof List) lines = ReplayFiles.whole((List<String>) lines); // an old file with its opening saved twice is read once
         Scan sc = new Scan();
         Map<String, String> species = new HashMap<>();
         for (String l : lines) {

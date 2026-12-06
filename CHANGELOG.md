@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.4
+
+- Replays saved before 0.63.3 from a battle where you reconnected hold the start of the battle twice. The replay viewer now plays such a file once, and Reports reads its moves once.
+
 ## 0.63.3
 
 - The start of the battle log no longer appears twice. When the connection drops and comes back, the server sends the battle's whole log again; the app added it on top of what it already had, so everything up to that moment showed twice (at team preview, that is the format and "Rated battle"). The battle is now started over from the log the server sends, which also stops knockouts and switches from being counted twice after a reconnect. No second "battle found" alert is given.
