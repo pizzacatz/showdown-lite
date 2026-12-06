@@ -221,10 +221,12 @@ function psText(lines, me) {
         case 'raw': case 'html': e = ['m', htmlText(a[1])]; break;
         case 'error': e = ['err', a[1]]; break;
         case 'bigerror': e = ['err', a[1]]; break;
-        case 'inactive': case 'inactiveoff': e = ['timer', a[1]]; break;
+        // The timer being turned on is not news during a battle (its clock is at the top); the countdown warnings stay.
+        case 'inactive': if (!/^Battle timer is ON|also wants the timer to be on/.test(a[1] || '')) e = ['timer', a[1]]; break;
+        case 'inactiveoff': e = ['timer', a[1]]; break;
         case 'tier': e = ['m', '  Format:\n**' + a[1] + '**']; break;
         case 'rated': e = ['m', '**' + (a[1] || 'Rated battle') + '**']; break;
-        case 'rule': { var r = a[1].split(': '); e = ['m', '  ' + r[0] + (r[1] ? ': ' + r[1] : '')]; break; }
+        case 'rule': break; // the format's clauses are the same every battle: left out of the log
         case 'turn': {
           var tt = (TP.parseArgs(['turn', a[1]], {}, true) || '').trim();
           TP.curLineSection = 'break';

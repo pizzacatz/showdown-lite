@@ -31,6 +31,8 @@ final class PsLog {
 
     /** "Name has 30 seconds left." and "Time left: 150 sec this turn | …". */
     static final java.util.regex.Pattern COUNTDOWN = java.util.regex.Pattern.compile("( has \\d+ seconds left)|(^Time left: )");
+    /** The timer being turned on, or the other player asking for it too: not shown in the log (the clock is at the top). */
+    static final java.util.regex.Pattern TIMER_ON = java.util.regex.Pattern.compile("^Battle timer is ON|also wants the timer to be on");
 
     private PsLog() { }
 

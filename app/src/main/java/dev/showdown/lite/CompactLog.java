@@ -418,7 +418,7 @@ final class CompactLog {
             case "-hint": note("(" + p + ")"); break;
             case "error": case "bigerror": { newLine(); int s = mark(); out.append(p); color(s, PsLog.BAD, false); break; }
             case "inactive": case "inactiveoff":
-                if (!PsLog.COUNTDOWN.matcher(p).find()) note(p.startsWith("Battle timer is ON") ? "Timer on" : p);
+                if (!PsLog.COUNTDOWN.matcher(p).find() && !PsLog.TIMER_ON.matcher(p).find()) note(p);
                 break;
             case "tier": note("Format: " + p); break;
             default: break;

@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.2
+
+- The battle log leaves out two things that are the same every battle: the format's clauses ("Species Clause…", "Item Clause…") and the notice that the timer was turned on, including the other player asking for it too. The clock is still at the top, and the warnings that time is running low stay in the log. The same in the compact log and the replay viewer.
+
 ## 0.63.1
 
 - Team sheet over the scene: when the sheet is shorter than the scene it now covers all of it with its rows in the middle, instead of sitting at the top with a strip of scene showing underneath.
