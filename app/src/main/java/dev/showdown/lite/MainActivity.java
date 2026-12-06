@@ -422,7 +422,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         connect(); // the connection dot shows this; no chat line
     }
 
-    @Override public void onOpen() { main.post(() -> { connected = true; reconnectDelay = 1000; refreshStatus(); }); }
+    @Override public void onOpen() { main.post(() -> { connected = true; connectedAt = System.currentTimeMillis(); roomsSeen.clear(); roomsAsked.clear(); reconnectDelay = 1000; refreshStatus(); }); }
 
     @Override public void onMessage(String text) { main.post(() -> handleMessage(text)); }
 
@@ -440,9 +440,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         });
     }
 
+    /**
+     * The server takes one message every 600 ms and holds at most five more; a sixth is thrown away with "you've
+     * been typing too quickly", even if it was your move. sendAt is when the server will have got through
+     * everything sent so far. A burst that would leave more than three waiting there is held back here instead,
+     * in order, so nothing is ever dropped. (Only touched on the send thread.)
+     */
+    private long sendAt;
+
     private void send(String msg) {
         WebSocket w = ws;
         sendQ.execute(() -> {
+            long now = System.currentTimeMillis(), wait = sendAt - now - 3 * 600;
+            if (wait > 0) { try { Thread.sleep(Math.min(wait, 6000)); } catch (InterruptedException ignored) { } now = System.currentTimeMillis(); }
+            sendAt = Math.max(now, sendAt) + 600;
             try { w.send(msg); } catch (IOException e) { main.post(() -> notice("Not connected yet. The dot turns green when it is.")); }
         });
     }
@@ -452,6 +463,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int start = 0;
         String room = "";
         if (lines.length > 0 && lines[0].startsWith(">")) { room = lines[0].substring(1).trim(); start = 1; }
+        if (room.startsWith("battle-") || room.startsWith("game-")) {
+            if (lines.length > start && lines[start].startsWith("|deinit")) { roomsSeen.remove(room); roomsAsked.remove(room); } else roomsSeen.add(room);
+        }
         if (room.startsWith("battle-")) { onBattleMessage(room, lines, start); return; }
         if (room.startsWith("game-bestof")) { onBestOfMessage(room, lines, start); return; }
         for (int i = start; i < lines.length; i++) onGlobal(lines[i]);
@@ -506,6 +520,24 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private boolean setOver(Battle b) { return b.seriesOver() || (b.ended && b.bestOfRoom != null && boEnded.containsKey(b.bestOfRoom)); }
 
+    /** Game rooms this connection has heard from (the server puts you in your own games), and ones already asked for. */
+    private final java.util.Set<String> roomsSeen = new java.util.HashSet<>(), roomsAsked = new java.util.HashSet<>();
+
+    /**
+     * Joins one of your games the server lists, once, and only if it hasn't put you in it itself. It does that
+     * when a game starts, so asking again was a wasted message every time the list changed: in a best-of-three
+     * those added up between games and the server began refusing messages.
+     */
+    private void joinGame(String room) {
+        if (roomsSeen.contains(room) || !roomsAsked.add(room)) return;
+        // Just connected: rejoin at once. Otherwise give the server a moment to bring the room itself.
+        boolean fresh = System.currentTimeMillis() - connectedAt < 5000;
+        if (fresh) { send("|/join " + room); return; }
+        main.postDelayed(() -> { if (!destroyed && connected && !roomsSeen.contains(room)) send("|/join " + room); }, 1200);
+    }
+
+    private long connectedAt;
+
     private void onGlobal(String line) {
         if (line.startsWith("|challstr|")) {
             challstr = line.substring(10);
@@ -535,7 +567,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 JSONObject games = o.optJSONObject("games");
                 if (games != null) for (Iterator<String> it = games.keys(); it.hasNext(); ) {
                     String room = it.next();
-                    if (battle == null || battle.ended) send("|/join " + room);
+                    if (battle == null || battle.ended) joinGame(room);
                 }
             } catch (Exception ignored) { }
             refresh();
@@ -2037,8 +2069,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setContentDescription("Battle menu");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
             topBtn.setOnClickListener(v -> {
-                new Sheet(this).setItems(new String[]{"Options", "Forfeit"}, (d, i) -> {
+                LinearLayout sheet = battle == null ? null : sheetList(battle.foe(), true);
+                new Sheet(this).setItems(sheet == null ? new String[]{"Options", "Forfeit"} : new String[]{"Options", "Their team sheet", "Forfeit"}, (d, i) -> {
                     if (i == 0) { openFormats(); return; }
+                    if (sheet != null && i == 1) { new Sheet(this).setTitle(battle.foe().name + "'s team sheet").setView(sheet).show(); return; }
                     new Sheet(this).setTitle("Forfeit this battle?").setMessage("You lose the battle.")
                             .setPositiveButton("Forfeit", (d2, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
                             .setNegativeButton("Cancel", null).show();
@@ -5723,6 +5757,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int total = mons.length();
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
+        addSheetCard(battle.foe());
         renderPlanAtPreview(req, mons, pick);
         if (pick == 0) {
             prompt("Choose your lead");
@@ -5837,6 +5872,70 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (id.equals("freezedry")) { for (String t : types) if ("Water".equals(t)) e *= 4; }
         else if (id.equals("flyingpress")) e *= Dex.effectiveness("Flying", types);
         return e;
+    }
+
+    /** A side's open team sheet: a row per Pokémon with its item, ability and moves, all on show at once. Null when none was shown. */
+    private LinearLayout sheetList(Battle.Side sd, boolean inSheet) {
+        if (sd.sheet.isEmpty()) return null;
+        int ink = inSheet ? Emerald.TTL : C_TEXT, dim = inSheet ? Emerald.DIM : C_DIM; // a bottom sheet follows the theme; the battle screen is always dark
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        for (Battle.Shown m : sd.sheet) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView iv = new ImageView(this);
+            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+            Icons.load(iv, m.species);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(40), dp(34));
+            ip.rightMargin = dp(8);
+            row.addView(iv, ip);
+            LinearLayout tx = new LinearLayout(this);
+            tx.setOrientation(LinearLayout.VERTICAL);
+            SpannableStringBuilder l1 = new SpannableStringBuilder(m.species);
+            l1.setSpan(new StyleSpan(android.graphics.Typeface.BOLD), 0, l1.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            String item = sheetName(m.item, 0), abil = sheetName(m.ability, 1);
+            int s0 = l1.length();
+            l1.append("  ").append(item.isEmpty() ? "No item" : item).append(abil.isEmpty() ? "" : "  ·  " + abil);
+            l1.setSpan(new android.text.style.ForegroundColorSpan(dim), s0, l1.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            TextView t1 = Views.text(this, "", 13.5f, ink, false);
+            t1.setText(l1);
+            tx.addView(t1); // wraps: nothing on a sheet is cut off
+            List<String> mv = new ArrayList<>();
+            for (String x : m.moves) mv.add(sheetName(x, 2));
+            TextView t2 = Views.text(this, String.join("  ·  ", mv), 12.5f, ink, false);
+            tx.addView(t2, Views.full(-1, 1));
+            row.addView(tx, new LinearLayout.LayoutParams(0, -2, 1));
+            col.addView(row, Views.full(-1, col.getChildCount() == 0 ? 0 : 7));
+        }
+        return col;
+    }
+
+    /** A sheet's squashed name ("FocusSash") as it is written: looked up, else split at its capitals. kind: 0 item, 1 ability, 2 move. */
+    private static String sheetName(String raw, int kind) {
+        if (raw == null || raw.isEmpty()) return "";
+        String id = Login.toId(raw);
+        String n = kind == 0 ? Dex.itemName(id) : kind == 1 ? Dex.abilityName(id) : Dex.moveName(id);
+        return n != null && !n.equals(id) && !n.equals(raw) ? n : raw.replaceAll("(?<=[a-z])(?=[A-Z])", " ");
+    }
+
+    /** Team preview: the other side's team sheet in a card above your picks (tap its title to fold it away). */
+    private void addSheetCard(Battle.Side foe) {
+        boolean open = opt("otsOpen", true);
+        LinearLayout list = sheetList(foe, false);
+        if (list == null) return;
+        LinearLayout card = new LinearLayout(this);
+        card.setOrientation(LinearLayout.VERTICAL);
+        card.setBackground(Views.round(C_BTN, 12));
+        card.setPadding(dp(12), dp(4), dp(12), dp(open ? 10 : 4));
+        LinearLayout head = new LinearLayout(this);
+        head.setGravity(Gravity.CENTER_VERTICAL);
+        head.addView(Views.text(this, (foe.name.isEmpty() ? "Their" : foe.name + "'s") + " team sheet", 13.5f, C_TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(Views.text(this, open ? "Hide" : "Show", 13, C_DIM, true));
+        head.setMinimumHeight(dp(36));
+        head.setOnClickListener(v -> { prefs.edit().putBoolean("otsOpen", !open).apply(); refresh(); });
+        card.addView(head);
+        if (open) card.addView(list);
+        controls.addView(card, Views.full(-1, 6));
     }
 
     private void prompt(String s) {

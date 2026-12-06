@@ -33,6 +33,12 @@ final class Battle {
         }
     }
 
+    /** One Pokémon of an open team sheet, as the server shows it: names are squashed ("FocusSash"), stats are left out. */
+    static final class Shown {
+        String species = "", item = "", ability = "", nature = "";
+        final List<String> moves = new ArrayList<>();
+    }
+
     static final class Side {
         String id, name = "";
         final Mon[] active = new Mon[3]; // slot a/b/c
@@ -43,6 +49,7 @@ final class Battle {
         final List<String> leads = new ArrayList<>();   // species on the field when turn 1 began
         final List<String> picked = new ArrayList<>();  // your own side: the Pokémon the game says you are playing with
         final List<String> onField = new ArrayList<>(); // your own side: the ones the game says are on the field now
+        final List<Shown> sheet = new ArrayList<>();    // this side's open team sheet, when the format shows them
 
         Mon mon(String name) {
             Mon m = team.get(name);
@@ -389,6 +396,23 @@ final class Battle {
                     }
                     log.line("Turn " + turn, K_TURN);
                     break;
+                case "showteam": { // |showteam|p2|<packed team>: name|species|item|ability|moves|nature|…, Pokémon split by ]
+                    Side sd = side(a[1]);
+                    sd.sheet.clear();
+                    int at = line.indexOf('|', 10);
+                    if (at > 0) for (String mon : line.substring(at + 1).split("\\]")) {
+                        String[] f = mon.split("\\|", -1);
+                        if (f.length < 5 || f[0].isEmpty()) continue;
+                        Shown x = new Shown();
+                        x.species = f[1].isEmpty() ? f[0] : f[1];
+                        x.item = f[2];
+                        x.ability = f[3];
+                        for (String mv : f[4].split(",")) if (!mv.isEmpty()) x.moves.add(mv);
+                        if (f.length > 5) x.nature = f[5];
+                        sd.sheet.add(x);
+                    }
+                    break;
+                }
                 case "poke": // team preview
                     side(a[1]).preview.add(a[2].split(",")[0]);
                     break;
