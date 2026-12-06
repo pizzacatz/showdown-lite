@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.60.0
+
+- Five tabs: Battle, Teams, History, Reports, More. Reports is now one tap from anywhere, and Game plans is a button at the top of Reports instead of a row in History.
+- New tab icons: a Poké Ball for Battle, a table for Teams, bars for Reports.
+- Review your losses. A lost battle asks "Why did you lose?" with one tap for Lead, Misplay, Matchup, Luck or Timer: on the screen when the battle ends, on its card in History, and when you hold a card (with the note). History has a "To review" filter for losses not yet reviewed, and Reports has a "Why you lost" section that adds the reasons up for the battles in view.
+- Replays: a "Key turn" button goes to the turn the battle was decided on, which is the first turn after which the winner had more Pokémon left and never gave the lead back. It is hidden when there is no such turn (a forfeit from an even position, a tie).
+- The record on a team's card (Home, Teams, the team editor) goes by the team itself, so a renamed team keeps its record.
+
 ## 0.59.0
 
 - The phone vibrates with two short pulses when a battle of yours starts, so you can look away while searching. On by default; the switch is next to "Alert sound" in Options, and the Vibration switch turns it off with everything else.

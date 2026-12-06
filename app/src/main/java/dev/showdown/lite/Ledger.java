@@ -485,6 +485,14 @@ final class Ledger {
 
     // ------------------------------------------------------------------ filters
 
+    /** The reasons a loss can be put down to when you review it: {key kept with the battle, words shown}. */
+    static final String[][] WHY = {{"lead", "Lead"}, {"misplay", "Misplay"}, {"matchup", "Matchup"}, {"luck", "Luck"}, {"timer", "Timer"}};
+
+    static String whyName(String key) {
+        for (String[] w : WHY) if (w[0].equals(key)) return w[1];
+        return "";
+    }
+
     static final class Filter {
         String format = "", vs = "";
         String team = ""; // a team's permanent id (see teamKey); "" for any

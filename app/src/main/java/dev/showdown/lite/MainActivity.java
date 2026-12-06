@@ -319,7 +319,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
         if (battle == null && homeMode != M_HOME) {
-            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS || homeMode == M_REPORTS || homeMode == M_PLANS ? M_HISTORY : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME);
+            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS ? M_HISTORY : homeMode == M_PLANS ? M_REPORTS : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME);
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -2114,15 +2114,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         updateNav();
     }
 
-    /** The bottom tabs: Battle, Teams, History, More. */
+    /** The bottom tabs: Battle, Teams, History, Reports, More. */
     private void updateNav() {
-        boolean top = homeMode == M_HOME || homeMode == M_TEAMS || homeMode == M_HISTORY || homeMode == M_MORE;
+        boolean top = homeMode == M_HOME || homeMode == M_TEAMS || homeMode == M_HISTORY || homeMode == M_REPORTS || homeMode == M_MORE;
         navBar.setVisibility(top ? View.VISIBLE : View.GONE);
         navBar.removeAllViews();
         if (!top) return;
         navBar.addView(navButton(R.drawable.ic_battle, "Battle", homeMode == M_HOME, v -> go(M_HOME)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_teams, "Teams", homeMode == M_TEAMS, v -> go(M_TEAMS)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_history, "History", homeMode == M_HISTORY, v -> go(M_HISTORY)), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_reports, "Reports", homeMode == M_REPORTS, v -> go(M_REPORTS)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_more, "More", homeMode == M_MORE, v -> go(M_MORE)), Views.weight(1));
     }
 
@@ -2481,7 +2482,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      */
     private void pageHeader(String title, String value, View extra) {
         boolean pushed = homeMode == M_EDIT || homeMode == M_SET || homeMode == M_ACCOUNT || homeMode == M_CARD
-                || homeMode == M_REPLAYS || homeMode == M_CHALLENGE || homeMode == M_REPORTS || homeMode == M_PLANS || homeMode == M_PLAN;
+                || homeMode == M_REPLAYS || homeMode == M_CHALLENGE || homeMode == M_PLANS || homeMode == M_PLAN;
         int ink = Emerald.dark ? Emerald.TTL : Emerald.NAVY;
         LinearLayout h = Emerald.hrow(this);
         h.setMinimumHeight(dp(48));
@@ -2650,7 +2651,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (right != null) top.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26)));
         w.addView(top, Views.full(34, 0));
         w.addView(iconRow(t.sets(), 6), Views.full(46, 2));
-        int[] rec = teamRecords.get(t.name);
+        int[] rec = teamRecords.get(t.id);
         TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games with this team yet", 12.5f);
         if (!edit) { w.addView(rc, Views.full(-1, 4)); return w; }
         // On the Teams page the card says where a tap leads.
@@ -2721,7 +2722,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout top = Emerald.hrow(this);
             TextView nm = Views.text(this, t.name, 15.5f, Emerald.TTL, true);
             top.addView(nm, new LinearLayout.LayoutParams(-2, -2, 0));
-            int[] rec = teamRecords.get(t.name);
+            int[] rec = teamRecords.get(t.id);
             TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games yet", 12);
             rc.setSingleLine(true);
             rc.setPadding(dp(8), 0, 0, 0);
@@ -2973,7 +2974,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 }
             }
         }
-        int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).name) : null;
+        int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).id) : null;
         if (rec != null) homeCol.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 2));
 
         // Pokémon: one card each, plus Add
@@ -3658,7 +3659,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private int histResult = 0;
 
     /** A row of filter chips (like the pickers' sort chips); onPick gets the chosen index. */
-    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) {
+    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) { return chipRow(names, sel, onPick, 12, 8); }
+
+    /** padDp and gapDp: the five reasons for a loss are set a little closer so the last one isn't cut off. */
+    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick, int padDp, int gapDp) {
         LinearLayout row = Emerald.hrow(this);
         for (int i = 0; i < names.size(); i++) {
             int ix = i;
@@ -3667,13 +3671,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int acc = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
             TextView t = Views.text(this, names.get(i), 13, on ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
             t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(12), 0, dp(12), 0);
+            t.setPadding(dp(padDp), 0, dp(padDp), 0);
             GradientDrawable cg = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16);
             if (on) cg.setStroke(dp(1), acc);
             t.setBackground(cg);
             t.setOnClickListener(v -> onPick.accept(ix));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(32));
-            if (i > 0) p.leftMargin = dp(8);
+            if (i > 0) p.leftMargin = dp(gapDp);
             row.addView(t, p);
         }
         android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
@@ -3754,12 +3758,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addWin(ew, 12);
         }
 
-        // Everything else the battles can tell you is on its own pages.
-        LinearLayout links = groupCard();
-        addRow(links, listRow("Reports", "Usage, leads, matchups, sets and moves", "", v -> go(M_REPORTS)));
-        addRow(links, listRow("Game plans", "Plans against the teams you keep facing", "", v -> go(M_PLANS)));
-        addWin(links, 12);
-
         // Battles, newest first: a search box and All / Won / Lost above them, as in Saved replay files
         homeCol.addView(Emerald.label(this, "Battles"), Views.full(-1, 18));
         EditText hq = field("Search: player, Pokémon, team or format", false);
@@ -3773,7 +3771,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean anyTeams = false;
         for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
-            TextView key = Emerald.dim(this, "Behind an icon: a filled tile led, an outlined tile came in later, no tile stayed on the bench. Hold a battle to add a note.", 12);
+            TextView key = Emerald.dim(this, "Behind an icon: a filled tile led, an outlined tile came in later, no tile stayed on the bench. Hold a battle to review it: why you lost, and a note.", 12);
             key.setSingleLine(false);
             key.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(key, Views.full(-1, 6));
@@ -3835,20 +3833,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 bw.addView(nt, Views.full(-1, 6));
             }
             bw.setClickable(true);
-            // A tap opens the replay; holding offers a note of your own.
-            Runnable note = () -> {
-                EditText f = field("What happened, what to change", false);
-                f.setSingleLine(false);
-                f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-                f.setPadding(dp(12), dp(10), dp(12), dp(10));
-                f.setText(e.note);
-                new Sheet(this).setTitle("Note on this battle").setView(f).setPositiveButton("Save", (d, x) -> {
-                    e.note = f.getText().toString().trim();
-                    History.save(prefs, History.all(prefs));
-                    builtMode = -1;
-                    refresh();
-                }).setNegativeButton("Cancel", null).show();
-            };
+            // A tap opens the replay; holding reviews the battle: why you lost it, and a note of your own.
+            Runnable note = () -> reviewBattle(e);
+            if (e.result == 'L') { // a loss says what it was put down to, or asks
+                TextView wy = Views.text(this, e.why.isEmpty() ? "Why did you lose?" : "Lost to: " + Ledger.whyName(e.why).toLowerCase(java.util.Locale.ROOT),
+                        13, e.why.isEmpty() ? Emerald.VAL : Emerald.DIM, e.why.isEmpty());
+                wy.setPadding(0, dp(6), dp(12), dp(4));
+                wy.setOnClickListener(v -> note.run());
+                bw.addView(wy, new LinearLayout.LayoutParams(-2, -2));
+            }
             bw.setOnClickListener(v -> { if (hasReplay) openHistoryReplay(e); else note.run(); });
             bw.setOnLongClickListener(v -> { note.run(); return true; });
             return bw;
@@ -3858,6 +3851,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         java.util.function.IntPredicate match = i -> {
             char r = list.get(i).result;
             if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
+            if (histResult == 3 && !list.get(i).why.isEmpty()) return false; // To review: losses not yet put down to anything
             for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
             return true;
         };
@@ -3887,7 +3881,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Runnable[] drawChips = new Runnable[1];
         drawChips[0] = () -> {
             hChips.removeAllViews();
-            hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost"), histResult, ix -> {
+            hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost", "To review"), histResult, ix -> {
                 histResult = ix;
                 drawChips[0].run();
                 filter.run();
@@ -4011,6 +4005,42 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A filter pill: outlined and tinted when it narrows the report. */
+    /** Review a battle: for a loss, what it was down to (one tap, and tapping it again clears it), then a note. */
+    private void reviewBattle(History.E e) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        String[] why = {e.why};
+        if (e.result == 'L') {
+            box.addView(Emerald.dim(this, "Why did you lose?", 13));
+            LinearLayout chips = new LinearLayout(this);
+            box.addView(chips, Views.full(-2, 6));
+            List<String> names = new ArrayList<>();
+            for (String[] w : Ledger.WHY) names.add(w[1]);
+            Runnable[] draw = new Runnable[1];
+            draw[0] = () -> {
+                chips.removeAllViews();
+                int sel = -1;
+                for (int i = 0; i < Ledger.WHY.length; i++) if (Ledger.WHY[i][0].equals(why[0])) sel = i;
+                int was = sel;
+                chips.addView(chipRow(names, sel, ix -> { why[0] = ix == was ? "" : Ledger.WHY[ix][0]; draw[0].run(); }, 9, 6));
+            };
+            draw[0].run();
+        }
+        EditText f = field("What happened, what to change", false);
+        f.setSingleLine(false);
+        f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        f.setPadding(dp(12), dp(10), dp(12), dp(10));
+        f.setText(e.note);
+        box.addView(f, Views.full(-2, e.result == 'L' ? 12 : 0));
+        new Sheet(this).setTitle("Review this battle").setView(box).setPositiveButton("Save", (d, x) -> {
+            e.note = f.getText().toString().trim();
+            e.why = why[0];
+            History.save(prefs, History.all(prefs));
+            builtMode = -1;
+            refresh();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
     private TextView filterPill(String label, boolean on, View.OnClickListener l) {
         int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
         TextView t = Views.text(this, label + "  ▾", 13, on ? ink : Emerald.dark ? Emerald.TTL : Emerald.NAVY, on);
@@ -4065,7 +4095,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         repFilter.members = useCur ? curSix : null;
         if (useCur) repFilter.team = "";
         List<History.E> list = Ledger.filter(all, repFilter);
-        pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"));
+        TextView plansBtn = Views.text(this, "Game plans", 13.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
+        plansBtn.setGravity(Gravity.CENTER);
+        plansBtn.setPadding(dp(12), 0, dp(12), 0);
+        plansBtn.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
+        plansBtn.setOnClickListener(v -> go(M_PLANS));
+        pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"), plansBtn);
         if (all.isEmpty()) {
             TextView t = Views.text(this, "No battles yet. Reports fill in as you play.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
             homeCol.addView(t, Views.full(-1, 12));
@@ -4188,6 +4223,40 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 LinearLayout cw = section("chart", "Win rate over time", "Each point is the last " + win + " battles.");
                 cw.addView(new EloChart(this, a, "%", "Win rate over time, from " + a[0] + "% to " + a[a.length - 1] + "%", true), Views.full(130, 6));
                 addWin(cw, 12);
+            }
+        }
+
+        // ---- why you lost: your own reviews of the losses in view ----
+        {
+            int losses = 0, done = 0;
+            java.util.Map<String, Integer> by = new java.util.HashMap<>();
+            for (History.E e : list) {
+                if (e.result != 'L') continue;
+                losses++;
+                if (!e.why.isEmpty() && !Ledger.whyName(e.why).isEmpty()) { done++; by.merge(e.why, 1, Integer::sum); }
+            }
+            if (losses > 0) {
+                LinearLayout w = section("why", "Why you lost", done == 0 ? null : "From your own reviews of " + done + (done == 1 ? " loss." : " losses."));
+                List<String> keys = new ArrayList<>(by.keySet());
+                keys.sort((x, y) -> by.get(y) - by.get(x));
+                for (String k : keys) {
+                    LinearLayout row = Emerald.hrow(this);
+                    row.setMinimumHeight(dp(32));
+                    row.addView(Views.text(this, Ledger.whyName(k), 14.5f, Emerald.TTL, true), textWeight());
+                    int n = by.get(k);
+                    row.addView(Emerald.value(this, n + "  ·  " + Math.round(100f * n / done) + "%", 14));
+                    w.addView(row, Views.full(-1, 2));
+                }
+                int left = losses - done;
+                if (left > 0) {
+                    TextView go = Views.text(this, (done == 0 ? "None of these " + losses + (losses == 1 ? " loss is" : " losses are") + " reviewed yet. " : left + (left == 1 ? " loss" : " losses") + " not reviewed. ")
+                            + "Review them in History  ›", 13, Emerald.VAL, false);
+                    go.setSingleLine(false);
+                    go.setPadding(0, dp(6), 0, dp(4));
+                    go.setOnClickListener(v -> { histResult = 3; builtMode = -1; go(M_HISTORY); });
+                    w.addView(go, Views.full(-1, 2));
+                }
+                addWin(w, 12);
             }
         }
 
@@ -5124,6 +5193,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     lastFormat = f;
                     send("|/challenge " + opp + ", " + f);
                 });
+            }
+            // A loss can be put down to something while it is fresh: one tap, kept with the battle in History.
+            History.E lost = player ? History.find(prefs, battle.room) : null;
+            if (lost != null && lost.result == 'L') {
+                TextView q = Views.text(this, "Why did you lose?", 13, C_DIM, false);
+                controls.addView(q, Views.full(-1, 8));
+                List<String> names = new ArrayList<>();
+                int sel = -1;
+                for (int i = 0; i < Ledger.WHY.length; i++) { names.add(Ledger.WHY[i][1]); if (Ledger.WHY[i][0].equals(lost.why)) sel = i; }
+                int was = sel;
+                controls.addView(chipRow(names, sel, ix -> {
+                    lost.why = ix == was ? "" : Ledger.WHY[ix][0];
+                    History.save(prefs, History.all(prefs));
+                    refresh();
+                }, 9, 6), Views.full(-2, 4));
             }
             // Two rows of two: Play again and Rematch, then Back to menu and Add friend.
             View again = !f.isEmpty() && (ff == null || ff.searchable())

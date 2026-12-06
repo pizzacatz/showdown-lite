@@ -48,6 +48,7 @@ public final class ReplayActivity extends Activity {
     private TextView titleView, turnText, playBtn, logView, speedText, musicBtn;
     private ScrollView logScroll;
     private SeekBar seek, speedBar;
+    private TextView keyBtn;
     private boolean dragging, destroyed, music;
     private final List<String> lines = new ArrayList<>();
     private final List<CharSequence> chunks = new ArrayList<>(); // styled log text per protocol line
@@ -155,6 +156,13 @@ public final class ReplayActivity extends Activity {
             }
         });
         r1.addView(seek, Views.weight(1));
+        // The turn the battle was decided on (see keyTurn): one tap goes there. Hidden until the file says there is one.
+        keyBtn = Views.text(this, "", 13, C_TEXT, true);
+        keyBtn.setGravity(Gravity.CENTER);
+        keyBtn.setPadding(dp(10), 0, dp(10), 0);
+        keyBtn.setBackground(Views.ripple(C_BTN, 8));
+        keyBtn.setVisibility(android.view.View.GONE);
+        r1.addView(keyBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         controls.addView(r1, Views.full(40, 0));
 
         LinearLayout r2 = new LinearLayout(this);
@@ -366,6 +374,20 @@ public final class ReplayActivity extends Activity {
         titleView.setMaxLines(2);
         titleView.setText(tt);
         seek.setMax(Math.max(1, totalTurns));
+        int[] key = keyTurn(lines, p1, p2);
+        if (key != null && key[0] >= 1) {
+            String who = key[1] == 0 ? p1 : p2;
+            keyBtn.setText("Key turn " + key[0]);
+            keyBtn.setContentDescription("Go to turn " + key[0] + ", where " + who + " went ahead for good");
+            keyBtn.setVisibility(android.view.View.VISIBLE);
+            keyBtn.setOnClickListener(v -> {
+                if (scene == null) return;
+                seek.setProgress(key[0]);
+                turnText.setText(turnLabel(key[0]));
+                scene.run("psSeekTurn(" + key[0] + ")");
+                android.widget.Toast.makeText(this, "Turn " + key[0] + ": " + who + " went ahead in Pokémon left here and stayed ahead.", android.widget.Toast.LENGTH_LONG).show();
+            });
+        }
         if (scene == null) { fail("This phone has no WebView to play replays."); return; }
         scene.replay("replay", lines, view);
         scene.run("psSpeed(" + SPEEDS[speed][0] + "," + SPEEDS[speed][1] + ")");
@@ -419,6 +441,41 @@ public final class ReplayActivity extends Activity {
      *   only have lost then if it had no more left than it has on the field (2 in doubles). If exactly one
      *   side was that low, it lost; if both were, the file can't say (null).
      */
+    /**
+     * The turn a battle was decided on: the first turn after which the winner had more Pokémon left than the
+     * loser and never gave that lead back. {turn, winner's side (0 or 1)}, or null when the file names no
+     * winner or the winner was never ahead (a forfeit from an even position, a tie).
+     */
+    static int[] keyTurn(List<String> lines, String p1, String p2) {
+        int win = -1, turn = 0;
+        int[] down = new int[2];
+        List<Integer> lead = new ArrayList<>(); // after each turn: side 1's knockouts minus side 0's (so > 0 means side 0 is ahead)
+        lead.add(0);
+        for (String l : lines) {
+            String[] a = l.split("\\|", -1);
+            if (a.length < 3) continue;
+            switch (a[1]) {
+                case "turn": turn++; lead.add(lead.get(lead.size() - 1)); break;
+                case "faint":
+                    if (a[2].startsWith("p1")) down[0]++; else if (a[2].startsWith("p2")) down[1]++;
+                    lead.set(turn, down[1] - down[0]);
+                    break;
+                case "-heal":
+                    if (l.contains("Revival Blessing")) {
+                        if (a[2].startsWith("p1")) down[0]--; else if (a[2].startsWith("p2")) down[1]--;
+                        lead.set(turn, down[1] - down[0]);
+                    }
+                    break;
+                case "win": win = Login.toId(a[2]).equals(Login.toId(p1)) ? 0 : Login.toId(a[2]).equals(Login.toId(p2)) ? 1 : -1; break;
+                default: break;
+            }
+        }
+        if (win < 0) return null;
+        int sign = win == 0 ? 1 : -1, t = lead.size();
+        while (t > 0 && lead.get(t - 1) * sign > 0) t--;
+        return t >= lead.size() ? null : new int[]{t, win};
+    }
+
     private String[] winnerByFaints(String p1, String p2) {
         int[] size = {0, 0}, pokes = {0, 0};
         int active = 1;

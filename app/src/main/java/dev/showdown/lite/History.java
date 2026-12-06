@@ -36,6 +36,8 @@ final class History {
         /** Open team sheets were shown; a note of your own. */
         boolean ots;
         String note = "";
+        /** Your own answer to "why did you lose?" (one of Ledger.WHY's keys), "" when not reviewed. */
+        String why = "";
         /** On the game that ended a best-of set: how the set went for you ('W', 'L' or 'T'), 0 when not known. */
         char setWon;
         /** Which exact version of the team this was played with (see Ledger.teamVersion), "" when not known. */
@@ -60,6 +62,7 @@ final class History {
             if (!set.isEmpty()) o.put("set", set).put("g", game);
             if (ots) o.put("ots", true);
             if (!note.isEmpty()) o.put("n", note);
+            if (!why.isEmpty()) o.put("why", why);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
             if (!teamId.isEmpty()) o.put("ti", teamId);
@@ -95,6 +98,7 @@ final class History {
             e.game = o.optInt("g");
             e.ots = o.optBoolean("ots");
             e.note = o.optString("n");
+            e.why = o.optString("why");
             e.scanned = o.optBoolean("sc");
             e.teamVer = o.optString("tv");
             e.teamId = o.optString("ti");
@@ -175,6 +179,15 @@ final class History {
             if (cache == null) load(p);
             return new ArrayList<>(cache);
         }
+    }
+
+    /** The battle played in this room, if it is among the newest few (the one that just ended is the newest). */
+    static E find(SharedPreferences p, String room) {
+        synchronized (History.class) {
+            if (cache == null) load(p);
+            for (int i = 0; i < cache.size() && i < 5; i++) if (cache.get(i).room.equals(room)) return cache.get(i);
+        }
+        return null;
     }
 
     static int count(SharedPreferences p) {
@@ -315,14 +328,14 @@ final class History {
     }
 
     /**
-     * Each team's record {wins, losses, ties}, by team name. Home draws this at start, so it never waits for
+     * Each team's record {wins, losses, ties}, by the team's permanent id. Home draws this at start, so it never waits for
      * the file: until the battles are in memory it answers from a small summary kept in the settings.
      */
     static java.util.Map<String, int[]> byTeam(SharedPreferences p) {
         java.util.Map<String, int[]> m = new java.util.HashMap<>();
         if (cache == null && file != null) {
             try {
-                JSONObject o = new JSONObject(p.getString("teamRec", "{}"));
+                JSONObject o = new JSONObject(p.getString("teamRecId", "{}"));
                 for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) {
                     String k = it.next();
                     JSONArray a = o.getJSONArray(k);
@@ -332,8 +345,9 @@ final class History {
             return m;
         }
         for (E e : all(p)) {
-            if (e.team.isEmpty()) continue;
-            m.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
+            String k0 = Ledger.teamKey(p, e); // by the team's permanent id, so a renamed team keeps its record
+            if (k0.isEmpty()) continue;
+            m.computeIfAbsent(k0, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
         }
         return m;
     }
@@ -345,8 +359,8 @@ final class History {
             for (java.util.Map.Entry<String, int[]> e : byTeam(p).entrySet())
                 o.put(e.getKey(), new JSONArray().put(e.getValue()[0]).put(e.getValue()[1]).put(e.getValue()[2]));
             String s = o.toString();
-            if (s.equals(p.getString("teamRec", "{}"))) return false;
-            p.edit().putString("teamRec", s).apply();
+            if (s.equals(p.getString("teamRecId", "{}"))) return false;
+            p.edit().putString("teamRecId", s).apply();
             return true;
         } catch (Exception ignored) { return false; }
     }
