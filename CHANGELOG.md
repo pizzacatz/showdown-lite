@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.0
+
+- Open team sheets at team preview now lie over the battle scene instead of in a card that pushed your picks down. Two columns of three: each Pokémon's name and types, its item · ability · stat alignment, and its four moves in boxes of their type's colour, two to a row and all the same width.
+- Nothing on the sheet wraps. A name too long for its space is cut with "…", keeping the part that tells variants apart: a form or gender that matters in battle (Lycanroc-Dusk, Basculegion-F) and a Mega Stone's letter (Charizardite X). A form that is only looks (the same types, stats and abilities as the plain Pokémon, such as Tatsugiri's) is shown without its suffix. Type labels and the alignment are never cut.
+- Tap the sheet to hide it and see the field; a "Team sheet" pill on the scene brings it back. Hold a Pokémon on the sheet to see everything about it in full.
+
 ## 0.62.1
 
 - The battle log says who was switched out, as Showdown's own does: "Lugia, come back!" for yours and "Alice withdrew Cramorant!" for theirs, on the line before the Pokémon that comes in. The server only names the one coming in; Showdown's client adds the other line itself, and this app wasn't doing that. Also in the replay viewer.

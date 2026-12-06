@@ -112,6 +112,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // views
     private LinearLayout root, home, battleView, controls, chatRow;
     private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
+    private android.widget.FrameLayout fieldWrap;
+    private LinearLayout sheetOver;
+    private TextView sheetPill;
+    private boolean sheetHidden;        // the team sheet over the field was tapped away (for this battle)
+    private String sheetKey = "", sheetRoom = "";
     private Scene scene; // Showdown's animated battle scene (null until warmed / if disabled)
     private final List<String> battleRaw = new ArrayList<>(); // current battle's protocol, for replaying into the scene
     private ScrollView overlayScroll;
@@ -1536,7 +1541,23 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         fieldInfo = Views.text(this, "", 11.5f, 0xFFB8C0CC, false);
         fieldInfo.setGravity(Gravity.CENTER);
         fieldBox.addView(fieldInfo, Views.full(-1, 2));
-        battleView.addView(fieldBox, Views.full(-1, 0));
+        // The field sits in a frame so the other side's team sheet can lie over it at team preview.
+        fieldWrap = new android.widget.FrameLayout(this);
+        fieldWrap.addView(fieldBox, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        sheetOver = new LinearLayout(this);
+        sheetOver.setOrientation(LinearLayout.VERTICAL);
+        sheetOver.setVisibility(View.GONE);
+        fieldWrap.addView(sheetOver, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        sheetPill = Views.text(this, "Team sheet", 12.5f, C_TEXT, true);
+        sheetPill.setPadding(dp(11), dp(5), dp(11), dp(5));
+        sheetPill.setBackground(Views.ripple(0xD90F1115, 14));
+        sheetPill.setVisibility(View.GONE);
+        sheetPill.setOnClickListener(v -> { sheetHidden = false; refresh(); });
+        android.widget.FrameLayout.LayoutParams pl = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        pl.topMargin = dp(8);
+        pl.rightMargin = dp(8);
+        fieldWrap.addView(sheetPill, pl);
+        battleView.addView(fieldWrap, Views.full(-1, 0));
 
         controls = new LinearLayout(this);
         controls.setOrientation(LinearLayout.VERTICAL);
@@ -5022,6 +5043,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Battle.Side me = battle.mine(), foe = battle.foe();
         boolean dbl = battle.activeCount > 1;
         boolean preview = !battle.ended && battle.request != null && battle.request.optBoolean("teamPreview") && !foe.preview.isEmpty();
+        renderSheetOverlay(preview ? foe : null);
         boolean anim = sceneLive();
         if (anim && scene.parked) {
             scene.parked = false;
@@ -5757,7 +5779,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int total = mons.length();
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
-        addSheetCard(battle.foe());
         renderPlanAtPreview(req, mons, pick);
         if (pick == 0) {
             prompt("Choose your lead");
@@ -5918,24 +5939,146 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return n != null && !n.equals(id) && !n.equals(raw) ? n : raw.replaceAll("(?<=[a-z])(?=[A-Z])", " ");
     }
 
-    /** Team preview: the other side's team sheet in a card above your picks (tap its title to fold it away). */
-    private void addSheetCard(Battle.Side foe) {
-        boolean open = opt("otsOpen", true);
-        LinearLayout list = sheetList(foe, false);
-        if (list == null) return;
-        LinearLayout card = new LinearLayout(this);
-        card.setOrientation(LinearLayout.VERTICAL);
-        card.setBackground(Views.round(C_BTN, 12));
-        card.setPadding(dp(12), dp(4), dp(12), dp(open ? 10 : 4));
-        LinearLayout head = new LinearLayout(this);
-        head.setGravity(Gravity.CENTER_VERTICAL);
-        head.addView(Views.text(this, (foe.name.isEmpty() ? "Their" : foe.name + "'s") + " team sheet", 13.5f, C_TEXT, true), new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(Views.text(this, open ? "Hide" : "Show", 13, C_DIM, true));
-        head.setMinimumHeight(dp(36));
-        head.setOnClickListener(v -> { prefs.edit().putBoolean("otsOpen", !open).apply(); refresh(); });
-        card.addView(head);
-        if (open) card.addView(list);
-        controls.addView(card, Views.full(-1, 6));
+    /**
+     * Team preview: the other side's open team sheet over the field, two columns of three, so your own picks
+     * stay on screen. Each Pokémon: its name and types, then item · ability · alignment, then its four moves
+     * in boxes of their type's colour, two to a row and all the same width. Nothing wraps: what doesn't fit is
+     * cut with "…" (see sheetCut). A tap hides the sheet to show the field (a "Team sheet" pill brings it
+     * back); holding a Pokémon shows everything about it in full.
+     */
+    private void renderSheetOverlay(Battle.Side foe) {
+        boolean has = foe != null && !foe.sheet.isEmpty();
+        if (battle != null && !battle.room.equals(sheetRoom)) { sheetRoom = battle.room; sheetHidden = false; }
+        int w = fieldWrap.getWidth() > 0 ? fieldWrap.getWidth() : getResources().getDisplayMetrics().widthPixels;
+        String key = !has ? "" : battle.room + "/" + foe.sheet.size() + "/" + sheetHidden + "/" + w + "/" + Dex.loaded();
+        if (key.equals(sheetKey)) return;
+        sheetKey = key;
+        sheetOver.removeAllViews();
+        sheetOver.setVisibility(has && !sheetHidden ? View.VISIBLE : View.GONE);
+        sheetPill.setVisibility(has && sheetHidden ? View.VISIBLE : View.GONE);
+        if (!has || sheetHidden) return;
+        sheetOver.setBackgroundColor(0xB30F1115); // 70% dark: the field shows through
+        sheetOver.setPadding(dp(8), dp(7), dp(8), dp(8));
+        View.OnClickListener hide = v -> { sheetHidden = true; refresh(); };
+        sheetOver.setOnClickListener(hide);
+        int cellW = (w - dp(16) - dp(10)) / 2;
+        boolean champ = battle.formatId().contains("champions");
+        for (int i = 0; i < foe.sheet.size(); i += 2) {
+            LinearLayout row = new LinearLayout(this);
+            for (int k = i; k < i + 2; k++) {
+                View cell = k < foe.sheet.size() ? sheetCell(foe.sheet.get(k), cellW, champ, hide) : new View(this);
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(cellW, -2);
+                if (k > i) cp.leftMargin = dp(10);
+                row.addView(cell, cp);
+            }
+            sheetOver.addView(row, Views.full(-2, i == 0 ? 0 : 7));
+        }
+    }
+
+    private View sheetCell(Battle.Shown m, int cellW, boolean champ, View.OnClickListener hide) {
+        LinearLayout cell = new LinearLayout(this);
+        cell.setOrientation(LinearLayout.VERTICAL);
+        // Line 1: icon, name, type labels. The labels are never cut; the name gives way.
+        LinearLayout l1 = new LinearLayout(this);
+        l1.setGravity(Gravity.CENTER_VERTICAL);
+        ImageView iv = new ImageView(this);
+        iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+        Icons.load(iv, m.species);
+        LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(20), dp(17));
+        ip.rightMargin = dp(3);
+        l1.addView(iv, ip);
+        String[] name = sheetSpecies(m.species);
+        TextView nm = Views.text(this, "", 12, C_TEXT, true);
+        nm.setSingleLine(true);
+        l1.addView(nm, new LinearLayout.LayoutParams(-2, -2));
+        float used = dp(23);
+        Dex.Species sp = Dex.species(m.species);
+        if (sp != null && sp.types != null) for (String t : sp.types) {
+            TextView tl = Views.text(this, t, 9.5f, 0xFFFFFFFF, true);
+            tl.setSingleLine(true);
+            tl.setPadding(dp(4), 0, dp(4), 0);
+            tl.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.78f), 4));
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.leftMargin = dp(3);
+            l1.addView(tl, tp);
+            used += tl.getPaint().measureText(t) + dp(11);
+        }
+        nm.setText(sheetCut(name[0], name[1], nm.getPaint(), cellW - used - dp(1)));
+        cell.addView(l1);
+        // Line 2: item · ability · alignment. The alignment is whole; the item and ability share what is left.
+        TextView l2 = Views.text(this, "", 11, 0xFFAAB2BD, false);
+        l2.setSingleLine(true);
+        android.text.TextPaint p2 = l2.getPaint();
+        String item = sheetName(m.item, 0), abil = sheetName(m.ability, 1), sep = " · ";
+        if (item.isEmpty()) item = "No item";
+        java.util.regex.Matcher im = java.util.regex.Pattern.compile("^(.*)( [A-Z])$").matcher(item); // a Mega Stone's letter is kept
+        String ih = im.matches() ? im.group(1) : item, it = im.matches() ? im.group(2) : "";
+        float avail = cellW - p2.measureText(sep) - (m.nature.isEmpty() ? 0 : p2.measureText(sep + m.nature));
+        float iw = p2.measureText(item), aw = p2.measureText(abil);
+        if (iw + aw > avail) {
+            float ia = avail * iw / (iw + aw);
+            item = sheetCut(ih, it, p2, ia);
+            abil = sheetCut(abil, "", p2, avail - p2.measureText(item));
+        }
+        l2.setText(item + sep + abil + (m.nature.isEmpty() ? "" : sep + m.nature));
+        cell.addView(l2);
+        // Moves: two rows of two boxes, all the same width, in the colour of the move's type.
+        for (int r = 0; r < 2; r++) {
+            LinearLayout mr = new LinearLayout(this);
+            for (int c = 0; c < 2; c++) {
+                int ix = r * 2 + c;
+                TextView mb = Views.text(this, "", 9.5f, 0xFFFFFFFF, true);
+                mb.setSingleLine(true);
+                mb.setEllipsize(TextUtils.TruncateAt.END);
+                mb.setGravity(Gravity.CENTER);
+                mb.setPadding(dp(2), 0, dp(2), 0);
+                if (ix < m.moves.size()) {
+                    String raw = m.moves.get(ix);
+                    Dex.Move mv = Dex.move(Login.toId(raw), champ);
+                    mb.setText(sheetName(raw, 2));
+                    mb.setBackground(Views.round(mv == null ? C_BTN : Views.darken(Dex.typeColor(mv.type), 0.78f), 5));
+                } else mb.setVisibility(View.INVISIBLE);
+                LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, dp(17), 1);
+                if (c > 0) bp.leftMargin = dp(3);
+                mr.addView(mb, bp);
+            }
+            cell.addView(mr, Views.full(-2, 3));
+        }
+        cell.setOnClickListener(hide);
+        cell.setOnLongClickListener(v -> { // everything in full, for whatever was cut
+            List<String> mv = new ArrayList<>();
+            for (String x : m.moves) mv.add(sheetName(x, 2));
+            String types = sp == null || sp.types == null ? "" : String.join(" / ", sp.types);
+            String it0 = sheetName(m.item, 0);
+            new Sheet(this).setTitle(m.species + (types.isEmpty() ? "" : "  ·  " + types))
+                    .setMessage("Item: " + (it0.isEmpty() ? "none" : it0) + "\nAbility: " + sheetName(m.ability, 1)
+                            + (m.nature.isEmpty() ? "" : "\nStat alignment: " + m.nature) + "\n\n" + String.join("\n", mv))
+                    .setPositiveButton("Close", null).show();
+            return true;
+        });
+        return cell;
+    }
+
+    /**
+     * A Pokémon's name for the sheet as {what may be cut, what is kept}. A form or gender that matters in
+     * battle (Lycanroc-Dusk, Basculegion-F) is kept whole when the name is cut. A form that is only looks
+     * (the same types, stats and abilities as the plain Pokémon) is left out altogether.
+     */
+    private static String[] sheetSpecies(String species) {
+        int i = species.lastIndexOf('-');
+        if (i <= 0) return new String[]{species, ""};
+        String base = species.substring(0, i);
+        Dex.Mon f = Dex.mon(species), b = Dex.mon(base);
+        Dex.Species fs = Dex.species(species), bs = Dex.species(base);
+        if (f != null && b != null && fs != null && bs != null && java.util.Arrays.equals(f.base, b.base)
+                && java.util.Arrays.equals(f.abilities, b.abilities) && java.util.Arrays.equals(fs.types, bs.types)) return new String[]{base, ""};
+        return new String[]{base, species.substring(i)};
+    }
+
+    /** head + tail if it fits in avail pixels; otherwise head is cut with "…" and tail (a form, a Mega Stone's letter) stays whole. */
+    private static String sheetCut(String head, String tail, android.text.TextPaint p, float avail) {
+        if (p.measureText(head + tail) <= avail) return head + tail;
+        return TextUtils.ellipsize(head, p, Math.max(0, avail - p.measureText(tail)), TextUtils.TruncateAt.END) + tail;
     }
 
     private void prompt(String s) {
