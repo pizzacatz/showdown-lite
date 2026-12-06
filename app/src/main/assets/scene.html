@@ -118,7 +118,10 @@ setInterval(pace, 400);
 // Java sends the protocol lines (split already resolved, damage percentages filled in like battle.js does)
 // and renders the returned entries with Showdown's log styles natively.
 var TP = null;
-function psTextReset() { TP = null; SPECIES = {}; }
+function psTextReset() { TP = null; SPECIES = {}; ONFIELD = {}; }
+// Who is in each field slot ("p1a" -> "p1a: Nick"). The server only says who comes in; Showdown's own client
+// works out who went back and writes "X, come back!" / "Alice withdrew X!" itself, so the same is done here.
+var ONFIELD = {};
 function htmlText(h) {
   try { return (new DOMParser().parseFromString(h, 'text/html').body.textContent || '').trim(); } catch (e) { return h; }
 }
@@ -195,6 +198,22 @@ function psText(lines, me) {
       if (OPT.ignoreNicks || OPT.ignoreOpp) {
         if (a[0] !== 'c' && a[0] !== 'chat' && a[0] !== 'c:') for (var j = 1; j < a.length; j++) a[j] = unNick(a[j]);
         if (kw) for (var kk in kw) kw[kk] = unNick(kw[kk]);
+      }
+      var sl = typeof a[1] === 'string' ? /^(p[1-4][a-d]): /.exec(a[1]) : null;
+      if (sl && (c === 'switch' || c === 'drag' || c === 'replace')) {
+        var was = ONFIELD[sl[1]];
+        if (c === 'switch' && was && was !== a[1]) {
+          try {
+            var wo = TP.parseArgs(['switchout', was], kw && kw.from ? {from: kw.from} : {}, true);
+            if (wo) out.push(['m', OPT.streaming ? stream(wo) : wo]);
+          } catch (err2) {}
+        }
+        ONFIELD[sl[1]] = a[1];
+      } else if (sl && c === 'faint') delete ONFIELD[sl[1]];
+      else if (sl && c === 'swap') { // Ally Switch: the two Pokémon of a side trade slots
+        var other = sl[1].slice(0, 2) + (sl[1].charAt(2) === 'a' ? 'b' : 'a'), mine = ONFIELD[sl[1]], theirs = ONFIELD[other];
+        if (mine) ONFIELD[other] = other + mine.slice(3); else delete ONFIELD[other];
+        if (theirs) ONFIELD[sl[1]] = sl[1] + theirs.slice(3); else delete ONFIELD[sl[1]];
       }
       switch (c) {
         case 'c': case 'chat': e = chatEntry(a[1], a[2] || ''); break;

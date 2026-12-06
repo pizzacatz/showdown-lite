@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.62.1
+
+- The battle log says who was switched out, as Showdown's own does: "Lugia, come back!" for yours and "Alice withdrew Cramorant!" for theirs, on the line before the Pokémon that comes in. The server only names the one coming in; Showdown's client adds the other line itself, and this app wasn't doing that. Also in the replay viewer.
+
 ## 0.62.0
 
 - Best-of-three: fixes "you've been typing too quickly". The server takes one message every 0.6 seconds and throws away anything past five waiting. Between games the app asked to join the set's rooms again every time the server's list of your games changed, although the server had already put you in them; with "I'm ready", the timer and your team order on top, that could pass the limit. The app now joins a game room only once and only if the server hasn't, and holds back any burst of its own messages so the server never has more than a few waiting. Nothing is dropped, your move included.
