@@ -58,6 +58,14 @@ final class Battle {
         }
 
         int fainted() { int n = 0; for (Mon m : team.values()) if (m.fainted) n++; return n; }
+
+        /** This Pokémon's line on the side's open team sheet (a Mega is found under its plain form), or null. */
+        Shown shownFor(String species) {
+            if (species == null) return null;
+            for (Shown x : sheet) if (x.species.equals(species)) return x;
+            for (Shown x : sheet) if (species.startsWith(x.species + "-")) return x;
+            return null;
+        }
     }
 
     /** NICKNAMES / FOE NAMES options: show species instead of nicknames (set from MainActivity). */

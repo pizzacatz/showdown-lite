@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.64.0
+
+- Damage estimates and the speed check use the open team sheet. An opposing Pokémon's item, ability and stat alignment are the real ones from its sheet instead of the ladder's most common, so estimates no longer assume a berry or an Assault Vest it doesn't hold, and its possible Speed range is narrower. How its stat points are spent is still taken from the ladder.
+- Reports: each team version has "Compare with the version before". It shows what changed, then both versions side by side: dates, battles, record and win rate, the win rate with each changed Pokémon brought, and in plain words whether the gap is more than luck.
+- Connection: the app asks the server to answer every 15 seconds and replaces a connection that has been silent for 45, instead of waiting for the phone to notice it is dead. When the phone changes network (Wi-Fi to mobile data or back), or the network returns, it reconnects at once.
+- After a reconnect the app goes straight back into its battle instead of waiting for the server to put it there.
+- Background battles also keep the processor awake while searching or in a battle, so the connection isn't stalled with the screen off.
+- Logging back in after a drop respects the server's limit of three tries at a name in two minutes: two spaced retries, then a fresh connection. The first version of this (0.63.5) retried too fast and could lock itself out for two minutes. It now also applies while searching, not only during a battle.
+
 ## 0.63.5
 
 - After a dropped connection during a battle, a name without a password could not log back in while the server still held the old connection ("Someone is already using the name…"), and the app gave up. That left you out of the battle, with the other player told you had disconnected, until you logged in by hand. The app now keeps trying every few seconds while the battle is on.

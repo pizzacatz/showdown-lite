@@ -38,6 +38,7 @@ final class Calc {
         /** What was assumed rather than seen (opposing Pokémon only), for the details dialog. */
         String assumed = "";
         int speMin = -1, speMax = -1; // possible Speed range (opposing Pokémon: before boosts and items)
+        boolean itemKnown;      // an opposing Pokémon's item is seen or on its team sheet, not guessed
         boolean scarfLikely;
 
         String[] effTypes() {
@@ -143,7 +144,7 @@ final class Calc {
         q.species = p.species; q.item = p.item; q.ability = p.ability; q.status = p.status; q.tera = p.tera;
         q.types = p.types; q.level = p.level; q.stats = p.stats.clone(); q.hpFrac = p.hpFrac;
         q.boosts = new HashMap<>(p.boosts); q.paradox = p.paradox; q.weight = p.weight; q.assumed = p.assumed;
-        q.speMin = p.speMin; q.speMax = p.speMax; q.scarfLikely = p.scarfLikely;
+        q.speMin = p.speMin; q.speMax = p.speMax; q.scarfLikely = p.scarfLikely; q.itemKnown = p.itemKnown;
         return q;
     }
 
@@ -151,7 +152,13 @@ final class Calc {
      * An opposing Pokémon: what it has shown (forme, item, ability, Tera, boosts, HP), and for the rest its
      * most used set on Showdown's ladder. Random battles: Showdown's random sets (84 EVs each, neutral).
      */
-    static Poke foe(Battle.Mon m, boolean champions, boolean random) {
+    static Poke foe(Battle.Mon m, boolean champions, boolean random) { return foe(m, champions, random, null); }
+
+    /**
+     * As above, with its line on an open team sheet when there is one: the item, ability and stat alignment
+     * are then the real ones, and only how its stat points are spent is still taken from the ladder.
+     */
+    static Poke foe(Battle.Mon m, boolean champions, boolean random, Battle.Shown sh) {
         Dex.Mon dm = Dex.mon(m.species);
         if (dm == null) return null;
         Poke p = new Poke();
@@ -177,11 +184,14 @@ final class Calc {
             s.nature = u.nature;
             s.evs = u.spread.clone();
             if (u.champions != champions) Team.convert(java.util.Collections.singletonList(s), champions);
+            boolean natKnown = sh != null && !sh.nature.isEmpty();
+            if (natKnown) s.nature = sh.nature;
             List<String> inv = new ArrayList<>();
             for (int i = 0; i < 6; i++) if (s.evs[i] > 0) inv.add(s.evs[i] + " " + Team.STAT_NAMES[i]);
-            assumed.add((u.nature.isEmpty() ? "Serious" : u.nature) + (inv.isEmpty() ? "" : " · " + String.join(" / ", inv)));
+            if (!natKnown) assumed.add((u.nature.isEmpty() ? "Serious" : u.nature) + (inv.isEmpty() ? "" : " · " + String.join(" / ", inv)));
+            else if (!inv.isEmpty()) assumed.add(String.join(" / ", inv));
         } else {
-            s.nature = "Serious";
+            s.nature = sh != null && !sh.nature.isEmpty() ? sh.nature : "Serious";
             s.evs = new int[6];
             assumed.add("no usage data: no investment");
         }
@@ -192,17 +202,20 @@ final class Calc {
         lo.evs = new int[6]; hi.evs = new int[6];
         hi.evs[5] = champions ? Team.SP_MAX : Team.EV_MAX;
         lo.nature = "Brave"; hi.nature = "Timid";
+        if (sh != null && !sh.nature.isEmpty()) lo.nature = hi.nature = sh.nature; // the alignment is on the sheet: only the points are unknown
         p.speMin = Team.finalStats(dm.base, lo, champions)[5];
         p.speMax = Team.finalStats(dm.base, hi, champions)[5];
         if (random) p.speMin = p.speMax = p.stats[5];
 
-        if (m.item != null) p.item = Login.toId(m.item);
+        if (m.item != null) { p.item = Login.toId(m.item); p.itemKnown = true; }
+        else if (sh != null) { p.item = Login.toId(sh.item); p.itemKnown = true; }
         else {
             p.item = u != null ? u.item : "";
             if (u != null && !u.item.isEmpty()) assumed.add(Dex.itemName(u.item));
         }
-        if (m.item == null && u != null) { Integer sc = u.items.get("choicescarf"); p.scarfLikely = sc != null && sc >= 5; }
+        if (!p.itemKnown && u != null) { Integer sc = u.items.get("choicescarf"); p.scarfLikely = sc != null && sc >= 5; }
         if (m.ability != null) p.ability = Login.toId(m.ability);
+        else if (sh != null && sh.species.equals(m.species) && !sh.ability.isEmpty()) p.ability = Login.toId(sh.ability); // not once it has Mega Evolved: that changes the ability
         else if (dm.abilities.length == 1) p.ability = Login.toId(dm.abilities[0]);
         else {
             String ab = u != null && !u.ability.isEmpty() ? u.ability : dm.abilities.length > 0 ? dm.abilities[0] : "";

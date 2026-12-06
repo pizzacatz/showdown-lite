@@ -34,6 +34,8 @@ final class WebSocket {
     private volatile Socket sock;
     private OutputStream out;
     private volatile boolean closed;
+    /** When anything last arrived (a message, or the answer to a ping): how MainActivity tells a dead connection from a quiet one. */
+    volatile long lastRx = System.currentTimeMillis();
 
     /** url: wss://host[:port]/path or ws://host[:port]/path */
     WebSocket(String url, Listener listener) {
@@ -111,6 +113,7 @@ final class WebSocket {
                 byte[] p = new byte[(int) len];
                 readFully(in, p);
                 if (mask != null) for (int i = 0; i < p.length; i++) p[i] ^= mask[i & 3];
+                lastRx = System.currentTimeMillis();
                 if (op == 0x8) break;
                 if (op == 0x9) { sendFrame(0xA, p); continue; }
                 if (op == 0xA) continue;
@@ -148,6 +151,9 @@ final class WebSocket {
         out.write(masked);
         out.flush();
     }
+
+    /** Asks the server to answer (a WebSocket ping). Blocking; call off the main thread. */
+    void ping() throws IOException { sendFrame(0x9, new byte[0]); }
 
     boolean isOpen() { return out != null && !closed; }
 

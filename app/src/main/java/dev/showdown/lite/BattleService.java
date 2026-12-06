@@ -21,6 +21,8 @@ public final class BattleService extends Service {
     private static final String CHANNEL = "background";
     private static final int ID = 2;
     private static boolean running;
+    /** Keeps the processor (and so the connection) going with the screen off; held only while the service runs. */
+    private android.os.PowerManager.WakeLock wake;
 
     static boolean running() { return running; }
 
@@ -61,10 +63,21 @@ public final class BattleService extends Service {
             running = false;
             stopSelf();
         }
+        try {
+            if (wake == null) {
+                android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
+                if (pm != null) wake = pm.newWakeLock(android.os.PowerManager.PARTIAL_WAKE_LOCK, "showdownlite:battle");
+            }
+            if (wake != null && !wake.isHeld()) wake.acquire(2 * 60 * 60 * 1000L); // a battle or a search never lasts this long
+        } catch (RuntimeException ignored) { }
         return START_NOT_STICKY;
     }
 
-    @Override public void onDestroy() { running = false; super.onDestroy(); }
+    @Override public void onDestroy() {
+        running = false;
+        try { if (wake != null && wake.isHeld()) wake.release(); } catch (RuntimeException ignored) { }
+        super.onDestroy();
+    }
 
     @Override public void onTaskRemoved(Intent rootIntent) { stopSelf(); } // swiped away: stop with the app
 

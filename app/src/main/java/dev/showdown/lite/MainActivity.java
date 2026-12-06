@@ -141,6 +141,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         connect(); // network first: the socket handshake overlaps with UI construction
+        keepTick = System.currentTimeMillis();
+        main.postDelayed(keepAlive, 15000);
+        watchNetwork();
         Views.density = getResources().getDisplayMetrics().density;
         Sprites.init(this);
         Icons.init(this);
@@ -407,6 +410,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         BattleService.stop(this);
         if (scene != null) scene.destroy();
         if (ws != null) ws.close();
+        try { if (netWatch != null) getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(netWatch); } catch (RuntimeException ignored) { }
         sendQ.shutdown();
         loginQ.shutdown();
         super.onDestroy();
@@ -428,7 +432,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** When the connection was last lost during a battle (0 = it wasn't), why, and whether the app was in the background then. */
-    private int reloginTries; // logins retried after "name taken" on this connection (see |nametaken|)
+    private boolean relogin; // the connection was lost while logged in: getting that login back is still being tried
+    private int reloginTries, reloginRounds; // logins retried after "name taken": on this connection, and connections made for it (see |nametaken|)
     private long lostAt;
     private String lostWhy = "";
     private boolean lostHidden;
@@ -457,20 +462,78 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override public void onClose(String reason) {
         main.post(() -> {
             if (destroyed) return;
-            if (connected && battle != null && !battle.ended && lostAt == 0) {
-                lostAt = System.currentTimeMillis();
-                lostWhy = reason == null ? "" : reason;
-                lostHidden = !resumed;
-            }
-            connected = false;
-            challstr = null;
-            named = false;
-            searching = false;
-            searchingFmt = null;
-            refresh();
+            lost(reason);
             main.postDelayed(this::reconnectIfNeeded, reconnectDelay);
             reconnectDelay = Math.min(reconnectDelay * 2, 15000);
         });
+    }
+
+    private void lost(String reason) {
+        if (connected && named && battle != null && !battle.ended && lostAt == 0) { // named: not a connection made only to log in again
+            lostAt = System.currentTimeMillis();
+            lostWhy = reason == null ? "" : reason;
+            lostHidden = !resumed;
+        }
+        if (named) relogin = true;
+        connected = false;
+        challstr = null;
+        named = false;
+        searching = false;
+        searchingFmt = null;
+        refresh();
+    }
+
+    /** Drops a connection known to be dead and makes a new one at once, without waiting for the phone to give up on it. */
+    private void reconnectNow(String reason) {
+        WebSocket old = ws;
+        if (destroyed || old == null) return;
+        old.close(); // closed by us: it won't call onClose
+        lost(reason);
+        connect();
+    }
+
+    /**
+     * Every 15 seconds the server is asked to answer. A connection that has said nothing for 45 seconds is dead
+     * even if the phone hasn't noticed (it can take minutes to), so it is replaced. A check that comes late
+     * (the app was asleep in the background) only asks again, so waking up doesn't cost a good connection.
+     */
+    private long keepTick;
+    private final Runnable keepAlive = new Runnable() {
+        @Override public void run() {
+            if (destroyed) return;
+            long now = System.currentTimeMillis();
+            boolean late = now - keepTick > 30000;
+            keepTick = now;
+            WebSocket w = ws;
+            if (w != null && connected && w.isOpen()) {
+                if (!late && now - w.lastRx > 45000) reconnectNow("no answer from the server for 45 s");
+                else sendQ.execute(() -> { try { w.ping(); } catch (IOException ignored) { } });
+            }
+            main.postDelayed(this, 15000);
+        }
+    };
+
+    /** The phone moved to another network (Wi-Fi to mobile data, or back): the old connection can't follow, so a new one is made at once. */
+    private android.net.Network lastNet;
+    private android.net.ConnectivityManager.NetworkCallback netWatch;
+
+    private void watchNetwork() {
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            if (cm == null) return;
+            netWatch = new android.net.ConnectivityManager.NetworkCallback() {
+                @Override public void onAvailable(android.net.Network n) {
+                    main.post(() -> {
+                        if (destroyed) return;
+                        boolean changed = lastNet != null && !lastNet.equals(n);
+                        lastNet = n;
+                        if (changed && connected) reconnectNow("the phone changed network");
+                        else if (!connected) reconnectIfNeeded(); // the network is back: don't wait out the retry delay
+                    });
+                }
+            };
+            cm.registerDefaultNetworkCallback(netWatch);
+        } catch (RuntimeException ignored) { }
     }
 
     /**
@@ -583,6 +646,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String[] a = line.substring(12).split("\\|");
             username = stripRank(a[0]);
             named = a.length > 1 && a[1].equals("1");
+            if (named) { reloginRounds = 0; relogin = false; }
             sendSceneOpts();
             if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
@@ -601,6 +665,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 if (games != null) for (Iterator<String> it = games.keys(); it.hasNext(); ) {
                     String room = it.next();
                     if (battle == null || battle.ended) joinGame(room);
+                    else if ((room.equals(battle.room) || room.equals(battle.bestOfRoom)) && !roomsSeen.contains(room) && roomsAsked.add(room))
+                        send("|/join " + room); // back after a lost connection: into the battle at once, not when the server gets to it
                 }
             } catch (Exception ignored) { }
             refresh();
@@ -643,10 +709,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             notice(msg);
             pendingSearch = null;
             // After a dropped connection the server can still hold the old one for a while, and a name without
-            // a password can't be taken over from it. Mid-battle that left you logged out, and so out of the
-            // battle, until you logged in by hand: keep trying while the battle is on.
-            if (battle != null && !battle.ended && !named && connected && reloginTries++ < 15)
-                main.postDelayed(() -> { if (!destroyed && connected && !named && challstr != null) autoLogin(); }, 4000);
+            // a password can't be taken over from it. That left you logged out (mid-battle: out of the battle, with
+            // the timer running) until you logged in by hand. The server allows three tries at a name in two minutes on
+            // one connection, so: two more tries, spaced out, then a fresh connection (which starts the count
+            // again), a few times over.
+            if (relogin && !named && connected) { // only to get back a login this session had: never for a name typed in by hand
+                if (!msg.startsWith("You must wait") && reloginTries < 2) {
+                    main.postDelayed(() -> { if (!destroyed && connected && !named && challstr != null) autoLogin(); }, ++reloginTries == 1 ? 6000 : 12000);
+                } else if (reloginRounds++ < 5) {
+                    main.postDelayed(() -> { if (!destroyed && connected && !named) reconnectNow("logging in again"); }, 10000);
+                } else relogin = false;
+            }
         } else if (line.startsWith("|pm|")) {
             String[] a = line.substring(4).split("\\|", 3);
             if (a.length == 3) onPm(stripRank(a[0]), stripRank(a[1]), a[2]);
@@ -4110,6 +4183,84 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A filter pill: outlined and tinted when it narrows the report. */
+    /**
+     * Two versions of a team side by side: record and win rate, the same for the battles where each changed
+     * Pokémon was brought (where a change to it shows most), and in plain words whether the gap is more than luck.
+     */
+    private void compareVersions(String whenA, List<History.E> a, String whenB, List<History.E> b, List<String> changes) {
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        for (String c : changes) {
+            TextView ct = Views.text(this, c, 13.5f, Emerald.TTL, false);
+            box.addView(ct, Views.full(-1, 2));
+        }
+        LinearLayout head = Emerald.hrow(this);
+        head.addView(new View(this), textWeight());
+        for (String h : new String[]{"Before", "After"}) {
+            TextView t = Emerald.dim(this, h, 12.5f);
+            t.setGravity(Gravity.CENTER);
+            head.addView(t, new LinearLayout.LayoutParams(dp(100), -2));
+        }
+        box.addView(head, Views.full(-1, 12));
+        Ledger.WL wa = Ledger.record(a), wb = Ledger.record(b);
+        box.addView(cmpRow("Dates", whenA, whenB, 12, 0), Views.full(-1, 4));
+        box.addView(cmpRow("Battles", String.valueOf(a.size()), String.valueOf(b.size()), 0, 0), Views.full(-1, 4));
+        box.addView(cmpRow("Record", wa.w + "–" + (wa.n - wa.w), wb.w + "–" + (wb.n - wb.w), 0, 0), Views.full(-1, 4));
+        box.addView(cmpRow("Win rate", wa.n == 0 ? "–" : wa.pct() + "%", wb.n == 0 ? "–" : wb.pct() + "%", 0, wa.n == 0 || wb.n == 0 ? 0 : Integer.compare(wb.pct(), wa.pct())), Views.full(-1, 4));
+        // The Pokémon the change touched: "Pelipper: …" or "Amoonguss replaced by Rillaboom"
+        java.util.LinkedHashSet<String> touched = new java.util.LinkedHashSet<>();
+        for (String c : changes) {
+            int colon = c.indexOf(": "), rep = c.indexOf(" replaced by ");
+            if (colon > 0) touched.add(c.substring(0, colon));
+            else if (rep > 0) { touched.add(c.substring(0, rep)); touched.add(c.substring(rep + 13)); }
+        }
+        for (String sp : touched) {
+            Ledger.WL ba = new Ledger.WL(), bb = new Ledger.WL();
+            for (int k = 0; k < 2; k++) for (History.E e : k == 0 ? a : b) {
+                if (e.result != 'W' && e.result != 'L') continue;
+                boolean brought = false;
+                for (String x : Ledger.myBrought(e)) if (Ledger.sameMon(x, sp)) brought = true;
+                if (brought) (k == 0 ? ba : bb).add(e.result == 'W');
+            }
+            if (ba.n + bb.n == 0) continue;
+            box.addView(cmpRow("With " + sp + " brought", ba.n == 0 ? "–" : ba.pct() + "%  (" + ba.w + "/" + ba.n + ")", bb.n == 0 ? "–" : bb.pct() + "%  (" + bb.w + "/" + bb.n + ")",
+                    0, ba.n == 0 || bb.n == 0 ? 0 : Integer.compare(bb.pct(), ba.pct())), Views.full(-1, 4));
+        }
+        // Is the gap more than luck? The usual test for two win rates (a difference of proportions).
+        String verdict;
+        if (wa.n < 10 || wb.n < 10) verdict = "Too few battles to say: one side has fewer than 10.";
+        else {
+            double pa = wa.w / (double) wa.n, pb = wb.w / (double) wb.n, p = (wa.w + wb.w) / (double) (wa.n + wb.n);
+            double se = Math.sqrt(p * (1 - p) * (1.0 / wa.n + 1.0 / wb.n)), z = se == 0 ? 0 : (pb - pa) / se;
+            String dir = z > 0 ? "better" : "worse";
+            verdict = Math.abs(z) < 1 ? "Too close to call: with this many battles, a gap this size is ordinary luck."
+                    : Math.abs(z) < 1.96 ? "Leaning " + dir + " after the change, but a gap this size still happens by luck fairly often. More battles will settle it."
+                    : "The team did " + dir + " after the change: a gap this size is unlikely to be luck alone.";
+        }
+        TextView vt = Views.text(this, verdict, 14, Emerald.TTL, true);
+        box.addView(vt, Views.full(-1, 14));
+        TextView note = Emerald.dim(this, "Other things changed between the two as well: who you faced, and how you played.", 12.5f);
+        note.setSingleLine(false);
+        box.addView(note, Views.full(-1, 4));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new Sheet(this).setTitle("Did the change help?").setView(sv).setPositiveButton("Close", null).show();
+    }
+
+    /** A row of the comparison: what, before, after. size: the values' text size (0 = the usual). better: 1 paints the second green, -1 red. */
+    private View cmpRow(String label, String a, String b, int size, int better) {
+        LinearLayout row = Emerald.hrow(this);
+        TextView l = Views.text(this, label, 13.5f, Emerald.TTL, false);
+        row.addView(l, textWeight());
+        float ts = size > 0 ? size : 13.5f;
+        TextView ta = Views.text(this, a, ts, Emerald.TTL, size == 0), tb = Views.text(this, b, ts, better > 0 ? GOOD : better < 0 ? BAD : Emerald.TTL, size == 0);
+        ta.setGravity(Gravity.CENTER);
+        tb.setGravity(Gravity.CENTER);
+        row.addView(ta, new LinearLayout.LayoutParams(dp(100), -2));
+        row.addView(tb, new LinearLayout.LayoutParams(dp(100), -2));
+        return row;
+    }
+
     /** Review a battle: for a loss, what it was down to (one tap, and tapping it again clears it), then a note. */
     private void reviewBattle(History.E e) {
         LinearLayout box = new LinearLayout(this);
@@ -4476,6 +4627,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     for (String c : ch) {
                         TextView ct = Views.text(this, c, 13, Emerald.TTL, false); // wraps: a long change is never cut off
                         row.addView(ct, Views.full(-1, 2));
+                    }
+                    // Did the change help? This version against the one it was made from, when both have battles in view.
+                    List<History.E> before0 = older == null || !older.team.equals(verTeam) ? null : byVer.get(older.v);
+                    if (before0 != null && me != null) {
+                        List<String> chg = Ledger.changes(older.text, me.text);
+                        long bFirst = firstTime(before0), bLast = before0.get(0).time;
+                        String bWhen = dayDate(bFirst).equals(dayDate(bLast)) ? dayDate(bFirst) : dayDate(bFirst) + " – " + dayDate(bLast);
+                        TextView cmp = Views.text(this, "Compare with the version before  ›", 13, Emerald.dark ? Emerald.VAL : Emerald.NAVY, true);
+                        cmp.setPadding(0, dp(6), dp(12), dp(4));
+                        cmp.setOnClickListener(x -> compareVersions(bWhen, before0, when, games, chg));
+                        row.addView(cmp, new LinearLayout.LayoutParams(-2, -2));
                     }
                     boolean on = v.equals(keep);
                     if (on) {
@@ -6268,7 +6430,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Calc.Poke[] foes = new Calc.Poke[battle.activeCount];
             for (int j = 0; j < foes.length; j++) {
                 Battle.Mon m = battle.foe().active[j];
-                foes[j] = m == null || m.fainted ? null : Calc.foe(m, champ, random);
+                foes[j] = m == null || m.fainted ? null : Calc.foe(m, champ, random, battle.foe().shownFor(m.species));
             }
             calcAtk = p;
             calcFoes = foes;
@@ -6397,7 +6559,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Calc.Poke f = calcFoes[j];
             if (f == null) continue;
             Battle.Mon m = battle.foe().active[j];
-            boolean itemKnown = m.item != null;
+            boolean itemKnown = m.item != null || f.itemKnown;
             Calc.Poke lo = Calc.copy(f), hi = Calc.copy(f);
             if (!itemKnown) { lo.item = ""; hi.item = f.scarfLikely || f.item.equals("choicescarf") ? "choicescarf" : ""; }
             int min = Calc.speed(lo, fl, foeTw, f.speMin), max = Calc.speed(hi, fl, foeTw, f.speMax), usual = Calc.speed(f, fl, foeTw, f.stats[5]);
