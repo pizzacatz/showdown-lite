@@ -163,6 +163,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         showSystemBars();
         Views.haptics = opt("vibration", true);
+        Views.tapHaptics = opt("tapHaptic", false);
         Dex.loadAsync(this, () -> main.post(() -> { refresh(); autoRefreshUsage(); }));
         if (Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
@@ -1125,7 +1126,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // stayed in the back all battle. (Where every Pokémon is brought, who came in is still the useful list.)
         List<String> picked = b.mine().picked;
         if (!picked.isEmpty() && (b.mine().preview.isEmpty() || picked.size() < b.mine().preview.size())) e.myBrought = String.join(",", picked);
-        if (t != null) e.teamVer = Ledger.teamVersion(this, t.name, t.text);
+        if (t != null) { String[] tv = Ledger.teamVersion(this, prefs, t); e.teamId = tv[0]; e.teamVer = tv[1]; }
         e.oppBrought = History.broughtCsv(b.foe());
         e.myLeads = String.join(",", b.mine().leads);
         e.oppLeads = String.join(",", b.foe().leads);
@@ -1200,6 +1201,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     @SuppressWarnings("deprecation")
+    @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+        Views.tapTouch(getWindow().getDecorView(), ev);
+        return super.dispatchTouchEvent(ev);
+    }
+
     private void buzz(long[] pattern) {
         try {
             android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
@@ -1720,10 +1726,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void renderOptions() {
         sectionHeader("Display");
         switchRow("Dark theme", "dark", true, false, () -> applyTheme(opt("dark", true)));
-        switchRow("Vibration (a tick when you tap a button)", "vibration", true, false, () -> {
+        switchRow("Vibration (the buzz on a long press, and the timer warnings)", "vibration", true, false, () -> {
             Views.haptics = opt("vibration", true);
             main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
         });
+        if (Views.haptics) switchRow("Tap feedback (a light tick when you tap a button)", "tapHaptic", false, false, () -> Views.tapHaptics = opt("tapHaptic", false));
 
         sectionHeader("Scene and sound");
         switchRow("Battle scene (the animated battle; off shows compact cards)", "anim", true, false, () -> { if (animOn()) { warmScene(); replayScene(); } });
@@ -3103,7 +3110,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Teams.T> l = Teams.all(prefs);
         if (editIndex < 0 || editIndex >= l.size()) return;
         Teams.T src = l.get(editIndex);
-        l.add(0, new Teams.T(src.name + " (copy)", src.text)); // the newest team goes to the top
+        Teams.T copy = new Teams.T(src.name + " (copy)", src.text);
+        copy.head = src.head; // its own team from here on, starting from the version the original was last played with
+        l.add(0, copy); // the newest team goes to the top
         Teams.save(prefs, l);
         Teams.setInUse(prefs, Teams.inUse(prefs) + 1);
         notice("Copied: now editing “" + src.name + " (copy)”.");
@@ -3904,6 +3913,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private final java.util.Set<String> repOpen = new java.util.HashSet<>(); // sections showing every row
     private boolean repToughest, repMoves, repFoeMoves, backfilling;
     private boolean repCurrent = true; // reports start on the team in use, as its six Pokémon are now
+    private static long firstTime(List<History.E> newestFirst) { return newestFirst.get(newestFirst.size() - 1).time; }
+
+    private boolean repVerFromCur; // the version in view was picked from the current-six view: unpicking it goes back there
     private String planId = "";
 
     private static final int GOOD = 0xFF2E9E4F, BAD = 0xFFE5484D;
@@ -4034,17 +4046,22 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!curSix.isEmpty()) for (History.E e : all) if (Ledger.sameTeam(Ledger.csv(e.mine), curSix)) { anyCur = true; break; }
         // An exact version of a team: any change to a Pokémon, move, item or stat makes another (battles from 0.56 on).
         String[] fp = cur == null ? null : Ledger.fingerprint(cur.text);
-        String curVer = fp == null ? "" : fp[0];
+        String curVer = fp == null ? "" : fp[0], curKey = cur == null ? "" : cur.id;
+        // Each battle's team by its permanent id, and a name to show for each: the saved team's name now, or
+        // for a team no longer saved the name it had in its newest battle.
+        java.util.Map<String, String> teamName = new java.util.HashMap<>();
+        for (History.E e : all) { String k = Ledger.teamKey(prefs, e); if (!k.isEmpty() && !teamName.containsKey(k)) teamName.put(k, e.team); }
+        for (Teams.T t : Teams.all(prefs)) if (teamName.containsKey(t.id)) teamName.put(t.id, t.name);
         boolean anyVer = false, verFound = repFilter.version.isEmpty();
         for (History.E e : all) {
             if (e.teamVer.isEmpty()) continue;
-            if (e.teamVer.equals(curVer)) anyVer = true;
-            if (e.teamVer.equals(repFilter.version)) verFound = true;
+            if (e.teamVer.equals(curVer) && curKey.equals(e.tkey)) anyVer = true;
+            if (e.teamVer.equals(repFilter.version) && repFilter.team.equals(e.tkey)) verFound = true;
         }
-        if (!verFound) repFilter.version = "";
+        if (!verFound) repFilter.version = ""; // a version is always one team's: the team filter stays on that team
         boolean useCur = repCurrent && anyCur && repFilter.version.isEmpty(); // nothing played with these six yet: every team, as before
         repFilter.members = useCur ? curSix : null;
-        if (useCur || !repFilter.version.isEmpty()) repFilter.team = "";
+        if (useCur) repFilter.team = "";
         List<History.E> list = Ledger.filter(all, repFilter);
         pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"));
         if (all.isEmpty()) {
@@ -4064,29 +4081,29 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // Team, opposing Pokémon, period, result
         LinearLayout pills = Emerald.hrow(this);
         java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
-        for (History.E e : inFmt) if (!e.team.isEmpty()) teams.add(e.team);
-        if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) repFilter.team = "";
+        for (History.E e : inFmt) if (!e.tkey.isEmpty()) teams.add(e.tkey);
+        if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) { repFilter.team = ""; repFilter.version = ""; }
         boolean hasCur = anyCur, hasVer = anyVer;
         String verLabel = "";
         if (!repFilter.version.isEmpty()) {
-            Ledger.Ver vv = Ledger.version(this, repFilter.version);
             long first = Long.MAX_VALUE;
-            for (History.E e : all) if (e.teamVer.equals(repFilter.version)) first = Math.min(first, e.time);
-            verLabel = (vv == null || vv.name.isEmpty() ? "Team" : vv.name) + " · " + (repFilter.version.equals(curVer) ? "this exact version" : "version from " + dayDate(first));
+            for (History.E e : all) if (e.teamVer.equals(repFilter.version) && repFilter.team.equals(e.tkey)) first = Math.min(first, e.time);
+            verLabel = teamName.get(repFilter.team) + " · " + (repFilter.version.equals(curVer) && repFilter.team.equals(curKey) ? "this exact version" : "version from " + dayDate(first));
         }
-        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(!verLabel.isEmpty() ? verLabel : useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : repFilter.team,
+        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(!verLabel.isEmpty() ? verLabel : useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : teamName.get(repFilter.team),
                 useCur || !repFilter.team.isEmpty() || !verLabel.isEmpty(), v -> {
             List<String> ts = new ArrayList<>(teams);
             List<String> items = new ArrayList<>();
             if (hasCur) items.add(cur.name + " · current six Pokémon");
             if (hasVer) items.add(cur.name + " · this exact version");
             items.add("Any team");
-            items.addAll(ts);
+            for (String k : ts) items.add(teamName.get(k));
             int six = hasCur ? 0 : -1, ver = hasVer ? (hasCur ? 1 : 0) : -1, skip = (hasCur ? 1 : 0) + (hasVer ? 1 : 0) + 1;
             new Sheet(this).setTitle("Team").setItems(items.toArray(new String[0]), (d, i) -> {
                 repCurrent = i == six;
                 repFilter.version = i == ver ? curVer : "";
-                repFilter.team = i < skip ? "" : ts.get(i - skip);
+                repFilter.team = i == ver ? curKey : i < skip ? "" : ts.get(i - skip);
+                repVerFromCur = false;
                 repChanged();
             }).show();
         }), new LinearLayout.LayoutParams(-2, dp(34)));
@@ -4175,13 +4192,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // ---- by team ----
         if (repFilter.team.isEmpty() && !useCur && repFilter.version.isEmpty()) {
             java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
-            for (History.E e : list) if (!e.team.isEmpty()) byTeam.computeIfAbsent(e.team, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
+            for (History.E e : list) if (!e.tkey.isEmpty()) byTeam.computeIfAbsent(e.tkey, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
             if (byTeam.size() > 1) {
                 LinearLayout tw = section("teams", "By team", null);
                 for (java.util.Map.Entry<String, int[]> en : byTeam.entrySet()) {
                     LinearLayout row = Emerald.hrow(this);
                     row.setMinimumHeight(dp(36));
-                    TextView n = Views.text(this, en.getKey(), 14.5f, Emerald.TTL, true);
+                    TextView n = Views.text(this, teamName.get(en.getKey()), 14.5f, Emerald.TTL, true);
                     n.setPadding(0, 0, dp(8), 0);
                     row.addView(n, textWeight());
                     int[] c = en.getValue();
@@ -4194,45 +4211,60 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
         }
 
-        // ---- team versions: each exact version of the team these battles were played with ----
-        {
+        // ---- team versions: one team's versions, newest first, each with what changed from the one before ----
+        String verTeam = useCur ? curKey : repFilter.team; // "Any team" has no one team: By team leads to each
+        if (!verTeam.isEmpty()) {
             String keep = repFilter.version;
             repFilter.version = "";
+            if (repVerFromCur && !keep.isEmpty() && anyCur) repFilter.members = curSix; // picked from the current six: the list stays as it was
             List<History.E> base = Ledger.filter(all, repFilter); // the same filters, every version
             repFilter.version = keep;
-            java.util.LinkedHashMap<String, List<History.E>> byVer = new java.util.LinkedHashMap<>(); // newest version first
+            repFilter.members = useCur ? curSix : null;
+            java.util.Map<String, List<History.E>> byVer = new java.util.HashMap<>();
             Ledger.WL before = new Ledger.WL();
             for (History.E e : base) {
+                if (!verTeam.equals(e.tkey)) continue;
                 if (!e.teamVer.isEmpty()) byVer.computeIfAbsent(e.teamVer, k -> new ArrayList<>()).add(e);
-                else if (!e.team.isEmpty() && (e.result == 'W' || e.result == 'L')) before.add(e.result == 'W');
+                else if (e.result == 'W' || e.result == 'L') before.add(e.result == 'W');
             }
             if (byVer.size() >= 2 || (!byVer.isEmpty() && !keep.isEmpty())) {
-                LinearLayout w = section("versions", "Team versions",
+                String tn = teamName.get(verTeam);
+                LinearLayout w = section("versions", "Versions of " + tn,
                         "Any change to a Pokémon, move, item or stat starts a new version. Tap one to see only its battles.");
+                // In the order the versions were first played, newest first: a version gone back to keeps its place.
                 List<String> order = new ArrayList<>(byVer.keySet());
+                order.sort((x, y) -> Long.compare(firstTime(byVer.get(y)), firstTime(byVer.get(x))));
                 List<View> rows = new ArrayList<>();
                 for (int i = 0; i < order.size(); i++) {
                     String v = order.get(i);
                     List<History.E> games = byVer.get(v);
-                    Ledger.Ver me = Ledger.version(this, v), older = null;
-                    for (int k = i + 1; k < order.size() && older == null; k++) {
-                        Ledger.Ver o = Ledger.version(this, order.get(k));
-                        if (o != null && me != null && o.name.equals(me.name)) older = o;
-                    }
-                    long first = games.get(games.size() - 1).time, last = games.get(0).time;
+                    Ledger.Ver me = Ledger.version(this, prefs, verTeam, v);
+                    // The version this one was made from: the one it wrote down, or (before 0.58) the one played before it.
+                    Ledger.Ver older = me == null ? null : Ledger.versionAt(this, prefs, me.parent);
+                    for (int k = i + 1; k < order.size() && older == null && me != null; k++) older = Ledger.version(this, prefs, verTeam, order.get(k));
+                    long first = firstTime(games), last = games.get(0).time;
                     String when = dayDate(first).equals(dayDate(last)) ? dayDate(first) : dayDate(first) + " – " + dayDate(last);
                     LinearLayout row = new LinearLayout(this);
                     row.setOrientation(LinearLayout.VERTICAL);
                     row.setPadding(dp(8), dp(6), dp(8), dp(6));
                     LinearLayout l1 = Emerald.hrow(this);
-                    TextView nm = Views.text(this, (me == null || me.name.isEmpty() ? "Team" : me.name) + (v.equals(curVer) ? "  ·  current" : ""), 14.5f, Emerald.TTL, true);
+                    boolean isCur = v.equals(curVer) && verTeam.equals(curKey);
+                    TextView nm = Views.text(this, when + (isCur ? "  ·  current" : ""), 14.5f, Emerald.TTL, true);
                     l1.addView(nm, textWeight());
                     Ledger.WL wl = Ledger.record(games);
                     l1.addView(Views.text(this, wl.n == 0 ? "–" : wl.w + "–" + (wl.n - wl.w) + "  ·  " + wl.pct() + "%", 14, pctInk(wl), true));
                     row.addView(l1);
-                    row.addView(Emerald.dim(this, when + "  ·  " + games.size() + (games.size() == 1 ? " battle" : " battles"), 12.5f), Views.full(-1, 1));
-                    List<String> ch = me == null ? new ArrayList<>() : older == null ? java.util.Collections.singletonList("First version recorded") : Ledger.changes(older.text, me.text);
-                    if (ch.isEmpty()) ch = java.util.Collections.singletonList("Small change");
+                    TextView cnt = Emerald.dim(this, games.size() + (games.size() == 1 ? " battle" : " battles")
+                            + (me != null && !me.name.isEmpty() && !me.name.equals(tn) ? "  ·  named “" + me.name + "” then" : ""), 12.5f);
+                    cnt.setSingleLine(false);
+                    row.addView(cnt, Views.full(-1, 1));
+                    List<String> ch = new ArrayList<>();
+                    if (me != null && older == null) ch.add("First version recorded");
+                    else if (me != null) {
+                        if (!older.team.equals(me.team)) ch.add("Copied from " + (teamName.containsKey(older.team) ? teamName.get(older.team) : older.name));
+                        ch.addAll(Ledger.changes(older.text, me.text));
+                        if (ch.isEmpty()) ch.add("Small change");
+                    }
                     for (String c : ch) {
                         TextView ct = Views.text(this, c, 13, Emerald.TTL, false); // wraps: a long change is never cut off
                         row.addView(ct, Views.full(-1, 2));
@@ -4244,7 +4276,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         g.setStroke(dp(1.5f), ink);
                         row.setBackground(g);
                     } else row.setBackground(Emerald.rowRipple());
-                    row.setOnClickListener(x -> { repFilter.version = on ? "" : v; repCurrent = on; repChanged(); });
+                    boolean fromCur = useCur;
+                    row.setOnClickListener(x -> {
+                        if (on) { // back to the view the version was picked from
+                            repFilter.version = "";
+                            if (repVerFromCur) { repFilter.team = ""; repCurrent = true; }
+                        } else {
+                            if (keep.isEmpty()) repVerFromCur = fromCur;
+                            repFilter.version = v;
+                            repFilter.team = verTeam;
+                            repCurrent = false;
+                        }
+                        repChanged();
+                    });
                     rows.add(row);
                 }
                 if (before.n > 0) {

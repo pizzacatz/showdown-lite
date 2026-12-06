@@ -45,7 +45,12 @@ final class Sheet {
     }
 
     Dialog show() {
-        Dialog d = new Dialog(c);
+        Dialog d = new Dialog(c) {
+            @Override public boolean dispatchTouchEvent(android.view.MotionEvent ev) {
+                if (getWindow() != null) Views.tapTouch(getWindow().getDecorView(), ev);
+                return super.dispatchTouchEvent(ev);
+            }
+        };
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
         LinearLayout box = new LinearLayout(c);
         box.setOrientation(LinearLayout.VERTICAL);

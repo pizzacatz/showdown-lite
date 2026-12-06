@@ -16,29 +16,44 @@ import java.util.Map;
 final class Teams {
     static final class T {
         String name, text;
+        /** A permanent hidden id, given once: renaming or editing the team keeps it, a copy gets its own. */
+        String id = newId();
+        /** The version this team was last played with, as "team id/fingerprint" (see Ledger.teamVersion); "" if never. */
+        String head = "";
         T(String name, String text) { this.name = name; this.text = text; }
         List<Team.Set> sets() { return Team.parse(text); }
     }
 
     private Teams() { }
 
+    private static final java.util.Random RND = new java.util.Random();
+
+    static String newId() {
+        return Long.toHexString(RND.nextLong() | Long.MIN_VALUE).substring(0, 10);
+    }
+
     static List<T> all(SharedPreferences p) {
         migrate(p);
         List<T> out = new ArrayList<>();
+        boolean noId = false;
         try {
             JSONArray a = new JSONArray(p.getString("teams", "[]"));
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
-                out.add(new T(o.optString("name", "Team " + (i + 1)), o.optString("text", "")));
+                T t = new T(o.optString("name", "Team " + (i + 1)), o.optString("text", ""));
+                if (o.optString("id").isEmpty()) noId = true; else t.id = o.optString("id");
+                t.head = o.optString("head");
+                out.add(t);
             }
         } catch (Exception ignored) { }
+        if (noId) save(p, out); // teams from before ids: each keeps the one it was just given
         return out;
     }
 
     static void save(SharedPreferences p, List<T> teams) {
         JSONArray a = new JSONArray();
         try {
-            for (T t : teams) a.put(new JSONObject().put("name", t.name).put("text", t.text));
+            for (T t : teams) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head));
         } catch (Exception ignored) { }
         p.edit().putString("teams", a.toString()).apply();
     }
@@ -163,7 +178,7 @@ final class Teams {
         }
         JSONArray a = new JSONArray();
         try {
-            for (T t : found) a.put(new JSONObject().put("name", t.name).put("text", t.text));
+            for (T t : found) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head));
         } catch (Exception ignored) { }
         e.putString("teams", a.toString()).putInt("teamInUse", 0).apply();
     }

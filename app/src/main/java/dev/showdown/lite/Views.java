@@ -25,6 +25,66 @@ final class Views {
     /** Options → Vibration: off stops every vibration in the app (button feedback and the timer warnings). */
     static volatile boolean haptics = true;
 
+    /** Options → Tap feedback: a light tick on every tap of a button, row or other control. Off unless asked for. */
+    static volatile boolean tapHaptics;
+    private static float tapX, tapY;
+    private static boolean tapOn, tapHeld; // tapHeld: what was touched has its own long press
+
+    /**
+     * Called with every touch a window gets (the activity and each sheet), before the views see it. A touch
+     * that goes down on something tappable and comes up without having moved (so not a scroll or a drag) or
+     * been a long press (which has its own buzz) gives one tick. Nothing is added to the views themselves, so
+     * every button in the app is covered, and with the option off this is one boolean check per touch.
+     */
+    static void tapTouch(android.view.View root, android.view.MotionEvent ev) {
+        if (!tapHaptics || !haptics || root == null) return;
+        switch (ev.getActionMasked()) {
+            case android.view.MotionEvent.ACTION_DOWN:
+                tapX = ev.getRawX();
+                tapY = ev.getRawY();
+                tapHeld = false;
+                tapOn = hit(root, (int) tapX, (int) tapY) == 1;
+                break;
+            case android.view.MotionEvent.ACTION_MOVE:
+                if (tapOn && Math.hypot(ev.getRawX() - tapX, ev.getRawY() - tapY) > android.view.ViewConfiguration.get(root.getContext()).getScaledTouchSlop()) tapOn = false;
+                break;
+            case android.view.MotionEvent.ACTION_UP:
+                // A slow press still presses the button. Only something with its own long press is left to that.
+                if (tapOn && (!tapHeld || ev.getEventTime() - ev.getDownTime() < android.view.ViewConfiguration.getLongPressTimeout())) {
+                    root.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+                }
+                tapOn = false;
+                break;
+            case android.view.MotionEvent.ACTION_CANCEL:
+            case android.view.MotionEvent.ACTION_POINTER_DOWN:
+                tapOn = false;
+                break;
+        }
+    }
+
+    /**
+     * What a touch at this point of the screen lands on, looking from the top view down: 1 for something that
+     * answers a tap (a button, or a label or icon inside one; text fields don't count), -1 for something that
+     * only covers what is under it (a page over the tab bar, a picture, a plain label), 0 for nothing drawn.
+     */
+    private static int hit(android.view.View v, int x, int y) {
+        if (v.getVisibility() != android.view.View.VISIBLE) return 0;
+        int[] at = new int[2];
+        v.getLocationOnScreen(at);
+        if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return 0;
+        boolean covered = false;
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = g.getChildCount() - 1; i >= 0 && !covered; i--) {
+                int r = hit(g.getChildAt(i), x, y);
+                if (r == 1) return 1;
+                covered = r == -1;
+            }
+        } else covered = v.getClass() != android.view.View.class; // a label or picture; a bare View is only a spacer
+        if (v.isEnabled() && v.isClickable() && v.hasOnClickListeners() && !(v instanceof android.widget.EditText)) { tapHeld = v.isLongClickable(); return 1; }
+        return covered || v.getBackground() != null || v.isClickable() ? -1 : 0;
+    }
+
     /** A short haptic tick on v, unless vibration is off. */
     static void haptic(android.view.View v, int type) { if (haptics) v.performHapticFeedback(type); }
 

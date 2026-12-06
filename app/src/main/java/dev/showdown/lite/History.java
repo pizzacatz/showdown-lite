@@ -40,6 +40,10 @@ final class History {
         char setWon;
         /** Which exact version of the team this was played with (see Ledger.teamVersion), "" when not known. */
         String teamVer = "";
+        /** The permanent id of the saved team this was played with (see Teams.T.id), "" before 0.58 or with no team. */
+        String teamId = "";
+        /** Not stored: the team's id however it is known, worked out once by Ledger.teamKey. */
+        transient String tkey;
         /** The moves were read from the log (so a report needn't look for the replay file again). */
         boolean scanned;
         /** How much the rating changed in this battle (the server's own figure), or NO_DELTA when it wasn't told. */
@@ -58,6 +62,7 @@ final class History {
             if (!note.isEmpty()) o.put("n", note);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
+            if (!teamId.isEmpty()) o.put("ti", teamId);
             if (setWon != 0) o.put("sw", String.valueOf(setWon));
             return o;
         }
@@ -92,6 +97,7 @@ final class History {
             e.note = o.optString("n");
             e.scanned = o.optBoolean("sc");
             e.teamVer = o.optString("tv");
+            e.teamId = o.optString("ti");
             String sw = o.optString("sw");
             e.setWon = sw.isEmpty() ? 0 : sw.charAt(0);
             return e;

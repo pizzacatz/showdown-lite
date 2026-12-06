@@ -286,15 +286,53 @@ final class Ledger {
         }
     }
 
-    /** A team version as it was written down: its fingerprint, the team's name then, and its text. */
+    /**
+     * A team version as it was written down: the team it belongs to (its permanent id), its fingerprint, the
+     * version that team had before ("team id/fingerprint", "" when not known), the team's name then, its text.
+     */
     static final class Ver {
-        String v = "", name = "", text = "";
+        String team = "", v = "", parent = "", name = "", text = "";
+        long t;
+        String key() { return team + "/" + v; }
     }
 
-    private static Map<String, Ver> vers(Context c) {
+    /**
+     * Battles and versions from before teams had ids (0.56 and 0.57) know their team by name only. The names
+     * of the teams saved when ids arrived are written down once with their ids, so those records stay with
+     * their team when it is renamed later. A name not in that list (a team deleted earlier) stands for itself.
+     */
+    static String legacyTeam(SharedPreferences p, String name) {
+        if (name.isEmpty()) return "";
+        synchronized (Ledger.class) {
+            if (legacy == null) {
+                legacy = new HashMap<>();
+                try {
+                    if (!p.contains("teamIdsByName")) {
+                        JSONObject o = new JSONObject();
+                        for (Teams.T t : Teams.all(p)) if (!o.has(t.name)) o.put(t.name, t.id);
+                        p.edit().putString("teamIdsByName", o.toString()).apply();
+                    }
+                    JSONObject o = new JSONObject(p.getString("teamIdsByName", "{}"));
+                    for (java.util.Iterator<String> it = o.keys(); it.hasNext(); ) { String k = it.next(); legacy.put(k, o.optString(k)); }
+                } catch (Exception ignored) { }
+            }
+            String id = legacy.get(name);
+            return id != null ? id : "n:" + name;
+        }
+    }
+
+    private static Map<String, String> legacy; // team name → id, for records from before ids; guarded by Ledger.class
+
+    /** The team a battle was played with, as its permanent id: "" when it had no saved team. */
+    static String teamKey(SharedPreferences p, History.E e) {
+        if (e.tkey == null) e.tkey = !e.teamId.isEmpty() ? e.teamId : legacyTeam(p, e.team);
+        return e.tkey;
+    }
+
+    private static Map<String, Ver> vers(Context c, SharedPreferences p) {
         synchronized (Ledger.class) {
             if (versions != null) return versions;
-            Map<String, Ver> m = new HashMap<>();
+            Map<String, Ver> m = new LinkedHashMap<>();
             File f = new File(c.getFilesDir(), "teamvers.jsonl");
             if (f.exists()) try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(new java.io.FileInputStream(f), StandardCharsets.UTF_8))) {
                 for (String l; (l = r.readLine()) != null; ) try {
@@ -303,35 +341,85 @@ final class Ledger {
                     x.v = o.optString("v");
                     x.name = o.optString("name");
                     x.text = o.optString("text");
-                    m.put(x.v, x);
+                    x.t = o.optLong("t");
+                    x.team = o.optString("id");
+                    x.parent = o.optString("p");
+                    if (x.team.isEmpty()) x.team = legacyTeam(p, x.name);
+                    m.put(x.key(), x);
                 } catch (Exception ignored) { }
             } catch (Exception ignored) { }
             return versions = m;
         }
     }
 
-    static Ver version(Context c, String v) {
-        synchronized (Ledger.class) { return vers(c).get(v); }
+    /** The version v of the team with this id, or null. */
+    static Ver version(Context c, SharedPreferences p, String team, String v) {
+        synchronized (Ledger.class) {
+            Ver x = vers(c, p).get(team + "/" + v);
+            // Before ids a version was written once whatever team had it: the same fingerprint is the same text.
+            if (x == null) for (Ver o : vers(c, p).values()) if (o.v.equals(v)) { x = new Ver(); x.team = team; x.v = v; x.name = ""; x.text = o.text; x.t = o.t; break; }
+            return x;
+        }
     }
 
-    /** The fingerprint of the team as it is now, written down with its text the first time it is seen. */
-    static String teamVersion(Context c, String name, String text) {
-        String[] fp = fingerprint(text);
-        if (fp == null) return "";
+    /** A version by its "team id/fingerprint" (what a later version keeps as its parent), or null. */
+    static Ver versionAt(Context c, SharedPreferences p, String key) {
+        synchronized (Ledger.class) { return key.isEmpty() ? null : vers(c, p).get(key); }
+    }
+
+    /**
+     * Called when a battle is played with a saved team: returns {team id, fingerprint} for the battle to keep.
+     * A fingerprint this team hasn't had before is written down as a new version, with the version the team
+     * was last played with as its parent, the way a commit keeps the one before it. Going back to an earlier
+     * version reuses it. A team never played under its id whose text is exactly a known version is either a
+     * team that was deleted and brought back (it takes its old id, and so its history) or a copy of a team
+     * still saved (it starts its own history from that version).
+     */
+    static String[] teamVersion(Context c, SharedPreferences p, Teams.T t) {
+        String[] fp = fingerprint(t.text);
+        if (fp == null) return new String[]{t.id, ""};
         synchronized (Ledger.class) {
-            Map<String, Ver> m = vers(c);
-            if (!m.containsKey(fp[0])) {
+            Map<String, Ver> m = vers(c, p);
+            List<Teams.T> all = Teams.all(p);
+            Teams.T mine = null;
+            for (Teams.T o : all) if (o.id.equals(t.id)) { mine = o; break; }
+            if (mine == null) return new String[]{t.id, fp[0]};
+            boolean changed = false;
+            String parent = mine.head;
+            if (mine.head.isEmpty() && !m.containsKey(mine.id + "/" + fp[0])) {
+                boolean played = false;
+                Ver same = null;
+                for (Ver x : m.values()) {
+                    if (x.team.equals(mine.id)) played = true;
+                    else if (x.v.equals(fp[0]) && (same == null || x.t >= same.t)) same = x;
+                }
+                if (!played && same != null) {
+                    boolean live = false;
+                    for (Teams.T o : all) if (o != mine && o.id.equals(same.team)) live = true;
+                    if (live) parent = same.key();
+                    else { mine.id = same.team; changed = true; }
+                }
+            }
+            String key = mine.id + "/" + fp[0];
+            if (!m.containsKey(key)) {
                 Ver x = new Ver();
+                x.team = mine.id;
                 x.v = fp[0];
-                x.name = name;
+                x.parent = parent;
+                x.name = mine.name;
                 x.text = fp[1];
-                m.put(x.v, x);
+                x.t = System.currentTimeMillis();
+                m.put(key, x);
                 try (java.io.FileOutputStream out = new java.io.FileOutputStream(new File(c.getFilesDir(), "teamvers.jsonl"), true)) {
-                    out.write((new JSONObject().put("v", x.v).put("name", name).put("t", System.currentTimeMillis()).put("text", x.text) + "\n").getBytes(StandardCharsets.UTF_8));
+                    out.write((new JSONObject().put("v", x.v).put("id", x.team).put("p", x.parent).put("name", x.name).put("t", x.t).put("text", x.text) + "\n").getBytes(StandardCharsets.UTF_8));
                 } catch (Exception ignored) { }
             }
+            if (!key.equals(mine.head)) { mine.head = key; changed = true; }
+            if (changed) Teams.save(p, all);
+            t.id = mine.id;
+            t.head = mine.head;
+            return new String[]{mine.id, fp[0]};
         }
-        return fp[0];
     }
 
     /** What changed from one version of a team to the next, one line per Pokémon, in plain words. */
@@ -398,7 +486,8 @@ final class Ledger {
     // ------------------------------------------------------------------ filters
 
     static final class Filter {
-        String format = "", team = "", vs = "";
+        String format = "", vs = "";
+        String team = ""; // a team's permanent id (see teamKey); "" for any
         List<String> members; // only battles played with exactly these Pokémon; null for any
         String version = "";  // only battles played with this exact version of a team; "" for any
         int days; // 0 = all time
@@ -418,7 +507,7 @@ final class Ledger {
         List<History.E> out = new ArrayList<>();
         for (History.E e : all) {
             if (!f.format.isEmpty() && !e.format.equals(f.format)) continue;
-            if (!f.team.isEmpty() && !e.team.equals(f.team)) continue;
+            if (!f.team.isEmpty() && !f.team.equals(e.tkey)) continue; // tkey: set by teamKey() for every battle first
             if (f.members != null && !sameTeam(csv(e.mine), f.members)) continue;
             if (!f.version.isEmpty() && !e.teamVer.equals(f.version)) continue;
             if (e.time < since) continue;

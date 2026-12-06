@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.58.0
+
+- Team versions belong to one team. Each saved team now has a hidden permanent id, and each version keeps the version it was made from, so a team's history stays together when it is renamed and "what changed" always compares with the version before.
+- Reports: the versions section is now "Versions of <team>" and lists one team only: the team in use, the team chosen in the Team filter, or the team of the version you tapped. Choosing a version no longer widens the list to every team. With "Any team" the section is hidden; tap a team under By team to see its versions.
+- A duplicated team keeps its own record from the copy on, and its first version says which team it was copied from. Changing a team back to an earlier version counts its battles with that version again. A team deleted and added again picks up its old history if its text is exactly a version it had.
+- The Team filter and By team go by the team itself, not its name, so a renamed team is one entry.
+- New option, off by default: Options → Display → Tap feedback, a light tick when you tap a button, row or sheet item. Scrolling and long presses don't tick. The existing Vibration switch now says what it does (the long-press buzz and the timer warnings) and still turns all vibration off.
+
 ## 0.57.0
 
 - Reports can tell one version of a team from the next. The Team filter has "this exact version", and a new Team versions section lists each version these battles were played with: its dates, record, and what changed from the version before (a Pokémon replaced, an item, ability or move swapped, stats changed). Tap a version to see only its battles. Versions are known for battles from 0.56 on.
