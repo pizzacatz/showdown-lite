@@ -225,6 +225,28 @@ final class Scene extends WebView {
         });
     }
 
+    /**
+     * The same details as a long press on the scene, for a Pokémon named in the log. x, y: where to show them,
+     * in this view's own pixels. Returns false when the scene has no battle to ask.
+     */
+    boolean tipFor(String side, String name, int x, int y) {
+        if (!ready || failed || startedRoom == null) return false;
+        call("psTipFor(" + org.json.JSONObject.quote(side) + "," + org.json.JSONObject.quote(name) + ")", json -> {
+            String html0 = null;
+            try { if (json != null) html0 = new JSONArray("[" + json + "]").optString(0, null); } catch (Exception ignored) { }
+            if (html0 == null || html0.isEmpty() || !isAttachedToWindow()) return;
+            String html = html0;
+            int fm = html.lastIndexOf("<!--foe:");
+            if (fm >= 0) {
+                String sp = html.substring(fm + 8, html.length() - 3);
+                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+            }
+            if (tip == null) tip = new Tip(this);
+            tip.show(html, x, y);
+        });
+        return true;
+    }
+
     /** The live battle's request, so tooltips show your own Pokémon's exact stats and moves. */
     private void request(String json) {
         if (json.isEmpty()) return;

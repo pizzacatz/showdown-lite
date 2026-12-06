@@ -163,6 +163,7 @@ final class PsLog {
         int e = sb.length();
         sb.append('\n');
         sb.setSpan(new Band(), s, e + 1, X);
+        if (text.startsWith("Turn ")) sb.setSpan(new Hit(H_TURN, text.substring(5).trim(), null), s, e + 1, X); // a tap folds the turn
         sb.setSpan(new LeadingMarginSpan.Standard(dp(8)), s, e + 1, X);
         sb.setSpan(new RelativeSizeSpan(0.92f), s, e, X);
         sb.setSpan(new StyleSpan(Typeface.BOLD), s, s + text.length(), X);
@@ -237,8 +238,14 @@ final class PsLog {
                 int end = i + n.length();
                 if (done[i] || (i > 0 && Character.isLetterOrDigit(t.charAt(i - 1))) || (end < t.length() && Character.isLetterOrDigit(t.charAt(end)))) continue;
                 String before = t.substring(Math.max(0, i - 9), i).toLowerCase(java.util.Locale.ROOT);
-                sb.setSpan(new ForegroundColorSpan(theirs || before.endsWith("opposing ") ? FOE : ME), s + i, s + end, X);
+                boolean foe = theirs || before.endsWith("opposing ");
+                sb.setSpan(new ForegroundColorSpan(foe ? FOE : ME), s + i, s + end, X);
                 sb.setSpan(new StyleSpan(Typeface.BOLD), s + i, s + end, X);
+                Battle.Side sd = foe ? ctx.foe() : ctx.mine();
+                for (Battle.Mon mm : sd.team.values()) if (n.equals(mm.name) || n.equals(mm.species)) {
+                    sb.setSpan(new Hit(H_MON, sd == ctx.p2 ? "p2" : "p1", mm.name), s + i, s + end, X); // a tap opens its details
+                    break;
+                }
                 for (int k = i; k < end; k++) done[k] = true;
             }
         }
@@ -246,6 +253,7 @@ final class PsLog {
         if (!small && m.find()) {
             Dex.Move mv = Dex.move(Login.toId(m.group(1)), ctx.formatId().contains("champions"));
             int bg = mv == null ? 0 : Views.darken(Dex.typeColor(mv.type), 0.78f);
+            if (mv != null) sb.setSpan(new Hit(H_MOVE, m.group(1), null), s + m.start(1), s + m.end(1), X); // a tap says what the move does
             if (mv != null && note != null && (note.moveInfo != null || note.moveStruck || note.moveNew))
                 sb.setSpan(new MoveChip(bg, note.moveInfo, note.moveStruck, note.moveNew), s + m.start(1), s + m.end(1), X);
             else if (mv != null) sb.setSpan(new Chip(bg, 0xFFFFFFFF, true), s + m.start(1), s + m.end(1), X);
@@ -273,6 +281,107 @@ final class PsLog {
     private static void span(SpannableStringBuilder sb, int a, int b, int color) {
         sb.setSpan(new ForegroundColorSpan(color), a, b, X);
         sb.setSpan(new StyleSpan(Typeface.BOLD), a, b, X);
+    }
+
+    // ---- taps in the log: a Pokémon's name, a move, a turn header ----
+    static final int H_MON = 1, H_MOVE = 2, H_TURN = 3;
+
+    /** Marks a stretch of the log that answers a tap. It draws nothing. A folded turn keeps its lines here. */
+    static final class Hit {
+        final int kind; final String a, b; // H_MON: side id, nickname. H_MOVE: the move's name. H_TURN: the turn number.
+        CharSequence folded; int added;
+        Hit(int kind, String a, String b) { this.kind = kind; this.a = a; this.b = b; }
+    }
+
+    interface Taps {
+        /** x, y: where the tap was, in the log view's own pixels. */
+        void mon(String side, String name, float x, float y);
+        void move(String name);
+        void turn(Hit h);
+    }
+
+    /** Makes a log view answer taps on names, moves and turn headers. Scrolling is left to the ScrollView around it. */
+    static void attach(android.widget.TextView tv, Taps l) {
+        android.view.GestureDetector gd = new android.view.GestureDetector(tv.getContext(), new android.view.GestureDetector.SimpleOnGestureListener() {
+            @Override public boolean onDown(android.view.MotionEvent e) { return true; }
+            @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
+                Hit h = hitAt(tv, e.getX(), e.getY());
+                if (h == null) return false;
+                if (h.kind == H_MON) l.mon(h.a, h.b, e.getX(), e.getY());
+                else if (h.kind == H_MOVE) l.move(h.a);
+                else l.turn(h);
+                return true;
+            }
+        });
+        tv.setOnTouchListener((v, e) -> { gd.onTouchEvent(e); return true; });
+    }
+
+    private static Hit hitAt(android.widget.TextView tv, float x, float y) {
+        CharSequence t = tv.getText();
+        android.text.Layout lay = tv.getLayout();
+        if (!(t instanceof Spanned) || lay == null) return null;
+        float lx = x - tv.getTotalPaddingLeft(), ly = y - tv.getTotalPaddingTop();
+        if (ly < 0 || ly > lay.getHeight()) return null;
+        int line = lay.getLineForVertical((int) ly), off = lay.getOffsetForHorizontal(line, lx), slop = dp(6);
+        Spanned sp = (Spanned) t;
+        Hit turn = null;
+        for (Hit h : sp.getSpans(off, off, Hit.class)) {
+            int st = sp.getSpanStart(h), en = sp.getSpanEnd(h);
+            if (h.kind == H_TURN) { turn = h; continue; }
+            if (lay.getLineForOffset(st) != line) continue;
+            float left = lay.getPrimaryHorizontal(st), right = lay.getLineForOffset(en) == line ? lay.getPrimaryHorizontal(en) : lay.getLineRight(line);
+            if (lx >= left - slop && lx <= right + slop) return h;
+        }
+        return turn;
+    }
+
+    /** Folds a turn to its header and a one-line summary, or opens it again. */
+    static void toggleFold(android.text.Editable ed, Hit h, String summary) {
+        int hs = ed.getSpanStart(h), he = ed.getSpanEnd(h);
+        if (hs < 0 || he <= hs) return;
+        if (h.folded == null) {
+            int end = ed.length();
+            for (Hit o : ed.getSpans(he, ed.length(), Hit.class)) {
+                int st = ed.getSpanStart(o);
+                if (o.kind == H_TURN && o != h && st >= he && st < end) end = st;
+            }
+            if (end <= he) return;
+            h.folded = ed.subSequence(he, end);
+            ed.delete(he, end);
+            SpannableStringBuilder add = new SpannableStringBuilder("  ▸ " + (summary == null || summary.isEmpty() ? "folded" : summary));
+            add.setSpan(new ForegroundColorSpan(DIM), 0, add.length(), X);
+            add.setSpan(new RelativeSizeSpan(0.86f), 0, add.length(), X);
+            h.added = add.length();
+            ed.insert(he - 1, add); // ahead of the header's line break
+        } else {
+            if (h.added > 0 && he - 1 - h.added >= hs) ed.delete(he - 1 - h.added, he - 1);
+            he = ed.getSpanEnd(h);
+            CharSequence back = h.folded;
+            h.folded = null; h.added = 0;
+            ed.insert(he, back);
+        }
+    }
+
+    /** A log that was written out again from scratch is open everywhere: forget what was folded. */
+    static void unfoldAll(CharSequence t) {
+        if (!(t instanceof Spanned)) return;
+        for (Hit h : ((Spanned) t).getSpans(0, t.length(), Hit.class)) { h.folded = null; h.added = 0; }
+    }
+
+    /** What a move does, for the sheet a tap on it opens: {title, text}. */
+    static String[] moveText(String name, boolean champions) {
+        Dex.Move d = Dex.move(Login.toId(name), champions);
+        if (d == null) return new String[]{name, "No details for this move."};
+        StringBuilder sb = new StringBuilder();
+        sb.append(d.type).append(" · ").append(d.cat == 'P' ? "Physical" : d.cat == 'S' ? "Special" : "Status");
+        if (d.bp > 0) sb.append(" · ").append(d.bp).append(" power");
+        try { sb.append(" · ").append(Integer.parseInt(d.acc)).append("% accuracy"); } catch (RuntimeException e) { if (d.cat != '-') sb.append(" · never misses"); }
+        if (d.prio != 0) sb.append("\nPriority ").append(d.prio > 0 ? "+" : "−").append(Math.abs(d.prio));
+        if (d.target.equals("allAdjacentFoes")) sb.append("\nHits both opposing Pokémon");
+        else if (d.target.equals("allAdjacent")) sb.append("\nHits every other Pokémon on the field");
+        if (!d.multihit.isEmpty()) sb.append("\nHits ").append(d.multihit.replace("-", " to ")).append(" times");
+        if (!d.desc.isEmpty()) sb.append("\n\n").append(d.desc);
+        return new String[]{name, sb.toString()};
     }
 
     // ---- the full log's additions (RichLog works them out; docs/battle-log.md lists them) ----
@@ -312,6 +421,7 @@ final class PsLog {
                 int s = sb.length();
                 sb.append(g.text.replace(' ', '\u00A0'));
                 sb.setSpan(new MoveChip(Views.darken(Dex.typeColor(g.type), 0.78f), null, g.kind == RichLog.MOVE_X, false), s, sb.length(), X);
+                sb.setSpan(new Hit(H_MOVE, g.text, null), s, sb.length(), X);
                 break;
             }
             default: chip(sb, g.text, g.kind);

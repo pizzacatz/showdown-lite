@@ -131,6 +131,21 @@ The turn counts assume the usual length. An item that makes weather or screens l
 | Best-of-three | A blue band: `Game 2 of 3 · you lead 1–0` | At the start of each game of a set. |
 | Result | The "won the battle!" sentence on a green band (you won) or red band, then `· 3 left to 0 · 9 turns · key turn 4` | The end of the battle. |
 
+## Taps (from 0.67.0)
+
+Three things in the full log answer a tap, in battles and in replays. They change no text, and they work
+whether **Detailed battle log** is on or off.
+
+| Tap | What happens |
+|---|---|
+| A Pokémon's name | Its details open: the same window as holding it on the battle scene (types, HP, ability, item, stat changes, moves seen, and for an opposing Pokémon what it usually runs). It shows the Pokémon as the scene has it at that moment. If the scene is not running, a short sheet from the app's own record opens instead. |
+| A move | A sheet with what it does: type, category, power, accuracy, priority, whether it hits more than one Pokémon, and its effect in a sentence. This also works on the moves in "Now in range of" and "had chosen". |
+| A turn header | The turn folds to its header plus a one-line summary of its two biggest events (`▸ Feraligatr −53% · Skeledirge −52%`, faints first). Tap again to open it. |
+
+Notes on folding: the summary is damage from direct hits and faints only. In a live battle, folding the turn
+in progress is allowed, and its later lines then appear under the folded header. In a replay, stepping
+backwards writes the log out again, which opens every folded turn.
+
 ## Estimate check
 
 For each direct hit between the two sides the app runs its damage estimate (the same one as on the move buttons
@@ -157,7 +172,6 @@ there points at how the stat points are spent.
 | Multi-hit as a count in place of the hit lines | It replaces text. |
 | Dropping "The opposing", "used" and the exclamation marks | It replaces text. |
 | A switch as one "A ⇄ B" line | It replaces two lines. The HP bar on entry is kept. |
-| Tap a name or a move for details; tap a turn header to fold the turn | Not built in this version. |
 
 ## Limits
 
@@ -175,6 +189,7 @@ there points at how the stat points are spent.
 | Notes | `RichLog.java` | Listens to the battle model line by line (`Battle.Tap`, called from `Battle.feed` just before and just after each protocol line changes the battle). For each line it builds a `Note`: what to put beside the text and how to restyle it. Seeing the battle before a hit is what makes the estimate check possible. |
 | Text | `scene.html` (`psText`) | Showdown's own text parser still writes every sentence. Each entry now ends with the index of the protocol line it came from, and a line that prints nothing leaves a marker, so notes and sentences can be matched. |
 | Drawing | `PsLog.java` | Draws the sentence as before, then applies the note: `decorate` (restyling and the tags after the sentence), `lineSpans` (edge, band, indent), `extras` (the lines the log adds on its own). New text spans: `MoveChip`, `Dotted`, `Icon`, `RightGroup` and `RightNote`, `Fill`, `Edge`, `Tree`, `Rule`. |
+| Taps | `PsLog.java` | `Hit` marks names, moves and turn headers in the text (it draws nothing); `attach` finds the mark under a tap; `toggleFold` cuts a turn's lines out of the text and keeps them in its header's mark. `Scene.tipFor` and `psTipFor` build a Pokémon's details by name. |
 | Live | `MainActivity.java` | One `RichLog` per battle; `noteChoice` records the move you sent for "had chosen". |
 | Replays | `ReplayActivity.java` | One `RichLog` per load, given the whole log (for look-ahead) and the key turn. |
 | Scene wording | `scene.html` (`patchParser`) | Rewords the 4× and ¼× sentences in the scene's own messages; it loads Showdown's type chart for that. |
@@ -202,6 +217,10 @@ On the emulator (Android 14, 945×1943), all in the release build:
 
 One of the live battles had a 4× hit on a Ditto transformed into Noivern: the log read "It's extremely
 effective!" with a `4×` tag (the app's own type chart would have said 2×).
+
+The taps (0.67.0) were tested in a fourth live battle and in its replay: an opposing and an own Pokémon's
+name, a move, and folding and reopening a turn. Not tested: the short sheet shown for a name when the scene
+is not running.
 
 Not tested: a live Champions VGC or best-of-three game with open team sheets; "moved first" and "had chosen"
 (neither came up in the live battles); the key-turn mark in a replay's turn header; sand and terrain

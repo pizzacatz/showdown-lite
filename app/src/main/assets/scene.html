@@ -428,6 +428,29 @@ function psTip(x, y) {
   try { BattleTooltips.hideTooltip(); } catch (e) {}
   return html;
 }
+/** Tooltip HTML for a Pokémon by side ("p1"/"p2") and nickname: a tap on its name in the log. */
+function psTipFor(sideId, name) {
+  if (!B || !B.scene || !B.scene.tooltips) return null;
+  var sd = null, poke = null, i;
+  for (i = 0; i < B.sides.length; i++) if (B.sides[i].sideid === sideId) sd = B.sides[i];
+  if (!sd) return null;
+  for (i = 0; i < sd.pokemon.length; i++) {
+    var q = sd.pokemon[i];
+    if (q.name === name || q.speciesForme === name || (q.ident || '').slice(4) === name) { poke = q; break; }
+  }
+  if (!poke) return null;
+  var tt = B.scene.tooltips, sp = null, html = null, mine = sd === B.mySide;
+  if (mine && B.myPokemon) for (i = 0; i < B.myPokemon.length; i++) {
+    var s2 = B.myPokemon[i];
+    if (s2.ident === poke.ident || (s2.speciesForme && s2.speciesForme === poke.speciesForme)) { sp = s2; break; }
+  }
+  try {
+    html = '<div class="tooltip tooltip-pokemon">' + tt.showPokemonTooltip(poke, sp, sd.active.indexOf(poke) >= 0) + '</div>';
+    html = withBoosts(html, poke, !mine);
+    if (!mine) html += '<!--foe:' + (poke.speciesForme || poke.species || '').replace(/-->/g, '') + '-->';
+  } catch (e) { return null; }
+  return html;
+}
 window.psReady = typeof Battle === 'function';
 </script>
 </body></html>

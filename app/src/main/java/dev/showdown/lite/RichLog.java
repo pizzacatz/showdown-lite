@@ -112,6 +112,25 @@ final class RichLog implements Battle.Tap {
 
     void begin(Battle battle) { b = battle; out.clear(); }
 
+    // what a folded turn says: who fainted, then the biggest hits
+    private final Map<Integer, List<String>> turnFaints = new HashMap<>();
+    private final Map<Integer, Map<String, Integer>> turnHits = new HashMap<>();
+
+    /** "Meowscarada fainted · Kingambit −78%": the two biggest things from that turn, for its folded header. */
+    String summary(int turn) {
+        List<String> parts = new ArrayList<>();
+        List<String> f = turnFaints.get(turn);
+        if (f != null) for (String n : f) parts.add(n + " fainted");
+        Map<String, Integer> h = turnHits.get(turn);
+        if (h != null) {
+            List<Map.Entry<String, Integer>> es = new ArrayList<>(h.entrySet());
+            es.sort((x, y) -> y.getValue() - x.getValue());
+            for (Map.Entry<String, Integer> e : es) if (f == null || !f.contains(e.getKey())) parts.add(e.getKey() + " −" + e.getValue() + "%");
+        }
+        if (parts.isEmpty()) return "no damage";
+        return String.join(" · ", parts.subList(0, Math.min(2, parts.size()))); // two fit on the header line
+    }
+
     /** The notes for the text lines of this feed (index = position in the feed's text list). */
     Note[] notes(int n) {
         Note[] r = new Note[n];
@@ -561,6 +580,12 @@ final class RichLog implements Battle.Tap {
                 if (from != null || mvUser == null) break;
                 lastHit.put(key(a[2]), mvId);
                 float lost = (hpBefore - f) * 100f;
+                if (lost >= 0.5f) {
+                    Map<String, Integer> th = turnHits.get(b.turn);
+                    if (th == null) turnHits.put(b.turn, th = new java.util.LinkedHashMap<>());
+                    Integer was = th.get(shown(a[2]));
+                    th.put(shown(a[2]), (was == null ? 0 : was) + Math.round(lost));
+                }
                 boolean byMe = mine(mvUser);
                 if (expected != null && !expected.immune && expected.max > 0 && f > 0.011f && lost > 0) {
                     float lo = expected.minPct(), hi = expected.maxPct();
@@ -598,6 +623,9 @@ final class RichLog implements Battle.Tap {
                 if (a.length < 3 || !isIdent(a[2])) break;
                 boolean my = mine(a[2]);
                 dead.add(key(a[2]));
+                List<String> tf = turnFaints.get(b.turn);
+                if (tf == null) turnFaints.put(b.turn, tf = new ArrayList<>());
+                tf.add(shown(a[2]));
                 Battle.Side sd = b.side(a[2]);
                 int left = Math.max(0, sd.teamSize - sd.fainted());
                 cur.band = my ? B_BAD : B_GOOD;

@@ -1155,6 +1155,29 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return r;
     }
 
+    /** A tap on a Pokémon's name in the log: the details a long press on the scene gives, or a short sheet without a scene. */
+    private void logMonTip(String side, String name, float x, float y) {
+        if (battle == null) return;
+        if (scene != null && scene.isShown() && scene.getHeight() > 0) {
+            int[] a = new int[2], b = new int[2];
+            logView.getLocationInWindow(a);
+            scene.getLocationInWindow(b);
+            if (scene.tipFor(side, name, a[0] + Math.round(x) - b[0], a[1] + Math.round(y) - b[1])) return;
+        }
+        Battle.Mon m = battle.side(side).team.get(name);
+        if (m == null) return;
+        StringBuilder sb = new StringBuilder();
+        String[] ty = m.types();
+        if (ty != null) sb.append(String.join(" / ", ty)).append('\n');
+        sb.append(m.fainted ? "Fainted" : m.maxhp == 100 ? m.hp + "%" : m.hp + "/" + m.maxhp + " HP");
+        if (!m.status.isEmpty()) sb.append(" · ").append(Battle.statusName(m.status));
+        if (m.item != null) sb.append("\nItem: ").append(m.item.isEmpty() ? "none left" : m.item);
+        if (m.ability != null) sb.append("\nAbility: ").append(m.ability);
+        if (!m.boosts.isEmpty()) { sb.append("\nStat changes:"); for (java.util.Map.Entry<String, Integer> e : m.boosts.entrySet()) sb.append(' ').append(Battle.statName(e.getKey())).append(e.getValue() > 0 ? " +" : " ").append(e.getValue()); }
+        if (!m.used.isEmpty()) sb.append("\nMoves seen: ").append(String.join(", ", m.used));
+        new Sheet(this).setTitle(m.species).setMessage(sb.toString()).setPositiveButton("Close", null).show();
+    }
+
     /** Tells the log's notes which move each of your Pokémon was told to use ("had chosen …" when it never moves). */
     private void noteChoice(String choice) {
         if (richLog == null || battle.request == null) return;
@@ -1480,6 +1503,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logView.setLineSpacing(dp(1.5f), 1f);
         logView.setHintTextColor(C_DIM);
         logView.setText("", TextView.BufferType.EDITABLE);
+        PsLog.attach(logView, new PsLog.Taps() {
+            @Override public void mon(String side, String name, float x, float y) { logMonTip(side, name, x, y); }
+            @Override public void move(String name) {
+                String[] t = PsLog.moveText(name, battle != null && battle.formatId().contains("champions"));
+                new Sheet(MainActivity.this).setTitle(t[0]).setMessage(t[1]).setPositiveButton("Close", null).show();
+            }
+            @Override public void turn(PsLog.Hit h) {
+                int n;
+                try { n = Integer.parseInt(h.a); } catch (RuntimeException e) { return; }
+                PsLog.toggleFold((Editable) logView.getText(), h, richLog == null ? "" : richLog.summary(n));
+                logView.requestLayout();
+            }
+        });
         logViewB = Views.text(this, "", 12.5f, PsLog.TEXT, false);
         logViewB.setPadding(dp(12), dp(4), dp(12), dp(6));
         logViewB.setLineSpacing(dp(3), 1f);

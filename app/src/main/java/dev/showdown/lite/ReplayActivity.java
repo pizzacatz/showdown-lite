@@ -45,6 +45,8 @@ public final class ReplayActivity extends Activity {
     private final Handler main = new Handler(Looper.getMainLooper());
     private SharedPreferences prefs;
     private Scene scene;
+    private boolean champs = true; // a Champions format: its own move data
+    private RichLog richNotes; // the loaded log's notes: a folded turn's summary comes from here
     private TextView titleView, turnText, playBtn, logView, speedText, musicBtn;
     private ScrollView logScroll;
     private SeekBar seek, speedBar;
@@ -209,6 +211,26 @@ public final class ReplayActivity extends Activity {
         logScroll.setBackgroundColor(PsLog.BG);
         logScroll.setFillViewport(true);
         logView = Views.text(this, "Loading…", 13.5f, PsLog.TEXT, false);
+        PsLog.attach(logView, new PsLog.Taps() {
+            @Override public void mon(String side, String name, float x, float y) {
+                if (scene == null) return;
+                int[] a = new int[2], b = new int[2];
+                logView.getLocationInWindow(a);
+                scene.getLocationInWindow(b);
+                scene.tipFor(side, name, a[0] + Math.round(x) - b[0], a[1] + Math.round(y) - b[1]);
+            }
+            @Override public void move(String name) {
+                String[] t = PsLog.moveText(name, champs);
+                new Sheet(ReplayActivity.this).setTitle(t[0]).setMessage(t[1]).setPositiveButton("Close", null).show();
+            }
+            @Override public void turn(PsLog.Hit h) {
+                if (!(logView.getText() instanceof android.text.Editable)) return;
+                int n;
+                try { n = Integer.parseInt(h.a); } catch (RuntimeException e) { return; }
+                PsLog.toggleFold((android.text.Editable) logView.getText(), h, richNotes == null ? "" : richNotes.summary(n));
+                logView.requestLayout();
+            }
+        });
         logView.setPadding(dp(12), dp(8), dp(12), dp(8));
         logView.setLineSpacing(dp(2), 1f);
         logScroll.addView(logView);
@@ -382,6 +404,7 @@ public final class ReplayActivity extends Activity {
         titleView.setMaxLines(2);
         titleView.setText(tt);
         seek.setMax(Math.max(1, totalTurns));
+        champs = tier.contains("Champions");
         int[] key = keyTurn(lines, p1, p2);
         if (key != null && key[0] >= 1) {
             String who = key[1] == 0 ? p1 : p2;
@@ -553,6 +576,7 @@ public final class ReplayActivity extends Activity {
         rich.keyTurnNo = kt == null ? 0 : kt[0];
         rich.begin(b);
         b.tap = rich;
+        richNotes = rich;
         for (int i = 0; i < lines.size(); i++) {
             one[0] = lines.get(i);
             int before = text.size();
@@ -633,6 +657,7 @@ public final class ReplayActivity extends Activity {
         } else {
             SpannableStringBuilder sb = new SpannableStringBuilder();
             for (int i = 0; i < step && i < chunks.size(); i++) sb.append(chunks.get(i));
+            PsLog.unfoldAll(sb); // written out again: nothing is folded
             logView.setText(sb, TextView.BufferType.EDITABLE);
         }
         shown = step;
