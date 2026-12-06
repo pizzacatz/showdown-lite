@@ -225,7 +225,7 @@ function psText(lines, me) {
         case 'inactive': if (!/^Battle timer is ON|also wants the timer to be on/.test(a[1] || '')) e = ['timer', a[1]]; break;
         case 'inactiveoff': e = ['timer', a[1]]; break;
         case 'tier': e = ['m', '  Format:\n**' + a[1] + '**']; break;
-        case 'rated': e = ['m', '**' + (a[1] || 'Rated battle') + '**']; break;
+        case 'rated': if (a[1]) e = ['m', '**' + a[1] + '**']; break; // plain "Rated battle" is left out; a special notice is kept
         case 'rule': break; // the format's clauses are the same every battle: left out of the log
         case 'turn': {
           var tt = (TP.parseArgs(['turn', a[1]], {}, true) || '').trim();

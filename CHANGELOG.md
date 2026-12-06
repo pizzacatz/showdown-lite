@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.3
+
+- The start of the battle log no longer appears twice. When the connection drops and comes back, the server sends the battle's whole log again; the app added it on top of what it already had, so everything up to that moment showed twice (at team preview, that is the format and "Rated battle"). The battle is now started over from the log the server sends, which also stops knockouts and switches from being counted twice after a reconnect. No second "battle found" alert is given.
+- "Rated battle" is left out of the log. A special notice in its place, such as a tournament's, is kept.
+
 ## 0.63.2
 
 - The battle log leaves out two things that are the same every battle: the format's clauses ("Species Clause…", "Item Clause…") and the notice that the timer was turned on, including the other player asking for it too. The clock is still at the top, and the warnings that time is running low stay in the log. The same in the compact log and the replay viewer.

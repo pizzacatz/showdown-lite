@@ -665,10 +665,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         for (int i = start; i < lines.length && i < start + 3; i++) if (lines[i].startsWith("|init|")) init = true;
         boolean deinit = lines.length > start && lines[start].startsWith("|deinit");
         if ((battle == null || !battle.room.equals(room)) && (deinit || (!init && battle == null))) return; // a room we already left
-        if (battle == null || !battle.room.equals(room)) {
+        // The server sends a room's whole log again when the connection was lost and made again. Feeding it on
+        // top of what is already here showed everything so far twice (at team preview: the format, twice) and
+        // counted it twice, so the battle is started over from that log instead.
+        boolean again = init && battle != null && battle.room.equals(room);
+        boolean oldEnded = again && battle.ended, oldRequest = again && battle.request != null;
+        if (battle == null || !battle.room.equals(room) || again) {
             if (battle != null && !battle.ended && !init) return; // one battle at a time
             if (!init && battle != null) return;
-            if (battle != null) send("|/leave " + battle.room); // the finished battle (a rematch starting from its screen)
+            if (battle != null && !again) send("|/leave " + battle.room); // the finished battle (a rematch starting from its screen)
             battle = new Battle(room);
             battle.myName = username;
             battleRaw.clear();
@@ -677,7 +682,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             pickRqid = Integer.MIN_VALUE;
             compact = new CompactLog();
             clearLog();
-            if (overlay != OV_NONE) closeOverlay();
+            if (overlay != OV_NONE && !again) closeOverlay();
         }
         if (lines.length > start && lines[start].startsWith("|deinit")) {
             battle = null;
@@ -687,14 +692,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         final SpannableStringBuilder chunk = new SpannableStringBuilder();
         final List<String> text = new ArrayList<>();
-        boolean wasEnded = battle.ended, hadRequest = battle.request != null;
+        // After a reconnect it is still the same battle: no "battle found" alert, and no second record of its end.
+        boolean wasEnded = again ? oldEnded : battle.ended, hadRequest = again ? oldRequest : battle.request != null;
         int prevRqid = battle.rqid;
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
         if (compact != null && !text.isEmpty()) appendTo(logViewB, compact.feed(text, battle));
         for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
         afterBattleUpdate(wasEnded, hadRequest, prevRqid);
         if (scene != null && animOn()) {
-            if (!scene.isFor(room)) replayScene(); // new battle, or the scene came up mid-battle
+            if (!scene.isFor(room) || again) replayScene(); // new battle, the scene came up mid-battle, or the log was sent again
             else {
                 scene.view(battle.me);
                 scene.feed(room, lines, start, battle.me);
