@@ -427,13 +427,41 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         connect(); // the connection dot shows this; no chat line
     }
 
-    @Override public void onOpen() { main.post(() -> { connected = true; connectedAt = System.currentTimeMillis(); roomsSeen.clear(); roomsAsked.clear(); reconnectDelay = 1000; refreshStatus(); }); }
+    /** When the connection was last lost during a battle (0 = it wasn't), why, and whether the app was in the background then. */
+    private int reloginTries; // logins retried after "name taken" on this connection (see |nametaken|)
+    private long lostAt;
+    private String lostWhy = "";
+    private boolean lostHidden;
+
+    @Override public void onOpen() {
+        main.post(() -> {
+            connected = true;
+            connectedAt = System.currentTimeMillis();
+            roomsSeen.clear();
+            roomsAsked.clear();
+            reconnectDelay = 1000;
+            reloginTries = 0;
+            if (lostAt > 0 && battle != null && !battle.ended) {
+                // Said out loud: a lost connection costs timer time, and the other player is told you disconnected.
+                long sec = Math.max(1, Math.round((connectedAt - lostAt) / 1000.0));
+                notice("Reconnected after " + sec + " s. The connection was lost" + (lostHidden ? " while the app was in the background" : "")
+                        + (lostWhy.isEmpty() ? "." : " (" + lostWhy + ")."));
+            }
+            lostAt = 0;
+            refreshStatus();
+        });
+    }
 
     @Override public void onMessage(String text) { main.post(() -> handleMessage(text)); }
 
     @Override public void onClose(String reason) {
         main.post(() -> {
             if (destroyed) return;
+            if (connected && battle != null && !battle.ended && lostAt == 0) {
+                lostAt = System.currentTimeMillis();
+                lostWhy = reason == null ? "" : reason;
+                lostHidden = !resumed;
+            }
             connected = false;
             challstr = null;
             named = false;
@@ -614,6 +642,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addLog(msg, Battle.K_ERR);
             notice(msg);
             pendingSearch = null;
+            // After a dropped connection the server can still hold the old one for a while, and a name without
+            // a password can't be taken over from it. Mid-battle that left you logged out, and so out of the
+            // battle, until you logged in by hand: keep trying while the battle is on.
+            if (battle != null && !battle.ended && !named && connected && reloginTries++ < 15)
+                main.postDelayed(() -> { if (!destroyed && connected && !named && challstr != null) autoLogin(); }, 4000);
         } else if (line.startsWith("|pm|")) {
             String[] a = line.substring(4).split("\\|", 3);
             if (a.length == 3) onPm(stripRank(a[0]), stripRank(a[1]), a[2]);

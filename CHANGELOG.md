@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.5
+
+- After a dropped connection during a battle, a name without a password could not log back in while the server still held the old connection ("Someone is already using the name…"), and the app gave up. That left you out of the battle, with the other player told you had disconnected, until you logged in by hand. The app now keeps trying every few seconds while the battle is on.
+- When the connection is lost during a battle and comes back, the app says so: how long it was gone, whether the app was in the background at the time, and the reason the phone gave. Until now the only sign was the server's "disconnected" line in the log.
+
 ## 0.63.4
 
 - Replays saved before 0.63.3 from a battle where you reconnected hold the start of the battle twice. The replay viewer now plays such a file once, and Reports reads its moves once.
