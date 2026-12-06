@@ -113,7 +113,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private LinearLayout root, home, battleView, controls, chatRow;
     private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
     private android.widget.FrameLayout fieldWrap;
-    private LinearLayout sheetOver;
+    private LinearLayout sheetOver, movesOver;
+    private String movesKey = "";
     private TextView sheetPill;
     private boolean sheetHidden;        // the team sheet over the field was tapped away (for this battle)
     private String sheetKey = "", sheetRoom = "";
@@ -1663,8 +1664,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // A sheet shorter than the field covers all of it, with its rows in the middle; a taller one runs on below.
         fieldBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
             if (sheetOver.getMinimumHeight() != b - t) sheetOver.setMinimumHeight(b - t);
+            if (movesOver.getMinimumHeight() != b - t) movesOver.setMinimumHeight(b - t);
         });
         fieldWrap.addView(sheetOver, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        movesOver = new LinearLayout(this);
+        movesOver.setOrientation(LinearLayout.VERTICAL);
+        movesOver.setGravity(Gravity.CENTER_VERTICAL);
+        movesOver.setBackgroundColor(0xB30F1115);
+        movesOver.setPadding(dp(8), dp(6), dp(8), dp(6));
+        movesOver.setVisibility(View.GONE);
+        movesOver.setOnClickListener(v -> { prefs.edit().putBoolean("theirMoves", false).apply(); refresh(); }); // a tap puts it away; ⋮ brings it back
+        fieldWrap.addView(movesOver, new android.widget.FrameLayout.LayoutParams(-1, -2));
         sheetPill = Views.text(this, "Team sheet", 12.5f, C_TEXT, true);
         sheetPill.setPadding(dp(11), dp(5), dp(11), dp(5));
         sheetPill.setBackground(Views.ripple(0xD90F1115, 14));
@@ -2208,9 +2218,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setBackground(Views.ripple(C_BTN, 8));
             topBtn.setOnClickListener(v -> {
                 LinearLayout sheet = battle == null ? null : sheetList(battle.foe(), true);
-                new Sheet(this).setItems(sheet == null ? new String[]{"Options", "Forfeit"} : new String[]{"Options", "Their team sheet", "Forfeit"}, (d, i) -> {
+                boolean movesOn = opt("theirMoves", false);
+                List<String> items = new ArrayList<>(java.util.Arrays.asList("Options", movesOn ? "Hide their moves" : "Show their moves"));
+                if (sheet != null) items.add("Their team sheet");
+                items.add("Forfeit");
+                new Sheet(this).setItems(items.toArray(new String[0]), (d, i) -> {
                     if (i == 0) { openFormats(); return; }
-                    if (sheet != null && i == 1) { new Sheet(this).setTitle(battle.foe().name + "'s team sheet").setView(sheet).show(); return; }
+                    if (i == 1) { prefs.edit().putBoolean("theirMoves", !movesOn).apply(); refresh(); return; }
+                    if (sheet != null && i == 2) { new Sheet(this).setTitle(battle.foe().name + "'s team sheet").setView(sheet).show(); return; }
                     new Sheet(this).setTitle("Forfeit this battle?").setMessage("You lose the battle.")
                             .setPositiveButton("Forfeit", (d2, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
                             .setNegativeButton("Cancel", null).show();
@@ -5250,6 +5265,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean dbl = battle.activeCount > 1;
         boolean preview = !battle.ended && battle.request != null && battle.request.optBoolean("teamPreview") && !foe.preview.isEmpty();
         renderSheetOverlay(preview ? foe : null);
+        renderMovesOverlay(!preview && !battle.ended && battle.request != null && opt("theirMoves", false));
         boolean anim = sceneLive();
         if (anim && scene.parked) {
             scene.parked = false;
@@ -6143,6 +6159,126 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String id = Login.toId(raw);
         String n = kind == 0 ? Dex.itemName(id) : kind == 1 ? Dex.abilityName(id) : Dex.moveName(id);
         return n != null && !n.equals(id) && !n.equals(raw) ? n : raw.replaceAll("(?<=[a-z])(?=[A-Z])", " ");
+    }
+
+    /**
+     * ⋮ → Show their moves: over the field, what each move of the opposing Pokémon on the field would do to
+     * each of yours there, before it is used. With an open team sheet all four moves are known, and the item,
+     * ability and alignment are the real ones; without one, only the moves already used. Estimates, as on
+     * your own moves: how the other side's stat points are spent is the ladder's usual way. A tap hides it.
+     */
+    private void renderMovesOverlay(boolean on) {
+        Battle b = battle;
+        if (!on || b == null || !Dex.loaded()) {
+            if (movesOver.getVisibility() != View.GONE) { movesOver.setVisibility(View.GONE); movesKey = ""; }
+            return;
+        }
+        String f = b.formatId();
+        boolean champ = f.contains("champions"), random = f.contains("random");
+        // Your Pokémon on the field, from the request (exact stats); null where one has fainted
+        List<Calc.Poke> mine = new ArrayList<>();
+        List<String> myNames = new ArrayList<>();
+        JSONArray side = b.request.optJSONObject("side") == null ? null : b.request.optJSONObject("side").optJSONArray("pokemon");
+        if (side != null) for (int i = 0; i < side.length() && mine.size() < b.activeCount; i++) {
+            JSONObject p = side.optJSONObject(i);
+            if (p == null || !p.optBoolean("active") || p.optString("condition").endsWith(" fnt")) continue;
+            try {
+                Battle.Mon me = b.mine().mon(Battle.identName(p.optString("ident")));
+                mine.add(Calc.mine(me, p));
+                myNames.add(sheetSpecies(me.species)[0] + sheetSpecies(me.species)[1]);
+            } catch (RuntimeException ignored) { }
+        }
+        // What to show, as text first: the overlay is only rebuilt when that changes
+        List<String[]> rows = new ArrayList<>(); // {kind, a, b, c…}: "h" foe name; "m" move, type, value per Pokémon of yours; "n" a note
+        for (int j = 0; j < b.activeCount; j++) {
+            Battle.Mon m = b.foe().active[j];
+            if (m == null || m.fainted) continue;
+            Battle.Shown sh = b.foe().shownFor(m.species);
+            Calc.Poke fp;
+            try { fp = Calc.foe(m, champ, random, sh); } catch (RuntimeException e) { fp = null; }
+            rows.add(new String[]{"h", m.species});
+            List<String> moves = new ArrayList<>(sh != null ? sh.moves : m.used);
+            if (moves.isEmpty()) { rows.add(new String[]{"n", "No move seen yet"}); continue; }
+            for (String raw : moves) {
+                String id = Login.toId(raw);
+                Dex.Move dm = Dex.move(id, champ);
+                String[] row = new String[3 + mine.size()];
+                row[0] = "m";
+                row[1] = sheetName(raw, 2);
+                row[2] = dm == null ? "" : dm.type;
+                for (int k = 0; k < mine.size(); k++) {
+                    String val = "–";
+                    if (fp != null && dm != null && dm.cat != '-') try {
+                        Calc.Field fl = Calc.field(b, b.mine());
+                        int partner = 0;
+                        for (int x = 0; x < b.activeCount; x++) { Battle.Mon o = b.foe().active[x]; if (x != j && o != null && !o.fainted) partner++; }
+                        int hit = "allAdjacentFoes".equals(dm.target) ? mine.size() : "allAdjacent".equals(dm.target) ? mine.size() + partner : 1;
+                        fl.spread = fl.doubles && hit > 1;
+                        Calc.Result r = Calc.damage(fp, mine.get(k), id, fl);
+                        if (r != null) { String ko = r.ko(mine.get(k).hpFrac); val = r.pct() + (ko.isEmpty() ? "" : " " + ko); }
+                    } catch (RuntimeException ignored) { }
+                    row[3 + k] = val;
+                }
+                rows.add(row);
+            }
+        }
+        StringBuilder kb = new StringBuilder(b.room).append('|').append(fieldWrap.getWidth()).append('|').append(String.join(",", myNames));
+        for (String[] r : rows) kb.append('|').append(String.join(",", r));
+        String key = kb.toString();
+        movesOver.setVisibility(View.VISIBLE);
+        if (key.equals(movesKey)) return;
+        movesKey = key;
+        movesOver.removeAllViews();
+        for (String[] r : rows) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            boolean head = r[0].equals("h");
+            if (head) {
+                LinearLayout nm = new LinearLayout(this);
+                nm.setGravity(Gravity.CENTER_VERTICAL);
+                ImageView iv = new ImageView(this);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Icons.load(iv, r[1]);
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(20), dp(16));
+                ip.rightMargin = dp(3);
+                nm.addView(iv, ip);
+                TextView t = Views.text(this, sheetSpecies(r[1])[0] + sheetSpecies(r[1])[1], 12, C_TEXT, true);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                nm.addView(t, new LinearLayout.LayoutParams(0, -2, 1));
+                row.addView(nm, new LinearLayout.LayoutParams(0, dp(17), 1.3f));
+                for (String n : myNames) {
+                    TextView t2 = Views.text(this, n, 10.5f, 0xFFAAB2BD, false);
+                    t2.setSingleLine(true);
+                    t2.setEllipsize(TextUtils.TruncateAt.END);
+                    t2.setGravity(Gravity.CENTER);
+                    LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, dp(17), 1);
+                    hp.leftMargin = dp(4);
+                    row.addView(t2, hp);
+                }
+            } else if (r[0].equals("n")) {
+                row.addView(Views.text(this, r[1], 11, 0xFFAAB2BD, false), new LinearLayout.LayoutParams(-1, dp(17)));
+            } else {
+                TextView t = Views.text(this, r[1], 10.5f, 0xFFFFFFFF, true);
+                t.setSingleLine(true);
+                t.setEllipsize(TextUtils.TruncateAt.END);
+                t.setGravity(Gravity.CENTER_VERTICAL);
+                t.setPadding(dp(6), 0, dp(4), 0);
+                t.setBackground(Views.round(r[2].isEmpty() ? C_BTN : Views.darken(Dex.typeColor(r[2]), 0.78f), 5));
+                row.addView(t, new LinearLayout.LayoutParams(0, dp(17), 1.3f));
+                for (int k = 3; k < r.length; k++) {
+                    boolean ko = r[k].endsWith("KO"), none = r[k].equals("–") || r[k].equals("immune");
+                    TextView v = Views.text(this, r[k], 11, ko ? 0xFFFF8F8F : none ? 0xFFAAB2BD : C_TEXT, !none);
+                    v.setSingleLine(true);
+                    v.setGravity(Gravity.CENTER);
+                    v.setBackground(Views.round(0x59000000, 5));
+                    LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, dp(17), 1);
+                    vp.leftMargin = dp(4);
+                    row.addView(v, vp);
+                }
+            }
+            movesOver.addView(row, Views.full(-2, movesOver.getChildCount() == 0 ? 0 : head ? 5 : 2));
+        }
     }
 
     /**

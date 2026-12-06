@@ -20,6 +20,8 @@ final class Battle {
         /** It has been on the field this battle (History: the Pokémon each side brought). */
         boolean seen;
         int shown; // times it has come in, less the times that turned out to be another Pokémon's Illusion
+        /** The moves it has used this battle, in the order first seen (what is known of its set without a team sheet). */
+        final java.util.LinkedHashSet<String> used = new java.util.LinkedHashSet<>();
         final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
         /** The stat Protosynthesis / Quark Drive is raising ("atk", "def", "spa", "spd", "spe"), or null. */
         String paradox;
@@ -472,6 +474,8 @@ final class Battle {
                 case "move": {
                     String who = name(a[1]);
                     log.line(who + " used " + a[2] + "!", K_NORMAL);
+                    // Its own move, not one called by something else (Dancer, Magic Bounce, Sleep Talk's pick…)
+                    if (!line.contains("|[from]") || line.contains("[from]lockedmove")) mon(a[1]).used.add(a[2]);
                     break;
                 }
                 case "-damage": case "-heal": case "-sethp": {
