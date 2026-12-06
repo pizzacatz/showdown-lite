@@ -686,6 +686,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String vs = recordVsText(b.foe().name);
             if (vs != null) addLog(vs, Battle.K_MINOR);
             if (opt("alertSound", false)) Notify.sound(this);
+            if (Views.haptics && opt("startBuzz", true)) buzz(new long[]{0, 120, 90, 120}); // two short pulses: not the timer's one long or three
             if (!resumed && opt("notify", false)) Notify.show(this, "Battle found", Formats.name(b.formatId()) + " vs " + b.foe().name);
         } else if (player && !b.ended && b.rqid != prevRqid && !resumed && opt("notify", false)
                 && b.rqid != lastNotifiedRqid && b.request.optBoolean("wait") == false && b.turn > 0) {
@@ -1780,6 +1781,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (opt("notify", false)) Notify.askPermission(this);
         });
         switchRow("Alert sound (when a battle starts)", "alertSound", false, false, null);
+        if (Views.haptics) switchRow("Battle start vibration (two short pulses when a battle starts)", "startBuzz", true, false, null);
         switchRow("Background battles (stay connected in other apps; shows a quiet notification)", "bgBattles", true, false, this::syncService);
 
         sectionHeader("Account");

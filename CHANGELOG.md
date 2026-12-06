@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.59.0
+
+- The phone vibrates with two short pulses when a battle of yours starts, so you can look away while searching. On by default; the switch is next to "Alert sound" in Options, and the Vibration switch turns it off with everything else.
+
 ## 0.58.0
 
 - Team versions belong to one team. Each saved team now has a hidden permanent id, and each version keeps the version it was made from, so a team's history stays together when it is renamed and "what changed" always compares with the version before.
