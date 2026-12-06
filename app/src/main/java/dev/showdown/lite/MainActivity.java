@@ -3911,6 +3911,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean repCurrent = true; // reports start on the team in use, as its six Pokémon are now
     private static long firstTime(List<History.E> newestFirst) { return newestFirst.get(newestFirst.size() - 1).time; }
 
+    private int repTab; // Reports' view: 0 Summary, 1 Your team, 2 Opponents, 3 Sets
     private boolean repVerFromCur; // the version in view was picked from the current-six view: unpicking it goes back there
     private String planId = "";
 
@@ -4106,17 +4107,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             homeCol.addView(t, Views.full(-1, 12));
             return;
         }
-        if (fmts.size() > 1) {
-            List<String> chipNames = new ArrayList<>();
-            chipNames.add("All formats");
-            for (String f : fmts) chipNames.add(names.get(f));
-            homeCol.addView(chipRow(chipNames, histFmt.isEmpty() ? 0 : fmts.indexOf(histFmt) + 1, i -> {
-                histFmt = i == 0 ? "" : fmts.get(i - 1);
-                repChanged();
-            }), Views.full(-2, 10));
-        }
-        // Team, opposing Pokémon, period, result
+        // One row of filters: format, team, opposing Pokémon, period. (The format used to have a row of its own.)
         LinearLayout pills = Emerald.hrow(this);
+        if (fmts.size() > 1) {
+            List<String> fmtNames = new ArrayList<>();
+            fmtNames.add("All formats");
+            for (String f : fmts) fmtNames.add(names.get(f));
+            pills.addView(filterPill(histFmt.isEmpty() ? "All formats" : names.get(histFmt), !histFmt.isEmpty(), v -> new Sheet(this).setTitle("Format")
+                    .setItems(fmtNames.toArray(new String[0]), (d, i) -> { histFmt = i == 0 ? "" : fmts.get(i - 1); repChanged(); }).show()),
+                    new LinearLayout.LayoutParams(-2, dp(34)));
+        }
         java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
         for (History.E e : inFmt) if (!e.tkey.isEmpty()) teams.add(e.tkey);
         if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) { repFilter.team = ""; repFilter.version = ""; }
@@ -4127,6 +4127,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             for (History.E e : all) if (e.teamVer.equals(repFilter.version) && repFilter.team.equals(e.tkey)) first = Math.min(first, e.time);
             verLabel = teamName.get(repFilter.team) + " · " + (repFilter.version.equals(curVer) && repFilter.team.equals(curKey) ? "this exact version" : "version from " + dayDate(first));
         }
+        LinearLayout.LayoutParams teamLp = new LinearLayout.LayoutParams(-2, dp(34));
+        teamLp.leftMargin = pills.getChildCount() > 0 ? dp(8) : 0;
         if (!teams.isEmpty() || hasCur) pills.addView(filterPill(!verLabel.isEmpty() ? verLabel : useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : teamName.get(repFilter.team),
                 useCur || !repFilter.team.isEmpty() || !verLabel.isEmpty(), v -> {
             List<String> ts = new ArrayList<>(teams);
@@ -4143,7 +4145,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 repVerFromCur = false;
                 repChanged();
             }).show();
-        }), new LinearLayout.LayoutParams(-2, dp(34)));
+        }), teamLp);
         TextView vsPill = filterPill(repFilter.vs.isEmpty() ? "Against any" : "Against " + repFilter.vs, !repFilter.vs.isEmpty(), v -> {
             java.util.Map<String, Integer> seen = new java.util.HashMap<>();
             for (History.E e : inFmt) for (String sp : Ledger.csv(e.theirs)) seen.merge(sp, 1, Integer::sum);
@@ -4180,8 +4182,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             homeCol.addView(t, Views.full(-1, 14));
             return;
         }
+        // The sections are split over four views, each a screen or two long.
+        LinearLayout tabs = new LinearLayout(this);
+        String[] tabNames = {"Summary", "Your team", "Opponents", "Sets"};
+        int tabInk = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
+        for (int i = 0; i < tabNames.length; i++) {
+            int ix = i;
+            boolean on = i == repTab;
+            LinearLayout tb = new LinearLayout(this);
+            tb.setOrientation(LinearLayout.VERTICAL);
+            TextView tt = Views.text(this, tabNames[i], 14, on ? tabInk : Emerald.DIM, true);
+            tt.setGravity(Gravity.CENTER);
+            tt.setSingleLine(true);
+            tb.addView(tt, new LinearLayout.LayoutParams(-1, 0, 1));
+            View bar = new View(this);
+            bar.setBackgroundColor(on ? tabInk : Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
+            tb.addView(bar, new LinearLayout.LayoutParams(-1, on ? dp(2) : Math.max(1, dp(1) / 2)));
+            tb.setBackground(Emerald.rowRipple());
+            tb.setContentDescription(tabNames[i] + (on ? ", selected" : ""));
+            tb.setOnClickListener(v -> { if (repTab != ix) { repTab = ix; repChanged(); homeScroll.scrollTo(0, 0); } });
+            tabs.addView(tb, new LinearLayout.LayoutParams(0, dp(42), 1));
+        }
+        homeCol.addView(tabs, Views.full(42, 4));
         Ledger.Report r = Ledger.report(list);
 
+        if (repTab == 0) {
         // ---- summary ----
         LinearLayout sw = Emerald.win(this);
         sw.addView(Emerald.label(this, "Record"));
@@ -4202,7 +4227,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             sw.addView(t, Views.full(-1, 4));
         }
         addWin(sw, 12);
+        }
 
+        if (repTab == 0) {
         // ---- win rate over time ----
         // Each point averages a stretch of battles; the stretch grows with the history so the line stays readable.
         int win = Math.max(10, list.size() / 12);
@@ -4225,7 +4252,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addWin(cw, 12);
             }
         }
+        }
 
+        if (repTab == 0) {
         // ---- why you lost: your own reviews of the losses in view ----
         {
             int losses = 0, done = 0;
@@ -4259,7 +4288,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addWin(w, 12);
             }
         }
+        }
 
+        if (repTab == 0) {
         // ---- by team ----
         if (repFilter.team.isEmpty() && !useCur && repFilter.version.isEmpty()) {
             java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
@@ -4281,7 +4312,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addWin(tw, 12);
             }
         }
+        }
 
+        if (repTab == 0) {
         // ---- team versions: one team's versions, newest first, each with what changed from the one before ----
         String verTeam = useCur ? curKey : repFilter.team; // "Any team" has no one team: By team leads to each
         if (!verTeam.isEmpty()) {
@@ -4372,7 +4405,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addWin(w, 12);
             }
         }
+        }
 
+        if (repTab == 1) {
         // ---- your Pokémon ----
         boolean megas = false;
         for (Ledger.Mon m : r.mine) if (m.mega.n > 0) megas = true;
@@ -4390,7 +4425,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         pairSection("leads", "Your leads", r.leads);
         pairSection("backs", "Your back pairs", r.backs);
+        }
 
+        if (repTab == 2) {
         // ---- opposing Pokémon ----
         if (!r.foes.isEmpty()) {
             LinearLayout w = section("foes", "Opposing Pokémon",
@@ -4414,7 +4451,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             addWin(w, 12);
         }
         pairSection("foeLeads", "Opposing leads", r.foeLeads);
+        }
 
+        if (repTab == 3) {
         // ---- best-of sets ----
         if (!r.sets.isEmpty()) {
             LinearLayout w = section("sets", "Best-of sets", r.setsWon + " won, " + r.setsLost + " lost");
@@ -4437,11 +4476,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
             sectionRows(w, rows, 5);
             addWin(w, 12);
+        } else {
+            TextView t = Views.text(this, "No best-of sets among these battles.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
+            homeCol.addView(t, Views.full(-1, 12));
+        }
         }
 
         // ---- moves: read from their own file, and only when asked for ----
-        moveSection(list, false);
-        moveSection(list, true);
+        if (repTab == 1) moveSection(list, false);
+        if (repTab == 2) moveSection(list, true);
 
         // Battles saved before moves were kept: their replay files are read once, in the background.
         boolean todo = false;
