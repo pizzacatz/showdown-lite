@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.63.1
+
+- Team sheet over the scene: when the sheet is shorter than the scene it now covers all of it with its rows in the middle, instead of sitting at the top with a strip of scene showing underneath.
+- Which forms are "only looks" (and so shown without their suffix) now comes from the Champions data: every Pokémon with more than one form was compared on types, stats, abilities and moves. Three are identical to the plain Pokémon: Squawkabilly-Blue, Tatsugiri-Droopy and Tatsugiri-Stretchy. Every other form keeps its suffix.
+
 ## 0.63.0
 
 - Open team sheets at team preview now lie over the battle scene instead of in a card that pushed your picks down. Two columns of three: each Pokémon's name and types, its item · ability · stat alignment, and its four moves in boxes of their type's colour, two to a row and all the same width.

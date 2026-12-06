@@ -1546,7 +1546,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         fieldWrap.addView(fieldBox, new android.widget.FrameLayout.LayoutParams(-1, -2));
         sheetOver = new LinearLayout(this);
         sheetOver.setOrientation(LinearLayout.VERTICAL);
+        sheetOver.setGravity(Gravity.CENTER_VERTICAL);
         sheetOver.setVisibility(View.GONE);
+        // A sheet shorter than the field covers all of it, with its rows in the middle; a taller one runs on below.
+        fieldBox.addOnLayoutChangeListener((v, l, t, r, b, ol, ot, or, ob) -> {
+            if (sheetOver.getMinimumHeight() != b - t) sheetOver.setMinimumHeight(b - t);
+        });
         fieldWrap.addView(sheetOver, new android.widget.FrameLayout.LayoutParams(-1, -2));
         sheetPill = Views.text(this, "Team sheet", 12.5f, C_TEXT, true);
         sheetPill.setPadding(dp(11), dp(5), dp(11), dp(5));
@@ -6060,19 +6065,23 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /**
+     * Forms that are only looks: the same types, stats, abilities and moves as the plain Pokémon in the
+     * Champions data (every Pokémon with more than one form was compared). Squawkabilly-White and -Yellow are
+     * not here: they are the same as each other but not as the plain one (Sheer Force in place of Guts).
+     */
+    private static final java.util.Set<String> LOOKS_ONLY = new java.util.HashSet<>(java.util.Arrays.asList(
+            "Squawkabilly-Blue", "Tatsugiri-Droopy", "Tatsugiri-Stretchy"));
+
+    /**
      * A Pokémon's name for the sheet as {what may be cut, what is kept}. A form or gender that matters in
      * battle (Lycanroc-Dusk, Basculegion-F) is kept whole when the name is cut. A form that is only looks
-     * (the same types, stats and abilities as the plain Pokémon) is left out altogether.
+     * is left out altogether.
      */
     private static String[] sheetSpecies(String species) {
         int i = species.lastIndexOf('-');
         if (i <= 0) return new String[]{species, ""};
-        String base = species.substring(0, i);
-        Dex.Mon f = Dex.mon(species), b = Dex.mon(base);
-        Dex.Species fs = Dex.species(species), bs = Dex.species(base);
-        if (f != null && b != null && fs != null && bs != null && java.util.Arrays.equals(f.base, b.base)
-                && java.util.Arrays.equals(f.abilities, b.abilities) && java.util.Arrays.equals(fs.types, bs.types)) return new String[]{base, ""};
-        return new String[]{base, species.substring(i)};
+        if (LOOKS_ONLY.contains(species)) return new String[]{species.substring(0, i), ""};
+        return new String[]{species.substring(0, i), species.substring(i)};
     }
 
     /** head + tail if it fits in avail pixels; otherwise head is cut with "…" and tail (a form, a Mega Stone's letter) stays whole. */
