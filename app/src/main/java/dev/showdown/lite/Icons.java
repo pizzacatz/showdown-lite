@@ -103,6 +103,17 @@ final class Icons {
         return d;
     }
 
+    /** The icon now, from memory or cut out on the spot (the log's inline icons); null when there is none. */
+    static Bitmap now(String species) {
+        if (species == null || species.isEmpty() || app == null) return null;
+        try {
+            int n = num(species);
+            Bitmap b = MEM.get(n);
+            if (b == null) { b = cut(n); if (b != null) MEM.put(n, b); }
+            return b;
+        } catch (RuntimeException e) { return null; }
+    }
+
     /** Cuts out these icons in the background (at startup: the team in use), so home can draw them at once. */
     static void preload(java.util.List<String> species) {
         POOL.execute(() -> {

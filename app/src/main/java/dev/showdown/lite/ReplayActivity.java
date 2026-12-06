@@ -541,14 +541,29 @@ public final class ReplayActivity extends Activity {
         // Line by line, so each turn band can say what was on the field when that turn began.
         String[] bands = new String[lines.size()];
         String[] one = new String[1];
+        // The full log's notes (RichLog), worked out as the model reads each line
+        RichLog rich = new RichLog();
+        rich.all = lines;
+        String n1 = "", n2 = "";
+        for (String l : lines) {
+            if (l.startsWith("|player|p1|") && l.length() > 11) n1 = l.substring(11).split("\\|")[0];
+            else if (l.startsWith("|player|p2|") && l.length() > 11) n2 = l.substring(11).split("\\|")[0];
+        }
+        int[] kt = keyTurn(lines, n1, n2);
+        rich.keyTurnNo = kt == null ? 0 : kt[0];
+        rich.begin(b);
+        b.tap = rich;
         for (int i = 0; i < lines.size(); i++) {
             one[0] = lines.get(i);
             int before = text.size();
+            rich.pos = i;
             b.feed(one, 0, (t, k) -> { }, text);
             if (text.size() == before) text.add(""); // a line the model keeps to itself: still one entry per line
             bands[i] = one[0].startsWith("|turn|") ? b.fieldSummary() : "";
         }
         List<String> forText = text.size() == lines.size() ? text : lines;
+        final RichLog.Note[] notes = forText == text ? rich.notes(text.size()) : null;
+        PsLog.rich = prefs.getBoolean("richLog", true);
         compactEnds = new int[forText.size()];
         compactText = new CompactLog().all(forText, b, bands, compactEnds);
         scene.call("psTextEach(" + new JSONArray(forText) + "," + JSONObject.quote(view) + ")", json -> {
@@ -558,7 +573,8 @@ public final class ReplayActivity extends Activity {
                 JSONArray a = new JSONArray(json);
                 for (int i = 0; i < a.length(); i++) {
                     PsLog.band = i < bands.length ? bands[i] : "";
-                    SpannableStringBuilder sb = PsLog.render(a.getJSONArray(i).toString(), b); // coloured, like the battle's log
+                    RichLog.Note[] one1 = notes != null && i < notes.length ? new RichLog.Note[]{notes[i]} : null;
+                    SpannableStringBuilder sb = PsLog.render(a.getJSONArray(i).toString(), b, one1); // coloured, like the battle's log
                     out.add(sb == null ? "" : sb);
                 }
             } catch (Exception ignored) { }

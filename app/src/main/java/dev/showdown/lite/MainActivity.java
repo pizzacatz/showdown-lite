@@ -134,6 +134,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private TextView logViewB;
     private LinearLayout logBox;
     private CompactLog compact;
+    private RichLog richLog; // the full log's notes for the battle on screen (targets, HP left, odds…)
     private boolean logStick = true, logTouching, resumed;
     private final java.util.Set<String> timerRooms = new java.util.HashSet<>();
     private int lastNotifiedRqid = -1;
@@ -788,6 +789,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (scene != null) scene.textReset();
             pickRqid = Integer.MIN_VALUE;
             compact = new CompactLog();
+            richLog = new RichLog();
+            richLog.history = battleRaw;
+            battle.tap = richLog;
             clearLog();
             if (overlay != OV_NONE && !again) closeOverlay();
         }
@@ -802,7 +806,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // After a reconnect it is still the same battle: no "battle found" alert, and no second record of its end.
         boolean wasEnded = again ? oldEnded : battle.ended, hadRequest = again ? oldRequest : battle.request != null;
         int prevRqid = battle.rqid;
+        if (richLog != null) richLog.begin(battle);
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
+        final RichLog.Note[] notes = richLog == null ? null : richLog.notes(text.size());
         if (compact != null && !text.isEmpty()) appendTo(logViewB, compact.feed(text, battle));
         for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
         afterBattleUpdate(wasEnded, hadRequest, prevRqid);
@@ -817,7 +823,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             // Showdown's own text parser (in the scene page) gives the exact Showdown log; the native
             // lines are the fallback if the page can't run it.
             scene.text(text, battle.me, json -> {
-                SpannableStringBuilder ps = json == null ? null : PsLog.render(json, battle);
+                PsLog.rich = opt("richLog", true);
+                SpannableStringBuilder ps = json == null ? null : PsLog.render(json, battle, notes);
                 SpannableStringBuilder out = ps != null ? ps : chunk;
                 if (out.length() > 0) appendLog(out);
             });
@@ -1148,8 +1155,26 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return r;
     }
 
+    /** Tells the log's notes which move each of your Pokémon was told to use ("had chosen …" when it never moves). */
+    private void noteChoice(String choice) {
+        if (richLog == null || battle.request == null) return;
+        try {
+            JSONArray act = battle.request.optJSONArray("active");
+            String[] parts = choice.split(", ");
+            for (int k = 0; k < parts.length && k < richLog.chosen.length; k++) {
+                richLog.chosen[k] = null;
+                String[] w = parts[k].trim().split(" ");
+                if (act == null || w.length < 2 || !w[0].equals("move")) continue;
+                JSONArray mv = act.optJSONObject(k) == null ? null : act.optJSONObject(k).optJSONArray("moves");
+                JSONObject m = mv == null ? null : mv.optJSONObject(Integer.parseInt(w[1]) - 1);
+                if (m != null) richLog.chosen[k] = m.optString("move");
+            }
+        } catch (RuntimeException ignored) { }
+    }
+
     private void sendChoice(String choice) {
         if (battle == null) return;
+        noteChoice(choice);
         send(battle.room + "|/choose " + choice + "|" + battle.rqid);
         battle.waiting = true;
         refresh();
@@ -1938,6 +1963,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         sectionHeader("Log and chat");
         switchRow("Compact battle log (one line per action during a turn; Full log keeps Showdown's wording)", "compactLog", false, false, null);
+        switchRow("Detailed battle log (targets, HP left, odds, field and more beside Showdown's wording in the full log)", "richLog", true, false, null);
         switchRow("Chat box (the text field and Send under the battle log)", "chatBox", true, false, null);
         switchRow("Nicknames (off shows species names)", "ignoreNicks", false, true, this::sendSceneOpts);
         switchRow("Opponent's name and chat", "ignoreOpp", false, true, this::sendSceneOpts);

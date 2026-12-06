@@ -27,6 +27,7 @@ body{margin:0;padding:0;background:#16202c}
 <script src="https://play.pokemonshowdown.com/data/moves.js"></script>
 <script src="https://play.pokemonshowdown.com/data/abilities.js"></script>
 <script src="https://play.pokemonshowdown.com/data/items.js"></script>
+<script src="https://play.pokemonshowdown.com/data/typechart.js"></script>
 <script src="https://play.pokemonshowdown.com/js/battle.js"></script>
 </head><body>
 <div id="host"></div>
@@ -72,7 +73,42 @@ function fit() {
   B.scene.$frame.css({transform: 'scale(' + s + ')', 'transform-origin': 'top left'});
 }
 window.addEventListener('resize', fit);
+// 4× and ¼× hits get their own wording in the scene's messages: "extremely effective" and "mostly
+// ineffective". (The log's text comes from the separate parser TP and is reworded natively, in PsLog.)
+function typeSteps(move, ident) {
+  var type = Dex.moves.get(move).type, p = B.getPokemon(ident), n = 0;
+  var types = p.getTypeList ? p.getTypeList() : p.getTypes()[0];
+  for (var i = 0; i < types.length; i++) {
+    var dt = Dex.types.get(types[i]).damageTaken[type];
+    if (dt === 3) return 0;
+    if (dt === 1) n++; else if (dt === 2) n--;
+  }
+  return n;
+}
+function patchParser() {
+  try {
+    var P = BattleTextParser.prototype;
+    if (P.liteEff) return;
+    P.liteEff = true;
+    var orig = P.parseArgs;
+    P.parseArgs = function (args, kwArgs, noSectionBreak) {
+      var t = orig.apply(this, arguments);
+      try {
+        if (this !== TP && !this.liteText && B && args) {
+          if (args[0] === 'move') this.liteMove = args[2];
+          else if (t && this.liteMove && (args[0] === '-supereffective' || args[0] === '-resisted')) {
+            var n = typeSteps(this.liteMove, args[1]);
+            if (args[0] === '-supereffective' && n >= 2) t = t.replace('super effective', 'extremely effective');
+            if (args[0] === '-resisted' && n <= -2) t = t.replace('not very effective', 'mostly ineffective');
+          }
+        }
+      } catch (err) {}
+      return t;
+    };
+  } catch (e) {}
+}
 function psStart(id, mute) {
+  patchParser();
   if (B) { try { B.destroy && B.destroy(); } catch (e) {} }
   var host = document.getElementById('host');
   host.innerHTML = '<div class="battle"></div><div class="battle-log"></div>';
@@ -181,7 +217,7 @@ function chatEntry(name, msg) {
 function psText(lines, me) {
   var out = [];
   try {
-    if (!TP) TP = new BattleTextParser(me || 'p1');
+    if (!TP) { TP = new BattleTextParser(me || 'p1'); TP.liteText = true; } // the log's parser: its wording is changed natively
     if (me) TP.perspective = me;
   } catch (e) { return null; }
   for (var i = 0; i < lines.length; i++) {
@@ -190,7 +226,9 @@ function psText(lines, me) {
       if (!l) continue;
       if (l.charAt(0) !== '|') { out.push(['m', l]); continue; }
       var p = BattleTextParser.parseBattleLine(l), a = p.args, kw = p.kwArgs, c = a[0], e = null;
-      if (kw && kw.silent) continue;
+      // Entries made from a protocol line end with its index in `lines`, and a line that prints nothing
+      // still leaves ['p', index]: the app's notes for the full log (RichLog) are kept per line.
+      if (kw && kw.silent) { out.push(['p', i]); continue; }
       if ((a[0] === 'switch' || a[0] === 'drag' || a[0] === 'replace') && a[1] && a[2]) {
         var id = /^(p[1-4])[a-d]?: (.+)$/.exec(a[1]);
         if (id) SPECIES[id[1] + ': ' + id[2]] = a[2].split(',')[0];
@@ -205,7 +243,7 @@ function psText(lines, me) {
         if (c === 'switch' && was && was !== a[1]) {
           try {
             var wo = TP.parseArgs(['switchout', was], kw && kw.from ? {from: kw.from} : {}, true);
-            if (wo) out.push(['m', OPT.streaming ? stream(wo) : wo]);
+            if (wo) out.push(['m', OPT.streaming ? stream(wo) : wo, i, 1]);
           } catch (err2) {}
         }
         ONFIELD[sl[1]] = a[1];
@@ -230,7 +268,7 @@ function psText(lines, me) {
         case 'turn': {
           var tt = (TP.parseArgs(['turn', a[1]], {}, true) || '').trim();
           TP.curLineSection = 'break';
-          e = ['h2', tt.lastIndexOf('==', 0) === 0 && tt.slice(-2) === '==' ? tt.slice(2, -2).trim() : 'Turn ' + a[1]];
+          e = ['h2', tt.lastIndexOf('==', 0) === 0 && tt.slice(-2) === '==' ? tt.slice(2, -2).trim() : 'Turn ' + a[1], i];
           break;
         }
         case 'request': case 'init': case 'title': case 'deinit': case 'noinit': case 'j': case 'J': case 'l': case 'L':
@@ -239,13 +277,13 @@ function psText(lines, me) {
           break;
         default: {
           var t = TP.parseArgs(a, kw || {}, true);
-          if (t) e = ['m', t];
+          if (t) e = ['m', t, i];
         }
       }
       if (e) {
         if (OPT.streaming) for (var q = 1; q < e.length; q++) e[q] = stream(e[q]);
         out.push(e);
-      }
+      } else out.push(['p', i]);
     } catch (err) {}
   }
   return out;

@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.66.0
+
+- Detailed battle log. The full log (Showdown's wording, in battles and replays) keeps every sentence and adds to it: who a move was aimed at; the move's type, category, power and priority in its box; a multiplier tag (4×, 2×, ½×, ¼×, 0×); what is left after every hit at the right edge of the line (exact HP for your Pokémon) with an HP bar; a move that did nothing crossed out with the reason; a fainted Pokémon's name and a used-up item crossed out; odds on critical hits, misses, flinches and side effects; stat changes as arrows with the running total; status badges; a blue or red edge on each action; Pokémon icons; nested cause and effect; a dotted underline on newly seen moves, items and abilities; coloured bands for faints (with the count left), weather, Trick Room, terrains, Mega Evolution, each game of a best-of-three and the result; the field and the Pokémon left in each turn header; how long each turn took; an end-of-turn rule; and the order things moved in. In live battles it also flags damage well outside the estimate, names your moves that are newly in knock-out range, flags an opposing Pokémon that moved first when it should not have, and shows the move you had chosen when your Pokémon could not move. **Options → Detailed battle log** turns it off. Every element is explained in [docs/battle-log.md](docs/battle-log.md).
+- Wording: a 4× hit now reads "It's extremely effective!" and a ¼× hit "It's mostly ineffective...", in the log, in replays and in the scene's messages.
+- Fix: damage estimates for opposing Pokémon in Champions random battles were far too high (move buttons, "Their moves" and the new estimate check).
+- Fix: "fell" in "fell for the taunt" is no longer coloured as a stat drop.
+
 ## 0.65.0
 
 - Their moves: ⋮ → "Show their moves" during a battle lays a table over the scene with what each move of the opposing Pokémon on the field would do to each of yours, before it is used. Moves are in boxes of their type's colour; "KO" marks one that would knock that Pokémon out from its current HP; status moves show no number. With an open team sheet all four moves are listed and the item, ability and alignment are the real ones. Without one, only the moves already used are listed. A tap on the table, or ⋮ → "Hide their moves", puts it away; it stays as you left it for the next battle.

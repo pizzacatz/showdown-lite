@@ -195,7 +195,8 @@ final class Calc {
             s.evs = new int[6];
             assumed.add("no usage data: no investment");
         }
-        p.stats = Team.finalStats(dm.base, s, champions);
+        // A random battle's sets are built the mainline way even in Champions (84 EVs each, at the set's level)
+        p.stats = Team.finalStats(dm.base, s, champions && !random);
         // Speed range: no investment and a lowering nature, up to full investment and a raising one
         Team.Set lo = new Team.Set(), hi = new Team.Set();
         lo.level = hi.level = m.level;

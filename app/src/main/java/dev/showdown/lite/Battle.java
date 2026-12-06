@@ -353,12 +353,23 @@ final class Battle {
                 } else continue;
             }
             textLine = l;
+            if (tap != null) tap.before(l, lines, i);
             handle(l, log);
-            if (text != null && textLine != null && !l.startsWith("|request|")) text.add(textLine);
+            boolean added = text != null && textLine != null && !l.startsWith("|request|");
+            if (added) text.add(textLine);
+            if (tap != null) tap.after(l, added ? text.size() - 1 : -1);
         }
     }
 
     private String textLine;
+
+    /** Hears every line just before and just after it changes the battle (RichLog: the full log's extra notes). */
+    interface Tap {
+        void before(String line, String[] lines, int i);
+        /** textIndex: where the line went in the feed's text list, or -1 when it was kept out of it. */
+        void after(String line, int textIndex);
+    }
+    Tap tap;
 
     /** Showdown's Pokemon.getFormattedRange for an exact HP change. */
     static String lostPercent(int lost, int max) {
