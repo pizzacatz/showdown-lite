@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.68.1
+
+- Full battle log: a spread move keeps its "spread" tag when one target protects itself and the other
+  is hit, and when both block it. The damage estimate check uses the spread reduction in those cases too.
+
 ## 0.68.0
 
 - Full battle log: a move's box now holds only its name, in its type's colour. The type name, category,

@@ -314,6 +314,22 @@ final class RichLog implements Battle.Tap {
         mvUser = null; mvDex = null;
     }
 
+    /**
+     * A move aimed at more than one Pokémon is a spread move, with its reduced damage, whatever happens to
+     * each target: the server's [spread] list names only the ones it reached, so a Protect drops out of it.
+     */
+    private boolean spreadNow(String user, Dex.Move d) {
+        if (d == null || user.length() < 2) return false;
+        boolean foes = d.target.equals("allAdjacentFoes"), all = d.target.equals("allAdjacent");
+        if (!foes && !all) return false;
+        Battle.Side own = user.startsWith("p2") ? b.p2 : b.p1, other = own == b.p1 ? b.p2 : b.p1;
+        Battle.Mon me = mon(user);
+        int n = 0;
+        for (Battle.Mon m : other.active) if (m != null && !m.fainted) n++;
+        if (all) for (Battle.Mon m : own.active) if (m != null && !m.fainted && m != me) n++;
+        return n > 1;
+    }
+
     private void preMove(String[] a) {
         if (a.length < 4 || !isIdent(a[2])) return;
         String user = a[2], name = a[3], tgt = a.length > 4 ? a[4] : "";
@@ -322,7 +338,7 @@ final class RichLog implements Battle.Tap {
         Dex.Move d = Dex.move(Login.toId(name), champ());
         startBlock(user);
         String sp = kw(a, "[spread]");
-        mvUser = user; mvId = Login.toId(name); mvDex = d; mvSpread = sp != null && sp.contains(","); mvStruck = false;
+        mvUser = user; mvId = Login.toId(name); mvDex = d; mvSpread = (sp != null && sp.contains(",")) || spreadNow(user, d); mvStruck = false;
         mvCrit.clear();
         cur.icon = um == null ? null : um.species;
         names2(cur.iconAt, user, um);

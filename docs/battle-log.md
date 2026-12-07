@@ -55,7 +55,7 @@ Where the multiplier comes from:
 | Icon | The Pokémon's icon ahead of its name | On the line where it acts: a move, a switch-in, a "can't move" line, a Mega Evolution. |
 | Target | `→ Gallade` after the move, in the target's colour | Any move aimed at one other Pokémon. Showdown's text never says this in doubles. |
 | Move colour | The move's box is filled with its type's colour | Every move. The box holds only the name: tap it for the type by name, category, power and the rest (removed from the box in 0.68.0). |
-| Spread | `spread` tag | A move that hit more than one Pokémon (its damage is reduced). |
+| Spread | `spread` tag | A move aimed at more than one Pokémon on the field (its damage is reduced). It stays a spread move when a target protects itself, is immune or is missed, and when every target blocks it. |
 
 ### Did it work
 
