@@ -4803,7 +4803,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // ---- opposing Pokémon ----
         if (!r.foes.isEmpty()) {
             LinearLayout w = section("foes", "Opposing Pokémon",
-                    "Your win rate when it was on their team, when they brought it and when it led. Tap one to see only those battles.");
+                    "Your win rate when it was on their team, when they brought it and when it led. Tap one to see only those battles. Hold one to write a note that shows at team preview.");
             w.addView(chipRow(java.util.Arrays.asList("Most seen", "Toughest"), repToughest ? 1 : 0, i -> { repToughest = i == 1; repChanged(); }), Views.full(-2, 8));
             w.addView(statHead("On team", "Brought", "Led"), Views.full(-1, 8));
             List<Ledger.Mon> fs = new ArrayList<>(r.foes);
@@ -4813,8 +4813,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
             List<View> rows = new ArrayList<>();
             for (Ledger.Mon m : fs) {
-                LinearLayout row = statRow(java.util.Collections.singletonList(m.name), m.name, m.team, m.brought, m.led);
+                String note = monNote(m.name);
+                LinearLayout row = statRow(java.util.Collections.singletonList(m.name), note.isEmpty() ? m.name : capped(m.name, note), m.team, m.brought, m.led);
                 row.setBackground(Emerald.rowRipple());
+                row.setOnLongClickListener(v -> { editMonNote(m.name, this::repChanged); return true; });
                 row.setOnClickListener(v -> { repFilter.vs = m.name; repChanged(); homeScroll.scrollTo(0, 0); });
                 rows.add(row);
             }
@@ -5254,6 +5256,78 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** At team preview: when the opponent's team is one you have plans for, they show above your picks. */
+    // ---- notes on one opposing Pokémon: shown at team preview whenever it is across from you ----
+
+    private static String noteKey(String species) {
+        return Login.toId(species.replaceFirst("-\\*$", "").replaceFirst("-Mega(-[XYZ])?$", ""));
+    }
+
+    private String monNote(String species) {
+        try { return new JSONObject(prefs.getString("monNotes", "{}")).optString(noteKey(species)); } catch (org.json.JSONException e) { return ""; }
+    }
+
+    private void editMonNote(String species, Runnable after) {
+        String name = species.replaceFirst("-\\*$", "");
+        EditText f = field("How to play against it", false);
+        f.setSingleLine(false);
+        f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        f.setPadding(dp(12), dp(10), dp(12), dp(10));
+        f.setText(monNote(species));
+        f.setSelection(f.getText().length());
+        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
+        box.addView(f, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        new Sheet(this).setTitle("Note on " + name).setView(box).setPositiveButton("Save", (d, x) -> {
+            try {
+                JSONObject o = new JSONObject(prefs.getString("monNotes", "{}"));
+                String text = f.getText().toString().trim();
+                if (text.isEmpty()) o.remove(noteKey(species)); else o.put(noteKey(species), text);
+                prefs.edit().putString("monNotes", o.toString()).apply();
+            } catch (org.json.JSONException ignored) { }
+            if (after != null) after.run();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** At team preview: your notes on the Pokémon across from you, under any game plan, and a link to write one. */
+    private void renderMonNotes() {
+        List<String> foe = new ArrayList<>();
+        for (String sp : battle.foe().preview) foe.add(sp.replaceFirst("-\\*$", ""));
+        if (foe.isEmpty()) return;
+        LinearLayout w = new LinearLayout(this);
+        w.setOrientation(LinearLayout.VERTICAL);
+        w.setPadding(dp(12), dp(4), dp(12), dp(4));
+        w.setBackground(Views.round(C_PANEL, 12));
+        int shown = 0;
+        for (String sp : foe) {
+            String note = monNote(sp);
+            if (note.isEmpty()) continue;
+            LinearLayout row = Emerald.hrow(this);
+            row.setMinimumHeight(dp(34));
+            row.addView(monIcons(java.util.Collections.singletonList(sp), 32, 28));
+            SpannableStringBuilder sb = new SpannableStringBuilder(sp);
+            sb.setSpan(new ForegroundColorSpan(PsLog.FOE), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.append("  ").append(note);
+            TextView t = Views.text(this, "", 13, C_TEXT, false);
+            t.setText(sb);
+            t.setSingleLine(false); // a note is never cut off
+            t.setPadding(dp(6), dp(3), 0, dp(3));
+            row.addView(t, textWeight());
+            row.setBackground(Emerald.rowRipple());
+            row.setContentDescription("Note on " + sp + ": " + note + ". Tap to change it.");
+            row.setOnClickListener(v -> editMonNote(sp, this::renderControls));
+            w.addView(row);
+            shown++;
+        }
+        TextView add = Views.text(this, shown == 0 ? "+  Note on one of their Pokémon" : "+  Another note", 12.5f, C_DIM, false);
+        add.setGravity(Gravity.CENTER_VERTICAL);
+        add.setMinHeight(dp(28));
+        add.setBackground(Emerald.rowRipple());
+        add.setOnClickListener(v -> new Sheet(this).setTitle("Note on which Pokémon?")
+                .setItems(foe.toArray(new String[0]), (d, i) -> editMonNote(foe.get(i), this::renderControls)).show());
+        w.addView(add);
+        controls.addView(w, Views.full(-1, 6));
+    }
+
     private void renderPlanAtPreview(JSONObject req, JSONArray mons, int pick) {
         List<String> foe = new ArrayList<>();
         for (String sp : battle.foe().preview) foe.add(sp.replaceFirst("-\\*$", ""));
@@ -5782,6 +5856,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         final String gSuffix = gimmick && gimmickCmd != null && !anyGimmickPicked() ? " " + gimmickCmd : "";
         prepareCalc(slot, self, gSuffix.isEmpty() ? null : gimmickCmd, tera);
+        calcAlly = null;
+        for (int k = 0; calcAtk != null && mons != null && k < battle.activeCount; k++) { // your other Pokémon on the field, for the speed order
+            JSONObject o = k == slot ? null : mons.optJSONObject(k);
+            if (o == null || fainted(o) || !o.optBoolean("active")) continue;
+            try {
+                Battle.Mon am = battle.mine().mon(Battle.identName(o.optString("ident")));
+                calcAlly = Calc.mine(am, o);
+                calcAllyName = Battle.shown(am, false);
+            } catch (RuntimeException e) { calcAlly = null; }
+        }
         if (opt("speedCheck", true)) speedCheck();
 
         // Moves in two columns, so the battle log below keeps most of the screen's lower half.
@@ -6119,6 +6203,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
         renderPlanAtPreview(req, mons, pick);
+        renderMonNotes();
         if (pick == 0) {
             prompt("Choose your lead");
             for (int i = 0; i < total; i++) {
@@ -6668,6 +6753,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private Calc.Poke calcAtk;
     private Calc.Poke[] calcFoes = new Calc.Poke[0];
     private int calcSlot;
+    private Calc.Poke calcAlly; private String calcAllyName = "";
 
     private void prepareCalc(int slot, JSONObject self, String gimmickCmd, String teraType) {
         calcAtk = null;
@@ -6808,6 +6894,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int mine = Calc.speed(calcAtk, fl, myTw, calcAtk.stats[5]);
         SpannableStringBuilder sb = new SpannableStringBuilder();
         boolean first = true;
+        // everyone on the field for the order line: {name, side (0 yours, 1 theirs, 2 the one you are choosing for), slowest, fastest, usual}
+        List<Object[]> field = new ArrayList<>();
+        Battle.Mon self = calcSlot < battle.mine().active.length ? battle.mine().active[calcSlot] : null;
+        field.add(new Object[]{self == null ? "You" : Battle.shown(self, false), 2, mine, mine, mine});
+        if (calcAlly != null) { int as = Calc.speed(calcAlly, fl, myTw, calcAlly.stats[5]); field.add(new Object[]{calcAllyName, 0, as, as, as}); }
         for (int j = 0; j < calcFoes.length; j++) {
             Calc.Poke f = calcFoes[j];
             if (f == null) continue;
@@ -6824,6 +6915,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             // In words, one line for both foes: "Speed 147 · moves after Blastoise 354 · before Raging Bolt 160".
             // Green = you move first, red = it does; "probably" marks a likely (not certain) order.
             String who = Battle.shown(m, false);
+            field.add(new Object[]{who, 1, min, max, usual});
             String word;
             int col;
             if (sure == 1) { word = "before "; col = 0xFF3FCF7A; }
@@ -6848,6 +6940,44 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         t.setGravity(Gravity.CENTER_VERTICAL);
         t.setPadding(dp(4), 0, dp(4), 0);
         controls.addView(t, Views.full(18, 6));
+        if (field.size() > 2) controls.addView(speedOrder(field, fl.trickRoom), Views.full(18, 4));
+    }
+
+    /**
+     * Under the speed line: everyone on the field in the order they move (for moves of the same priority),
+     * first to move on the left. Blue is yours, red is theirs, and the one you are choosing for is underlined.
+     * A "?" between two names means their Speed ranges overlap, so that step of the order is not certain.
+     */
+    private View speedOrder(List<Object[]> field, boolean trickRoom) {
+        field.sort((x, y) -> trickRoom ? (Integer) x[4] - (Integer) y[4] : (Integer) y[4] - (Integer) x[4]);
+        SpannableStringBuilder sb = new SpannableStringBuilder(trickRoom ? "Order in Trick Room  " : "Order  ");
+        final int E = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        for (int i = 0; i < field.size(); i++) {
+            Object[] f = field.get(i);
+            int lo = (Integer) f[2], hi = (Integer) f[3], side = (Integer) f[1];
+            if (i > 0) {
+                Object[] p = field.get(i - 1); // p moves before f: sure only when its whole range is on the right side of f's
+                boolean sure = trickRoom ? (Integer) p[3] < lo : (Integer) p[2] > hi;
+                int st = sb.length();
+                sb.append(sure ? " › " : " ? ");
+                if (!sure) { sb.setSpan(new ForegroundColorSpan(0xFFFFD34D), st, sb.length(), E); sb.setSpan(new StyleSpan(Typeface.BOLD), st, sb.length(), E); }
+            }
+            int st = sb.length();
+            sb.append((String) f[0]);
+            sb.setSpan(new ForegroundColorSpan(side == 1 ? PsLog.FOE : PsLog.ME), st, sb.length(), E);
+            sb.setSpan(new StyleSpan(Typeface.BOLD), st, sb.length(), E);
+            if (side == 2) sb.setSpan(new android.text.style.UnderlineSpan(), st, sb.length(), E);
+            st = sb.length();
+            sb.append('\u00A0').append(lo == hi ? String.valueOf(lo) : lo + "–" + hi);
+            sb.setSpan(new android.text.style.RelativeSizeSpan(0.86f), st, sb.length(), E);
+        }
+        TextView t = Views.text(this, "", 12.5f, C_DIM, false);
+        t.setText(sb);
+        t.setMaxLines(1); // the whole line always shows: the text shrinks to fit
+        if (Build.VERSION.SDK_INT >= 26) t.setAutoSizeTextTypeUniformWithConfiguration(8, 13, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
+        t.setGravity(Gravity.CENTER_VERTICAL);
+        t.setPadding(dp(4), 0, dp(4), 0);
+        return t;
     }
 
     private static boolean isSpread(String t) {

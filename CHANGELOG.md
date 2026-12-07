@@ -18,6 +18,17 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.70.0
+
+- Speed order: under the speed line, a second line lists everyone on the field in the order they move
+  (for moves of the same priority), first to move on the left. Blue is yours, red is theirs, the Pokémon
+  you are choosing for is underlined, and a yellow "?" between two names means their Speed ranges
+  overlap. Under Trick Room the order is reversed and the line says so. It follows the Speed check option.
+- Notes on a Pokémon: write a note on any opposing Pokémon and it shows at team preview whenever that
+  Pokémon is across from you. Add one from the "+ Note" link at team preview, or by holding a Pokémon in
+  Reports → Opponents (the note then shows under its name there). Tap a note to change it; save it empty
+  to remove it.
+
 ## 0.69.0
 
 - Full battle log: when a Pokémon loses or regains HP to an item, ability, move effect or status and
