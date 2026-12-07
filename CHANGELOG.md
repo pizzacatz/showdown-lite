@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.70.1
+
+- Revival Blessing works: its prompt now lets you tap a fainted Pokémon to revive (healthy ones are
+  greyed out). Before, only healthy Pokémon could be tapped and the server refused them.
+
 ## 0.70.0
 
 - Speed order: under the speed line, a second line lists everyone on the field in the order they move

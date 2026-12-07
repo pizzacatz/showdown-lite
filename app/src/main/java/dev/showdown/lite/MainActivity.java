@@ -5567,6 +5567,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return out;
     }
 
+    /** The Pokémon in this slot used Revival Blessing: the server wants a fainted Pokémon, not a healthy one. */
+    private static boolean reviving(JSONArray mons, int slot) {
+        JSONObject p = mons == null ? null : mons.optJSONObject(slot);
+        return p != null && p.optBoolean("reviving");
+    }
+
+    private int fallen(JSONArray mons) {
+        int n = 0;
+        List<Integer> taken = pickedSwitches();
+        if (mons != null) for (int i = 0; i < mons.length(); i++) if (fainted(mons.optJSONObject(i)) && !taken.contains(i + 1)) n++;
+        return n;
+    }
+
     private int benchAvailable(JSONArray mons) {
         int n = 0;
         List<Integer> taken = pickedSwitches();
@@ -5761,7 +5774,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         while (picks.size() < n) {
             int i = picks.size();
             boolean need;
-            if (fs != null) need = fs.optBoolean(i) && benchAvailable(mons) > 0;
+            if (fs != null) need = fs.optBoolean(i) && (reviving(mons, i) ? fallen(mons) > 0 : benchAvailable(mons) > 0);
             else {
                 JSONObject a = act == null ? null : act.optJSONObject(i);
                 // A Tatsugiri inside Dondozo (Commander) can't act: the server marks it "commanding" on the
@@ -5788,8 +5801,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         for (String p : picks) if (!p.equals("pass")) { hasPrev = true; break; }
         if (fs != null) {
             if (n > 1) stepRow(n, slot, mons, selfName, null);
-            hint(n == 1 ? "Choose a Pokémon to send in" : "Choose who replaces " + selfName);
-            addSwitches(mons);
+            boolean revive = reviving(mons, slot);
+            hint(revive ? "Revival Blessing: choose a fainted Pokémon to revive" : n == 1 ? "Choose a Pokémon to send in" : "Choose who replaces " + selfName);
+            addSwitches(mons, revive);
             return;
         }
         JSONObject a0 = act.optJSONObject(slot);
@@ -6636,17 +6650,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         controls.addView(t, Views.full(-1, 0));
     }
 
-    private void addSwitches(JSONArray mons) {
+    private void addSwitches(JSONArray mons) { addSwitches(mons, false); }
+
+    /** revive: Revival Blessing asks for a fainted Pokémon, so those are the ones you can tap. */
+    private void addSwitches(JSONArray mons, boolean revive) {
         if (mons == null) return;
         List<Integer> taken = pickedSwitches();
         List<View> tiles = new ArrayList<>();
         for (int i = 0; i < mons.length(); i++) {
             JSONObject p = mons.optJSONObject(i);
-            if (p.optBoolean("active")) continue; // can't switch to an active mon
+            if (p.optBoolean("active") && !(revive && fainted(p))) continue; // can't switch to an active mon
             int idx = i + 1;
             if (taken.contains(idx)) continue;
             View b = monButton(p, "", v -> addPick("switch " + idx));
-            Views.enable(b, !fainted(p));
+            Views.enable(b, revive == fainted(p));
             tiles.add(b);
         }
         addGrid(tiles, 64);
