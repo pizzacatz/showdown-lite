@@ -220,7 +220,7 @@ public final class ReplayActivity extends Activity {
                 scene.tipFor(side, name, a[0] + Math.round(x) - b[0], a[1] + Math.round(y) - b[1]);
             }
             @Override public void move(String name) {
-                String[] t = PsLog.moveText(name, champs);
+                CharSequence[] t = PsLog.moveText(name, champs);
                 new Sheet(ReplayActivity.this).setTitle(t[0]).setMessage(t[1]).setPositiveButton("Close", null).show();
             }
             @Override public void turn(PsLog.Hit h) {

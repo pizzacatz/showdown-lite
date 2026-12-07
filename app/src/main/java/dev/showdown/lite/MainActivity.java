@@ -1506,7 +1506,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         PsLog.attach(logView, new PsLog.Taps() {
             @Override public void mon(String side, String name, float x, float y) { logMonTip(side, name, x, y); }
             @Override public void move(String name) {
-                String[] t = PsLog.moveText(name, battle != null && battle.formatId().contains("champions"));
+                CharSequence[] t = PsLog.moveText(name, battle != null && battle.formatId().contains("champions"));
                 new Sheet(MainActivity.this).setTitle(t[0]).setMessage(t[1]).setPositiveButton("Close", null).show();
             }
             @Override public void turn(PsLog.Hit h) {

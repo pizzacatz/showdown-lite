@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.68.0
+
+- Full battle log: a move's box now holds only its name, in its type's colour. The type name, category,
+  power and priority no longer sit inside the box.
+- Tapping a move shows those properties as coloured tags: type, category (Physical orange, Special
+  blue, Status grey), power, accuracy (green, yellow or red), priority (green or red).
+
 ## 0.67.0
 
 - Taps in the full battle log, in battles and replays. Tap a Pokémon's name for its details (the same window as holding it on the scene). Tap a move for what it does: type, category, power, accuracy, priority and effect. Tap a turn header to fold that turn to one line with its two biggest events; tap again to open it. Details in [docs/battle-log.md](docs/battle-log.md).

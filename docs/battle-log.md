@@ -54,7 +54,7 @@ Where the multiplier comes from:
 | Side edge | A blue or red bar down the left of an action and every line that follows from it | Moves, switches, "can't move" lines, abilities acting on their own, Mega Evolution. Not at the end of the turn. |
 | Icon | The Pokémon's icon ahead of its name | On the line where it acts: a move, a switch-in, a "can't move" line, a Mega Evolution. |
 | Target | `→ Gallade` after the move, in the target's colour | Any move aimed at one other Pokémon. Showdown's text never says this in doubles. |
-| Move details | Inside the move's box: `Fighting · Physical 120 · +3` | Every move: its type by name, category, power when it has one, and priority when it is not 0. |
+| Move colour | The move's box is filled with its type's colour | Every move. The box holds only the name: tap it for the type by name, category, power and the rest (removed from the box in 0.68.0). |
 | Spread | `spread` tag | A move that hit more than one Pokémon (its damage is reduced). |
 
 ### Did it work
@@ -139,7 +139,7 @@ whether **Detailed battle log** is on or off.
 | Tap | What happens |
 |---|---|
 | A Pokémon's name | Its details open: the same window as holding it on the battle scene (types, HP, ability, item, stat changes, moves seen, and for an opposing Pokémon what it usually runs). It shows the Pokémon as the scene has it at that moment. If the scene is not running, a short sheet from the app's own record opens instead. |
-| A move | A sheet with what it does: type, category, power, accuracy, priority, whether it hits more than one Pokémon, and its effect in a sentence. This also works on the moves in "Now in range of" and "had chosen". |
+| A move | A sheet with what it does, as coloured tags: type (in the type's colour), category (Physical orange, Special blue, Status grey), power, accuracy (green at 100% or "never misses", yellow from 80%, red below), priority (green for +, red for −), whether it hits more than one Pokémon, then its effect in a sentence. This also works on the moves in "Now in range of" and "had chosen". |
 | A turn header | The turn folds to its header plus a one-line summary of its two biggest events (`▸ Feraligatr −53% · Skeledirge −52%`, faints first). Tap again to open it. |
 
 Notes on folding: the summary is damage from direct hits and faints only. In a live battle, folding the turn

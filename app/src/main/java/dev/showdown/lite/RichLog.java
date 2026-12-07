@@ -326,10 +326,6 @@ final class RichLog implements Battle.Tap {
         mvCrit.clear();
         cur.icon = um == null ? null : um.species;
         names2(cur.iconAt, user, um);
-        if (d != null) {
-            String cat = d.cat == 'P' ? "Physical" : d.cat == 'S' ? "Special" : "Status";
-            cur.moveInfo = d.type + " · " + cat + (d.bp > 0 ? " " + d.bp : "") + (d.prio != 0 ? " · " + (d.prio > 0 ? "+" : "−") + Math.abs(d.prio) : "");
-        }
         if (!my && um != null && b.foe().sheet.isEmpty() && !um.used.contains(name) && !called) cur.moveNew = true;
         if (!tgt.isEmpty() && isIdent(tgt) && !tgt.equals(user) && !mvSpread && !has(a, "[notarget]")) {
             cur.target = shown(tgt);

@@ -368,20 +368,39 @@ final class PsLog {
         for (Hit h : ((Spanned) t).getSpans(0, t.length(), Hit.class)) { h.folded = null; h.added = 0; }
     }
 
-    /** What a move does, for the sheet a tap on it opens: {title, text}. */
-    static String[] moveText(String name, boolean champions) {
+    /** What a move does, for the sheet a tap on it opens: {title, text}. Its properties are coloured tags; the effect is a sentence under them. */
+    static CharSequence[] moveText(String name, boolean champions) {
         Dex.Move d = Dex.move(Login.toId(name), champions);
-        if (d == null) return new String[]{name, "No details for this move."};
-        StringBuilder sb = new StringBuilder();
-        sb.append(d.type).append(" · ").append(d.cat == 'P' ? "Physical" : d.cat == 'S' ? "Special" : "Status");
-        if (d.bp > 0) sb.append(" · ").append(d.bp).append(" power");
-        try { sb.append(" · ").append(Integer.parseInt(d.acc)).append("% accuracy"); } catch (RuntimeException e) { if (d.cat != '-') sb.append(" · never misses"); }
-        if (d.prio != 0) sb.append("\nPriority ").append(d.prio > 0 ? "+" : "−").append(Math.abs(d.prio));
-        if (d.target.equals("allAdjacentFoes")) sb.append("\nHits both opposing Pokémon");
-        else if (d.target.equals("allAdjacent")) sb.append("\nHits every other Pokémon on the field");
-        if (!d.multihit.isEmpty()) sb.append("\nHits ").append(d.multihit.replace("-", " to ")).append(" times");
-        if (!d.desc.isEmpty()) sb.append("\n\n").append(d.desc);
-        return new String[]{name, sb.toString()};
+        if (d == null) return new CharSequence[]{name, "No details for this move."};
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        tag(sb, d.type, Views.darken(Dex.typeColor(d.type), 0.78f), 0xFFFFFFFF);
+        if (d.cat == 'P') tag(sb, "Physical", 0xFF8A3B24, 0xFFFFD9C7);
+        else if (d.cat == 'S') tag(sb, "Special", 0xFF2F4A8A, 0xFFD3E0FF);
+        else tag(sb, "Status", 0xFF4A515C, 0xFFE6E9EE);
+        if (d.bp > 0) tag(sb, d.bp + " power", TAG_BG[0], TAG_FG[0]);
+        try {
+            int acc = Integer.parseInt(d.acc);
+            int k = acc >= 100 ? 1 : acc >= 80 ? 3 : 2; // sure, risky, poor
+            tag(sb, acc + "% accuracy", TAG_BG[k], TAG_FG[k]);
+        } catch (RuntimeException e) { if (d.cat != '-') tag(sb, "never misses", TAG_BG[1], TAG_FG[1]); }
+        if (d.prio != 0) { int k = d.prio > 0 ? 1 : 2; tag(sb, "priority " + (d.prio > 0 ? "+" : "−") + Math.abs(d.prio), TAG_BG[k], TAG_FG[k]); }
+        if (d.target.equals("allAdjacentFoes")) tag(sb, "hits both opposing Pokémon", TAG_BG[0], TAG_FG[0]);
+        else if (d.target.equals("allAdjacent")) tag(sb, "hits every other Pokémon", TAG_BG[0], TAG_FG[0]);
+        if (!d.multihit.isEmpty()) tag(sb, "hits " + d.multihit.replace("-", " to ") + " times", TAG_BG[0], TAG_FG[0]);
+        if (!d.desc.isEmpty()) {
+            sb.append("\n\n");
+            int s = sb.length();
+            sb.append(d.desc);
+            sb.setSpan(new ForegroundColorSpan(TEXT), s, sb.length(), X);
+        }
+        return new CharSequence[]{name, sb};
+    }
+
+    private static void tag(SpannableStringBuilder sb, String text, int bg, int fg) {
+        if (sb.length() > 0) sb.append("  ");
+        int s = sb.length();
+        sb.append(text.replace(' ', '\u00A0'));
+        sb.setSpan(new Chip(bg, fg, true), s, sb.length(), X);
     }
 
     // ---- the full log's additions (RichLog works them out; docs/battle-log.md lists them) ----
