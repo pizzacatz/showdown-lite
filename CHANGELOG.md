@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.71.0
+
+- After a loss, the end-of-battle screen has a text box under the "Why did you lose?" tags. Tap it to
+  write what happened in your own words; the note is kept with the battle in History and shows in the box.
+- The review sheet opens with the keyboard up and the cursor in the note.
+
 ## 0.70.1
 
 - Revival Blessing works: its prompt now lets you tap a fainted Pokémon to revive (healthy ones are

@@ -4364,7 +4364,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         f.setPadding(dp(12), dp(10), dp(12), dp(10));
         f.setText(e.note);
+        f.setSelection(f.getText().length());
         box.addView(f, Views.full(-2, e.result == 'L' ? 12 : 0));
+        f.requestFocus(); // ready to type: the keyboard comes up with the sheet
+        f.postDelayed(() -> { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(f, 0); }, 250);
         new Sheet(this).setTitle("Review this battle").setView(box).setPositiveButton("Save", (d, x) -> {
             e.note = f.getText().toString().trim();
             e.why = why[0];
@@ -5738,6 +5741,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     History.save(prefs, History.all(prefs));
                     refresh();
                 }, 9, 6), Views.full(-2, 4));
+                // …and explained in your own words. The box opens the review sheet, so nothing typed is lost
+                // when this screen redraws (a chat line, the opponent leaving).
+                TextView nb = Views.text(this, lost.note.isEmpty() ? "What happened, what to change" : lost.note, 15, lost.note.isEmpty() ? Emerald.HINT : Emerald.TTL, false);
+                nb.setBackground(Emerald.field());
+                nb.setPadding(dp(12), dp(10), dp(12), dp(10));
+                nb.setMinHeight(dp(44));
+                nb.setGravity(Gravity.CENTER_VERTICAL);
+                nb.setContentDescription(lost.note.isEmpty() ? "Write why you lost" : "Your note: " + lost.note + ". Tap to change it.");
+                nb.setOnClickListener(v -> reviewBattle(lost));
+                controls.addView(nb, Views.full(-2, 8));
             }
             // Two rows of two: Play again and Rematch, then Back to menu and Add friend.
             View again = !f.isEmpty() && (ff == null || ff.searchable())
