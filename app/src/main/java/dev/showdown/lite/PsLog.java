@@ -526,6 +526,7 @@ final class PsLog {
             // The sentence and its multiplier always agree, whichever of the two knew the target's types better.
             if (g.text.equals("2×") && t.contains("extremely effective")) g = new RichLog.Tag("4×", g.kind);
             else if (g.text.equals("½×") && t.contains("mostly ineffective")) g = new RichLog.Tag("¼×", g.kind);
+            if (g.ifAbsent && t.toLowerCase(java.util.Locale.ROOT).contains(g.text.toLowerCase(java.util.Locale.ROOT))) continue;
             if (g.anchor != null) { if (t.contains(g.anchor)) { tagOut(sb, g); anchored = true; } }
             else if (lastLine) tagOut(sb, g);
         }

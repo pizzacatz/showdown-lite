@@ -36,6 +36,7 @@ final class RichLog implements Battle.Tap {
         String anchor;   // the tag goes on the line of the message holding this text (null: its last line)
         String type;     // MOVE / MOVE_X: the move's type
         float frac;      // BAR
+        boolean ifAbsent; // only when the sentence doesn't already name it
         Tag(String text, int kind) { this.text = text; this.kind = kind; }
     }
 
@@ -191,6 +192,20 @@ final class RichLog implements Battle.Tap {
     private String peek(int k) {
         if (all != null) return pos + k < all.size() ? all.get(pos + k) : null;
         return chunk != null && ci + k < chunk.length ? chunk[ci + k] : null;
+    }
+    /** What took or gave the HP, named the way the game names it, from a line's [from]. */
+    private static String cause(String from) {
+        if (from == null || from.isEmpty()) return null;
+        String f = from.replaceFirst("^(item|ability|move): ?", "");
+        switch (Login.toId(f)) {
+            case "": return null;
+            case "psn": case "tox": return "poison";
+            case "brn": return "burn";
+            case "recoil": return "recoil";
+            case "drain": return "drain";
+            case "confusion": return "confusion";
+            default: return Dex.move(Login.toId(f), false) != null && f.equals(Login.toId(f)) ? Dex.moveName(Login.toId(f)) : f; // "highjumpkick"
+        }
     }
     private Tag tag(String text, int kind) { Tag t = new Tag(text, kind); cur.tags.add(t); return t; }
     private static String clockText(long s) { return (s / 60) + ":" + (s % 60 < 10 ? "0" : "") + (s % 60); }
@@ -587,6 +602,8 @@ final class RichLog implements Battle.Tap {
                 float f = m.frac();
                 cur.bar = f;
                 cur.right = my && m.maxhp != 100 ? m.hp + "/" + m.maxhp : Math.round(f * 100) + "% left";
+                String why = cause(from);
+                if (why != null && !silent) tag(why, dmg ? BAD : GOOD).ifAbsent = true; // "lost some of its HP!" doesn't say to what
                 if (!dmg) break;
                 cur.hue = f > 0.5f ? 0 : f > 0.2f ? 1 : 2;
                 if (from != null || mvUser == null) break;

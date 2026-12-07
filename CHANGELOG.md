@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.69.0
+
+- Full battle log: when a Pokémon loses or regains HP to an item, ability, move effect or status and
+  Showdown's sentence does not say which ("lost some of its HP!"), a tag names it, such as "Life Orb".
+- Reports → Summary has a "Where you lose" section: the opposing Pokémon and opposing lead you do worst
+  against, and your own weakest lead, back pair and Pokémon. Only results at least 5 points under your
+  overall win rate are listed. Tap a row for the full list.
+
 ## 0.68.1
 
 - Full battle log: a spread move keeps its "spread" tag when one target protects itself and the other

@@ -4221,7 +4221,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return r;
     }
 
-    private LinearLayout statRow(List<String> icons, String name, Ledger.WL... cells) {
+    private LinearLayout statRow(List<String> icons, CharSequence name, Ledger.WL... cells) {
         LinearLayout r = Emerald.hrow(this);
         r.setMinimumHeight(dp(44));
         r.addView(monIcons(icons, 36, 32));
@@ -4622,6 +4622,35 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         }
 
+        if (repTab == 0 && r.all.n >= 5) {
+        // ---- where you lose: the worst of each list in the other views, pulled onto the first one ----
+            int overall = r.all.pct(), base = overall - 4; // a point or two under the average is noise
+            List<View> rows = new ArrayList<>();
+            List<Ledger.Mon> fs = new ArrayList<>(r.foes);
+            fs.removeIf(m -> m.brought.n < 3 || m.brought.pct() >= base);
+            fs.sort((x, y) -> x.brought.pct() != y.brought.pct() ? x.brought.pct() - y.brought.pct() : y.brought.n - x.brought.n);
+            for (int i = 0; i < fs.size() && i < 3; i++) {
+                Ledger.Mon m = fs.get(i);
+                LinearLayout row = statRow(java.util.Collections.singletonList(m.name), capped(m.name, "when they bring it"), m.brought);
+                row.setBackground(Emerald.rowRipple());
+                row.setOnClickListener(v -> { repFilter.vs = m.name; repChanged(); homeScroll.scrollTo(0, 0); });
+                rows.add(row);
+            }
+            Ledger.Pair fl = worst(r.foeLeads, 2, base), ml = worst(r.leads, 3, base), mb = worst(r.backs, 3, base);
+            if (fl != null) rows.add(loseRow(java.util.Arrays.asList(fl.a, fl.b), capped(fl.a + " + " + fl.b, "when they lead it"), fl.wl, 2));
+            if (ml != null) rows.add(loseRow(java.util.Arrays.asList(ml.a, ml.b), capped(ml.a + " + " + ml.b, "when you lead it"), ml.wl, 1));
+            if (mb != null) rows.add(loseRow(java.util.Arrays.asList(mb.a, mb.b), capped(mb.a + " + " + mb.b, "when it is your back pair"), mb.wl, 1));
+            Ledger.Mon wm = null;
+            for (Ledger.Mon m : r.mine) if (m.brought.n >= 3 && m.brought.pct() < base && (wm == null || m.brought.pct() < wm.brought.pct())) wm = m;
+            if (wm != null) rows.add(loseRow(java.util.Collections.singletonList(wm.name), capped(wm.name, "when you bring it"), wm.brought, 1));
+            if (!rows.isEmpty()) {
+                LinearLayout w = section("lose", "Where you lose", "Each of these is at least 5 points under your overall " + overall + "%. Tap a row for the full list.");
+                w.addView(statHead("Won"), Views.full(-1, 8));
+                for (View v : rows) w.addView(v, Views.full(-1, 4));
+                addWin(w, 12);
+            }
+        }
+
         if (repTab == 0) {
         // ---- by team ----
         if (repFilter.team.isEmpty() && !useCur && repFilter.version.isEmpty()) {
@@ -4845,6 +4874,32 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             t.setPadding(dp(4), 0, dp(4), 0);
             homeCol.addView(t, Views.full(-1, 10));
         }
+    }
+
+    /** The pair with the lowest win rate among those played at least `min` times and under `below` percent. */
+    private static Ledger.Pair worst(List<Ledger.Pair> pairs, int min, int below) {
+        Ledger.Pair w = null;
+        for (Ledger.Pair p : pairs)
+            if (p.wl.n >= min && p.wl.pct() < below && (w == null || p.wl.pct() < w.wl.pct() || (p.wl.pct() == w.wl.pct() && p.wl.n > w.wl.n))) w = p;
+        return w;
+    }
+
+    /** A name with a smaller, dimmer line under it saying what the number beside it counts. */
+    private static CharSequence capped(String name, String caption) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(name).append('\n');
+        int st = sb.length();
+        sb.append(caption);
+        sb.setSpan(new ForegroundColorSpan(Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new android.text.style.RelativeSizeSpan(0.88f), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    /** A row of "Where you lose" that opens the Reports view holding its full list. */
+    private LinearLayout loseRow(List<String> icons, CharSequence name, Ledger.WL wl, int tab) {
+        LinearLayout row = statRow(icons, name, wl);
+        row.setBackground(Emerald.rowRipple());
+        row.setOnClickListener(v -> { repTab = tab; repChanged(); homeScroll.scrollTo(0, 0); });
+        return row;
     }
 
     private void pairSection(String key, String title, List<Ledger.Pair> pairs) {

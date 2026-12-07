@@ -56,6 +56,7 @@ Where the multiplier comes from:
 | Target | `→ Gallade` after the move, in the target's colour | Any move aimed at one other Pokémon. Showdown's text never says this in doubles. |
 | Move colour | The move's box is filled with its type's colour | Every move. The box holds only the name: tap it for the type by name, category, power and the rest (removed from the box in 0.68.0). |
 | Spread | `spread` tag | A move aimed at more than one Pokémon on the field (its damage is reduced). It stays a spread move when a target protects itself, is immune or is missed, and when every target blocks it. |
+| Cause of HP loss or gain | A tag naming the cause: `Life Orb`, `Rough Skin`, `Grassy Terrain` | A Pokémon lost or regained HP to an item, ability, move effect or status, and Showdown's sentence does not name it ("lost some of its HP!", "was hurt!"). Red for a loss, green for a gain. Left off when the sentence already says it ("was hurt by its burn!"). |
 
 ### Did it work
 
