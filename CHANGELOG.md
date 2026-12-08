@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.73.1
+
+- Tapping a format while the app is reconnecting or signing back in no longer starts a second sign-in.
+  The search is queued and starts once you are signed in (dropped if that takes more than a minute).
+- Sending while there is no connection can no longer close the app, and a failed sign-in request is
+  reported as a failed login instead of an error.
+- If the app does close unexpectedly, the next start shows the crash report once, with a Copy button.
+
 ## 0.73.0
 
 - Speed learned from the turn order carries through a best-of-three: games 2 and 3 start with the ranges

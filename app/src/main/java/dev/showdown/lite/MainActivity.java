@@ -142,6 +142,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        recordCrashes();
         connect(); // network first: the socket handshake overlaps with UI construction
         keepTick = System.currentTimeMillis();
         main.postDelayed(keepAlive, 15000);
@@ -428,6 +429,55 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         ws.connect();
     }
 
+    private static boolean crashHooked;
+
+    /** A crash leaves its report in a file; the next start shows it once, so the cause can be found. */
+    private void recordCrashes() {
+        final java.io.File f = new java.io.File(getFilesDir(), "crash.txt");
+        if (!crashHooked) {
+            crashHooked = true;
+            final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
+            final String ver = appVersion();
+            Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+                try (java.io.PrintWriter w = new java.io.PrintWriter(f, "UTF-8")) {
+                    w.println("Showdown Lite " + ver + " · Android " + Build.VERSION.RELEASE + " · thread " + t.getName());
+                    e.printStackTrace(w);
+                } catch (Throwable ignored) { }
+                if (prev != null) prev.uncaughtException(t, e);
+            });
+        }
+        if (!f.isFile()) return;
+        String txt;
+        try (java.io.FileInputStream in = new java.io.FileInputStream(f)) {
+            byte[] buf = new byte[(int) Math.min(f.length(), 20000)];
+            int n = in.read(buf);
+            txt = new String(buf, 0, Math.max(0, n), "UTF-8");
+        } catch (Exception e) { txt = ""; }
+        f.delete();
+        final String report = txt.trim();
+        if (report.isEmpty()) return;
+        main.postDelayed(() -> {
+            if (destroyed || isFinishing()) return;
+            TextView tv = new TextView(this);
+            tv.setText(report);
+            tv.setTextSize(11);
+            tv.setTextIsSelectable(true);
+            tv.setPadding(dp(20), dp(8), dp(20), dp(8));
+            android.widget.ScrollView sv = new android.widget.ScrollView(this);
+            sv.addView(tv);
+            new android.app.AlertDialog.Builder(this)
+                    .setTitle("The app closed unexpectedly last time")
+                    .setView(sv)
+                    .setPositiveButton("Copy report", (d, w) -> {
+                        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("crash", report));
+                        notice("Copied");
+                    })
+                    .setNegativeButton("Close", null)
+                    .show();
+        }, 1500);
+    }
+
     private void reconnectIfNeeded() {
         if (destroyed || (ws != null && !ws.isClosed())) return;
         connect(); // the connection dot shows this; no chat line
@@ -480,6 +530,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         connected = false;
         challstr = null;
         named = false;
+        trnPending = false;
         searching = false;
         searchingFmt = null;
         refresh();
@@ -552,7 +603,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             long now = System.currentTimeMillis(), wait = sendAt - now - 3 * 600;
             if (wait > 0) { try { Thread.sleep(Math.min(wait, 6000)); } catch (InterruptedException ignored) { } now = System.currentTimeMillis(); }
             sendAt = Math.max(now, sendAt) + 600;
-            try { w.send(msg); } catch (IOException e) { main.post(() -> notice("Not connected yet. The dot turns green when it is.")); }
+            try {
+                if (w == null) throw new IOException("Not connected");
+                w.send(msg);
+            } catch (IOException | RuntimeException e) { main.post(() -> notice("Not connected yet. The dot turns green when it is.")); }
         });
     }
 
@@ -649,6 +703,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             username = stripRank(a[0]);
             named = a.length > 1 && a[1].equals("1");
             if (named) { reloginRounds = 0; relogin = false; }
+            trnPending = false;
+            if (pendingSearch != null && System.currentTimeMillis() - pendingSearchAt > 60000) pendingSearch = null; // asked for too long ago to still be wanted
             sendSceneOpts();
             if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
             if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
@@ -709,7 +765,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             loginInfo.setText(msg);
             addLog(msg, Battle.K_ERR);
             notice(msg);
-            pendingSearch = null;
+            trnPending = false;
+            if (!relogin) pendingSearch = null;
             // After a dropped connection the server can still hold the old one for a while, and a name without
             // a password can't be taken over from it. That left you logged out (mid-battle: out of the battle, with
             // the timer running) until you logged in by hand. The server allows three tries at a name in two minutes on
@@ -888,16 +945,26 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         else if (name != null && !name.isEmpty()) login(() -> Login.guestName(name, cs), true);
     }
 
+    /** Logins on their way: asked of the login server and not yet answered, and a name sent to the game server and not yet confirmed. */
+    private int loginBusy;
+    private boolean trnPending;
+    private long pendingSearchAt;
+
     private void login(Supplier<Login.Result> call, boolean auto) {
         loginInfo.setText("Logging in…");
+        loginBusy++;
         loginQ.execute(() -> {
-            Login.Result r = call.get();
-            main.post(() -> onLoginResult(r, auto));
+            Login.Result r;
+            try { r = call.get(); }
+            catch (RuntimeException e) { r = new Login.Result(); r.error = String.valueOf(e.getMessage()); }
+            final Login.Result res = r;
+            main.post(() -> { loginBusy = Math.max(0, loginBusy - 1); if (!destroyed) onLoginResult(res, auto); });
         });
     }
 
     private void onLoginResult(Login.Result r, boolean auto) {
         if (r.assertion != null) {
+            trnPending = true;
             send("|/trn " + r.username + ",0," + r.assertion);
             SharedPreferences.Editor e = prefs.edit().putString("name", r.username);
             if (r.sid != null && opt("staySignedIn", true)) e.putString("sid", r.sid);
@@ -947,8 +1014,18 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         lastFormat = fmt;
         prefs.edit().putString("lastFormat", fmt).apply(); // Home marks it "Last played"
         if (!named) {
+            // Reconnecting, or signing back in: one sign-in is already on its way, so wait for it instead of
+            // starting another (a second one for an account with a password fails, and several stack up).
+            boolean saved = prefs.contains("sid") || !prefs.getString("name", "").isEmpty();
+            if (loginBusy > 0 || trnPending || (challstr == null && saved)) {
+                pendingSearch = fmt;
+                pendingSearchAt = System.currentTimeMillis();
+                notice(challstr == null ? "Reconnecting. The search starts once you're signed in." : "Signing in. The search starts when that's done.");
+                return;
+            }
             if (challstr == null) { notice("Still connecting. The dot turns green when it's ready."); return; }
             pendingSearch = fmt;
+            pendingSearchAt = System.currentTimeMillis();
             hideKeyboard();
             String name = nameIn.getText().toString().trim();
             if (name.isEmpty()) name = "Lite" + (100000 + new Random().nextInt(900000));
