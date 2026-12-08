@@ -25,6 +25,11 @@ final class Battle {
         final LinkedHashMap<String, Integer> boosts = new LinkedHashMap<>();
         /** The stat Protosynthesis / Quark Drive is raising ("atk", "def", "spa", "spd", "spe"), or null. */
         String paradox;
+        /**
+         * Speed investments this battle's turn order has ruled out (Calc.speIdx: alignment lean × points);
+         * null = nothing learned yet. Only for opposing Pokémon.
+         */
+        boolean[] speOut;
 
         float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
 

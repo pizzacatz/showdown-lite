@@ -18,6 +18,17 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.72.0
+
+- The app learns Speed from the turn order. When one of your Pokémon and an opposing one use moves of the
+  same priority, the one that went first was at least as fast, so the opposing Pokémon's Speed range in the
+  Speed line and the order line narrows for the rest of the battle (the other way round in Trick Room).
+- Only Speed values the Pokémon can really have count: with the alignment on the sheet, each number of
+  Speed points gives one value, so a "?" becomes a firm "›" as soon as the remaining values are all on one side.
+- Turns that prove nothing are skipped: different priority, a switch, a Mega Evolution of yours that turn,
+  Prankster, Quick Claw, After You and the like, and an opposing item or ability the app has not seen.
+- Live battles only, and what was learned is lost if the app reconnects mid-battle.
+
 ## 0.71.1
 
 - Speed order and the Speed line place an opposing Pokémon better when the ladder has no usage data for it

@@ -403,6 +403,7 @@ final class RichLog implements Battle.Tap {
         }
         if (!called) {
             if (!my && d != null && um != null) movedFirst(user, um, d);
+            learnSpeed(user, um, d, my);
             addOrder(user);
             moved.add(uk);
         }
@@ -437,6 +438,75 @@ final class RichLog implements Battle.Tap {
             if (min > max) { int t = min; min = max; max = t; }
             if (fl.trickRoom ? mineS < min : mineS > max) tag("before " + Battle.shown(m, true), WARN);
         }
+    }
+
+    // Abilities, items and moves that change who moves when, apart from Speed: a turn order with one in it proves nothing
+    private static final Set<String> ORDER_ABILITIES = new HashSet<>(java.util.Arrays.asList(
+            "prankster", "galewings", "triage", "stall", "myceliummight", "quickdraw", "unburden", "slowstart"));
+    private static final Set<String> ORDER_ITEMS = new HashSet<>(java.util.Arrays.asList("quickclaw", "custapberry", "laggingtail", "fullincense"));
+    private static final Set<String> ORDER_MOVES = new HashSet<>(java.util.Arrays.asList(
+            "afteryou", "quash", "instruct", "round", "firepledge", "waterpledge", "grasspledge"));
+    private int noOrderTurn = -1;
+
+    /**
+     * Live battles: what this turn's order says about an opposing Pokémon's Speed. When one of yours and one of
+     * theirs use moves of the same priority, the one that went first was at least as fast (the other way round in
+     * Trick Room), so every Speed investment that contradicts that is struck out for the rest of the battle.
+     * Checked when the first of the two moves, with the field as it is then.
+     */
+    private void learnSpeed(String user, Battle.Mon um, Dex.Move d, boolean my) {
+        if (ORDER_MOVES.contains(mvId)) noOrderTurn = b.turn;
+        if (b.request == null || um == null || d == null || noOrderTurn == b.turn || b.formatId().contains("random")) return;
+        if ("grassyglide".equals(mvId)) return;
+        String mySide = "p2".equals(b.me) ? "p2" : "p1", other = my ? (mySide.equals("p1") ? "p2" : "p1") : mySide;
+        Battle.Side os = my ? b.foe() : b.mine();
+        for (int s = 0; s < b.activeCount; s++) {
+            Battle.Mon o = os.active[s];
+            if (o == null || o.fainted) continue;
+            String ident = other + (char) ('a' + s) + ": " + o.name, k = key(ident);
+            if (moved.contains(k) || switched.contains(k)) continue;
+            Dex.Move later = null;
+            for (int q = 1; q < 80; q++) { // its move later this turn
+                String n = peek(q);
+                if (n == null || n.equals("|") || n.startsWith("|turn|") || n.startsWith("|upkeep") || n.startsWith("|win|")) break;
+                String[] x = n.split("\\|", -1);
+                if (x.length > 3 && x[1].equals("move") && ORDER_MOVES.contains(Login.toId(x[3]))) return;
+                if (n.startsWith("|move|" + ident + "|")) {
+                    if (!n.contains("|[from]") && !Login.toId(x[3]).equals("grassyglide")) later = Dex.move(Login.toId(x[3]), champ());
+                    break;
+                }
+            }
+            if (later == null || later.prio != d.prio) continue;
+            try { narrowSpeed(my ? um : o, my ? o : um, !my); } catch (RuntimeException ignored) { }
+        }
+    }
+
+    /** Strikes out the Speed investments of an opposing Pokémon that this order (it moved first, or yours did) rules out. */
+    private void narrowSpeed(Battle.Mon mm, Battle.Mon fm, boolean foeFirst) {
+        Calc.Poke mp = poke(mm, true), fp = poke(fm, false);
+        Dex.Mon dm = Dex.mon(fm.species);
+        JSONObject r = req(mm);
+        if (mp == null || fp == null || dm == null || r == null) return;
+        if (!r.optString("details").split(",")[0].trim().equals(mm.species)) return; // changed forme this turn: the request has its old Speed
+        Battle.Shown sh = b.foe().shownFor(fm.species);
+        boolean abKnown = fm.ability != null || dm.abilities.length == 1 || (sh != null && !sh.ability.isEmpty());
+        if (!abKnown || !(fm.item != null || fp.itemKnown)) return; // an unseen Choice Scarf or Swift Swim would explain it as well
+        if (ORDER_ABILITIES.contains(mp.ability) || ORDER_ABILITIES.contains(fp.ability) || ORDER_ITEMS.contains(mp.item) || ORDER_ITEMS.contains(fp.item)) return;
+        Calc.Field fl = Calc.field(b, b.foe());
+        int mineS = Calc.speed(mp, fl, b.mine().conditions.contains("Tailwind"), mp.stats[5]);
+        boolean tw = b.foe().conditions.contains("Tailwind"), ch = champ(), faster = foeFirst != fl.trickRoom;
+        boolean[] out = fm.speOut == null ? new boolean[3 * 64] : fm.speOut.clone();
+        int left = 0;
+        for (int lean = 0; lean < 3; lean++) {
+            if (!Calc.leanOk(sh, lean)) continue;
+            for (int step = 0; step < Calc.speSteps(ch); step++) {
+                int i = Calc.speIdx(lean, step);
+                if (out[i]) continue;
+                int eff = Calc.speed(fp, fl, tw, Calc.speAt(dm, fm.level, ch, lean, step));
+                if (faster ? eff >= mineS : eff <= mineS) left++; else out[i] = true;
+            }
+        }
+        if (left > 0) fm.speOut = out; // nothing left = something the app doesn't model: keep what it had
     }
 
     /** The app's damage estimate for the move being resolved, against this target (opposite sides only). */

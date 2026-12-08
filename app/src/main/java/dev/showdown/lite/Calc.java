@@ -40,6 +40,7 @@ final class Calc {
         int speMin = -1, speMax = -1; // possible Speed range (opposing Pokémon: before boosts and items)
         boolean itemKnown;      // an opposing Pokémon's item is seen or on its team sheet, not guessed
         boolean scarfLikely;
+        boolean speLearned; // the range has been narrowed by this battle's turn order
 
         String[] effTypes() {
             if (tera != null && !tera.equals("Stellar")) return new String[]{tera};
@@ -139,12 +140,30 @@ final class Calc {
         return q;
     }
 
+    // ---- Speed an opposing Pokémon can have: its alignment's lean (0 lowers Speed, 1 neutral, 2 raises) × its points
+    static int speSteps(boolean champions) { return champions ? Team.SP_MAX + 1 : Team.EV_MAX / 4 + 1; }
+    static int speIdx(int lean, int step) { return lean * 64 + step; }
+    static int speAt(Dex.Mon dm, int level, boolean champions, int lean, int step) {
+        Team.Set s = new Team.Set();
+        s.level = level;
+        s.evs = new int[6];
+        s.evs[5] = champions ? step : step * 4;
+        s.nature = lean == 0 ? "Brave" : lean == 2 ? "Timid" : "Serious";
+        return Team.finalStats(dm.base, s, champions)[5];
+    }
+    /** Whether the sheet (when it gives the alignment) allows this lean. */
+    static boolean leanOk(Battle.Shown sh, int lean) {
+        if (sh == null || sh.nature.isEmpty()) return true;
+        int[] ns = Team.natureStats(sh.nature);
+        return lean == (ns[0] == 5 ? 2 : ns[1] == 5 ? 0 : 1);
+    }
+
     static Poke copy(Poke p) {
         Poke q = new Poke();
         q.species = p.species; q.item = p.item; q.ability = p.ability; q.status = p.status; q.tera = p.tera;
         q.types = p.types; q.level = p.level; q.stats = p.stats.clone(); q.hpFrac = p.hpFrac;
         q.boosts = new HashMap<>(p.boosts); q.paradox = p.paradox; q.weight = p.weight; q.assumed = p.assumed;
-        q.speMin = p.speMin; q.speMax = p.speMax; q.scarfLikely = p.scarfLikely; q.itemKnown = p.itemKnown;
+        q.speMin = p.speMin; q.speMax = p.speMax; q.speLearned = p.speLearned; q.scarfLikely = p.scarfLikely; q.itemKnown = p.itemKnown;
         return q;
     }
 
@@ -218,6 +237,22 @@ final class Calc {
         p.speMin = Team.finalStats(dm.base, lo, champions)[5];
         p.speMax = Team.finalStats(dm.base, hi, champions)[5];
         if (random) p.speMin = p.speMax = p.stats[5];
+        else if (m.speOut != null) {
+            // What the turn order so far has left possible: the range runs over those Speed values only
+            int min = Integer.MAX_VALUE, max = -1;
+            for (int lean = 0; lean < 3; lean++) {
+                if (!leanOk(sh, lean)) continue;
+                for (int step = 0; step < speSteps(champions); step++) {
+                    if (m.speOut[speIdx(lean, step)]) continue;
+                    int v = speAt(dm, m.level, champions, lean, step);
+                    min = Math.min(min, v); max = Math.max(max, v);
+                }
+            }
+            if (max >= 0) {
+                p.speMin = min; p.speMax = max; p.speLearned = true;
+                p.stats[5] = Math.max(min, Math.min(max, p.stats[5]));
+            }
+        }
 
         if (m.item != null) { p.item = Login.toId(m.item); p.itemKnown = true; }
         else if (sh != null) { p.item = Login.toId(sh.item); p.itemKnown = true; }

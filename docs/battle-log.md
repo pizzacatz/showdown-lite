@@ -66,7 +66,7 @@ Where the multiplier comes from:
 | Multiplier | `4×` `2×` `½×` `¼×` `0×` after the effectiveness sentence | Every hit that is not neutral. Green when it favours you, red when it does not. |
 | Protect in a row | `2nd in a row · 1 in 3` | Protect, Detect, Spiky Shield, King's Shield, Baneful Bunker, Burning Bulwark, Silk Trap, Obstruct or Endure used on the turn after one of them worked. Third in a row shows 1 in 9. |
 | Locked | `locked · Choice Scarf` | The user holds a Choice item that is known: yours, one on the open team sheet, or one revealed in battle. |
-| Moved first | `before Meowscarada` | **Live battles only.** An opposing Pokémon moved before one of yours at the same priority although the app's Speed figures say yours is faster (or slower, in Trick Room). Points at a Choice Scarf or unusual Speed. |
+| Moved first | `before Meowscarada` | **Live battles only.** An opposing Pokémon moved before one of yours at the same priority although the app's Speed figures say yours is faster (or slower, in Trick Room). Points at a Choice Scarf or unusual Speed. | The same turn order also narrows that Pokémon's Speed range above your moves for the rest of the battle.
 
 ### HP
 
