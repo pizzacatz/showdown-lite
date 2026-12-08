@@ -209,6 +209,29 @@ final class Battle {
 
     boolean isBestOf() { return bestOf > 1; }
 
+    // What turn order has shown about opposing Speed, kept while the app runs: per set (so games 2 and 3 of a
+    // best-of-three start with it) or per battle room (so a reconnect does too), then per species.
+    private static final java.util.HashMap<String, boolean[]> SPE_MEMO = new java.util.HashMap<>();
+    private String speKey(Mon m) {
+        String sp = m.species == null ? "" : m.species.toLowerCase(java.util.Locale.ROOT);
+        int mg = sp.indexOf("-mega");
+        return (bestOfRoom != null ? bestOfRoom : room) + "|" + Login.toId(mg > 0 ? sp.substring(0, mg) : sp);
+    }
+    /** Gives an opposing Pokémon what earlier games of this set (or this battle before a reconnect) learned about its Speed. */
+    void recallSpeed(Mon m) {
+        if (m == null || m.speOut != null) return;
+        boolean[] k;
+        synchronized (SPE_MEMO) { k = SPE_MEMO.get(speKey(m)); }
+        if (k != null) m.speOut = k.clone();
+    }
+    void rememberSpeed(Mon m) {
+        if (m == null || m.speOut == null) return;
+        synchronized (SPE_MEMO) {
+            if (SPE_MEMO.size() > 300) SPE_MEMO.clear();
+            SPE_MEMO.put(speKey(m), m.speOut.clone());
+        }
+    }
+
     /** Wins after this game (once it's over), {p1, p2}. */
     int[] wins() {
         int[] w = winsBefore.clone();

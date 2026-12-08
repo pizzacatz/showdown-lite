@@ -6424,6 +6424,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (m == null || m.fainted) continue;
             Battle.Shown sh = b.foe().shownFor(m.species);
             Calc.Poke fp;
+            b.recallSpeed(m);
             try { fp = Calc.foe(m, champ, random, sh); } catch (RuntimeException e) { fp = null; }
             rows.add(new String[]{"h", m.species});
             List<String> moves = new ArrayList<>(sh != null ? sh.moves : m.used);
@@ -6799,6 +6800,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             Calc.Poke[] foes = new Calc.Poke[battle.activeCount];
             for (int j = 0; j < foes.length; j++) {
                 Battle.Mon m = battle.foe().active[j];
+                battle.recallSpeed(m);
                 foes[j] = m == null || m.fainted ? null : Calc.foe(m, champ, random, battle.foe().shownFor(m.species));
             }
             calcAtk = p;

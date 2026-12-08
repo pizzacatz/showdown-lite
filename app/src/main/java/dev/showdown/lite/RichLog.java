@@ -186,6 +186,7 @@ final class RichLog implements Battle.Tap {
         try {
             if (my) { JSONObject r = req(m); return r == null ? null : Calc.mine(m, r); }
             String f = b.formatId();
+            b.recallSpeed(m);
             return Calc.foe(m, f.contains("champions"), f.contains("random"), b.foe().shownFor(m.species));
         } catch (RuntimeException e) { return null; }
     }
@@ -506,7 +507,7 @@ final class RichLog implements Battle.Tap {
                 if (faster ? eff >= mineS : eff <= mineS) left++; else out[i] = true;
             }
         }
-        if (left > 0) fm.speOut = out; // nothing left = something the app doesn't model: keep what it had
+        if (left > 0) { fm.speOut = out; b.rememberSpeed(fm); } // nothing left = something the app doesn't model: keep what it had
     }
 
     /** The app's damage estimate for the move being resolved, against this target (opposite sides only). */

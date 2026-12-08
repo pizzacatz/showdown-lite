@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.73.0
+
+- Speed learned from the turn order carries through a best-of-three: games 2 and 3 start with the ranges
+  the earlier games narrowed.
+- It also survives a reconnect in the middle of a battle. It is still lost when the app is closed.
+
 ## 0.72.0
 
 - The app learns Speed from the turn order. When one of your Pokémon and an opposing one use moves of the
