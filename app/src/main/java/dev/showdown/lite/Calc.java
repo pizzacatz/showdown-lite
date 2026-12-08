@@ -195,6 +195,17 @@ final class Calc {
             s.evs = new int[6];
             assumed.add("no usage data: no investment");
         }
+        // Speed points are the one thing the sheet leaves out. Its alignment says most of it: one that raises
+        // Speed goes with full Speed, one that lowers it with none. Without usage data, a fast Pokémon is taken
+        // as fully invested (the ladder's stats lag a new regulation by a month or more).
+        if (!random) {
+            int[] ns = sh != null && !sh.nature.isEmpty() ? Team.natureStats(sh.nature) : null;
+            int full = champions ? Team.SP_MAX : Team.EV_MAX, was = s.evs[5];
+            if (ns != null && ns[0] == 5 && ns[1] != 5) s.evs[5] = full;
+            else if (ns != null && ns[1] == 5 && ns[0] != 5) s.evs[5] = 0;
+            else if (u == null && dm.base[5] >= 80) s.evs[5] = full;
+            if (s.evs[5] != was) assumed.add(s.evs[5] == 0 ? "no Speed points (its alignment lowers Speed)" : "full Speed points");
+        }
         // A random battle's sets are built the mainline way even in Champions (84 EVs each, at the set's level)
         p.stats = Team.finalStats(dm.base, s, champions && !random);
         // Speed range: no investment and a lowering nature, up to full investment and a raising one

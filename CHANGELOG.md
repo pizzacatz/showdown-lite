@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.71.1
+
+- Speed order and the Speed line place an opposing Pokémon better when the ladder has no usage data for it
+  (Latios, new in Reg M-D, was placed as if it had no Speed points): a Pokémon with base Speed 80 or more
+  is now taken as fully invested in Speed.
+- The stat alignment on an open team sheet now sets the assumed Speed points: one that raises Speed means
+  full Speed, one that lowers it means none. The range beside the name is unchanged.
+
 ## 0.71.0
 
 - After a loss, the end-of-battle screen has a text box under the "Why did you lose?" tags. Tap it to
