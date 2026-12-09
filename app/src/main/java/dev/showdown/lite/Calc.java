@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * Covered: boosts, crits (always-crit moves), STAB with Tera and Adaptability, weather, terrains, screens,
  * spread moves, burn, the common damage items and abilities (and ability immunities), -ate abilities,
- * Tera Blast, Weather Ball, Knock Off, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
+ * Tera Blast, Weather Ball, Knock Off, Last Respects, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
  * moves, Eruption-style moves, Stored Power, multi-hit moves, Parental Bond, Toxic Boost / Flare Boost,
  * Protosynthesis / Quark Drive (once active) and the Ruin abilities of the Pokémon on the field. Not covered:
  * Helping Hand, Friend Guard and moves whose power depends on history.
@@ -53,6 +53,8 @@ final class Calc {
     static final class Field {
         String weather = "", terrain = "";
         boolean doubles, spread, trickRoom, gravity;
+        int allyFainted; // fainted Pokémon on the attacking side (Last Respects)
+        boolean crit; // what-if: every hit is a critical hit (the calcs after a battle)
         boolean champions; // Pokémon Champions rules (its move changes, Toxic Boost ×2)
         boolean reflect, lightScreen, veil; // on the defending side
         /** Ruin abilities on the field (tabletsofruin, vesselofruin, swordofruin, beadsofruin). */
@@ -286,6 +288,7 @@ final class Calc {
             if (fl.equals("Trick Room")) f.trickRoom = true;
             if (fl.equals("Gravity")) f.gravity = true;
         }
+        f.allyFainted = (defSide == b.mine() ? b.foe() : b.mine()).fainted();
         for (String c : defSide.conditions) {
             if (c.equals("Reflect")) f.reflect = true;
             if (c.equals("Light Screen")) f.lightScreen = true;
@@ -360,7 +363,7 @@ final class Calc {
         String aAb = a.ability;
         boolean mold = aAb.equals("moldbreaker") || aAb.equals("teravolt") || aAb.equals("turboblaze");
         String dAb = mold ? "" : d.ability;
-        boolean crit = m.flags.contains("k");
+        boolean crit = m.flags.contains("k") || f.crit;
         Result r = new Result();
         List<String> notes = new ArrayList<>();
 
@@ -434,6 +437,7 @@ final class Calc {
         if (bp <= 0) return null;
         // power that depends on the target or the user
         if (moveId.equals("knockoff") && !d.item.isEmpty() && Dex.megaStoneFor(d.item) == null) bp = bp * 3 / 2;
+        if (moveId.equals("lastrespects")) bp = 50 + 50 * Math.max(0, f.allyFainted - (a.hpFrac <= 0 ? 1 : 0)); // itself fainted (the calcs after a battle): not its own ally
         if (moveId.equals("facade") && !a.status.isEmpty() && !a.status.equals("slp")) bp *= 2;
         if ((moveId.equals("hex") || moveId.equals("infernalparade")) && !d.status.isEmpty()) bp *= 2;
         if (moveId.equals("venoshock") && (d.status.equals("psn") || d.status.equals("tox"))) bp *= 2;

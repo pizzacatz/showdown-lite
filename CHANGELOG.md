@@ -18,6 +18,17 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.74.0
+
+- **Damage calcs after a battle.** The end screen (and the screen between games of a set) has a
+  "Damage calcs" button. Pick any Pokémon you brought and any of theirs that showed up: it lists what each
+  of your moves does to it and each of its moves does to yours, with the field as it stood at the end and
+  everything learned about their set during the battle. A Pokémon that fainted is measured from full HP
+  ("2HKO"); one still standing from the HP it had left ("KO"). A "Critical hits" switch recounts everything
+  as critical hits. The Speed of the pair is under it.
+- **Last Respects** now counts your fainted Pokémon (50 more power for each). It was estimated at 50 power
+  before, in battle as well.
+
 ## 0.73.1
 
 - Tapping a format while the app is reconnecting or signing back in no longer starts a second sign-in.

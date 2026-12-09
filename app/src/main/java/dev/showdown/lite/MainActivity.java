@@ -5710,6 +5710,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     prompt((battle.winner == null ? "Game " + battle.game + " was a tie." : battle.winner.equals(username) ? "You won game " + battle.game + "!" : battle.winner + " won game " + battle.game + ".")
                             + "\nBest-of-" + battle.bestOf + " · " + score);
                     if (battle.request != null) renderSetControls();
+                    if (battle.request != null) controls.addView(Views.button(this, "Damage calcs", C_BTN, v -> showEndCalcs()), Views.full(44, 8));
                     controls.addView(Views.button(this, "Back to menu (the next game still opens)", C_BTN, v -> leaveBattle()), Views.full(50, 8));
                     return;
                 }
@@ -5836,6 +5837,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             View back = Views.button(this, "Back to menu", C_BTN, v -> leaveBattle());
             endRow(again, rematchBtn, 48);
             endRow(back, friendBtn, 44);
+            // The battle's numbers stay within reach: any of your Pokémon against any of theirs, as things stood at the end.
+            if (player && Dex.loaded()) controls.addView(Views.button(this, "Damage calcs", C_BTN, v -> showEndCalcs()), Views.full(44, 6));
             return;
         }
         if (req == null) { prompt("Waiting for the battle to start…"); return; }
@@ -6401,6 +6404,132 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** One row of the result screen: one or two buttons side by side. */
+    /**
+     * After a battle: what the moves of any Pokémon you brought would do to any of theirs that showed up, and
+     * theirs to yours, with the field as it stood when the battle ended (weather, terrain, screens, Trick Room,
+     * Tailwind) and everything learned about their sets on the way. A Pokémon that fainted is measured from
+     * full HP ("2HKO"); one still standing from the HP it had left ("KO"). "Critical hits" recounts all of it
+     * as critical hits.
+     */
+    private void showEndCalcs() {
+        Battle b = battle;
+        JSONObject sd = b == null || b.request == null ? null : b.request.optJSONObject("side");
+        JSONArray side = sd == null ? null : sd.optJSONArray("pokemon");
+        if (side == null || !Dex.loaded()) return;
+        String f = b.formatId();
+        boolean champ = f.contains("champions"), random = f.contains("random");
+        List<JSONObject> myReq = new ArrayList<>();
+        List<Battle.Mon> myMons = new ArrayList<>(), foes = new ArrayList<>();
+        List<String> myNames = new ArrayList<>(), foeNames = new ArrayList<>();
+        int[] sel = {0, 0};
+        boolean[] crit = {false};
+        for (int i = 0; i < side.length(); i++) {
+            JSONObject p = side.optJSONObject(i);
+            if (p == null) continue;
+            Battle.Mon me = b.mine().team.get(Battle.identName(p.optString("ident")));
+            if (me == null) continue;
+            myReq.add(p); myMons.add(me);
+            myNames.add(sheetSpecies(me.species)[0] + sheetSpecies(me.species)[1]);
+        }
+        for (Battle.Mon m : b.foe().team.values()) {
+            if (!m.seen || Dex.mon(m.species) == null) continue;
+            if (!m.fainted && (foes.isEmpty() || foes.get(sel[1]).fainted)) sel[1] = foes.size();
+            foes.add(m);
+            foeNames.add(sheetSpecies(m.species)[0] + sheetSpecies(m.species)[1]);
+        }
+        if (myMons.isEmpty() || foes.isEmpty()) { notice("Nothing to calculate: no Pokémon were seen in this battle."); return; }
+        for (int i = 0; i < myMons.size(); i++) if (!myMons.get(i).fainted) { sel[0] = i; break; }
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            box.removeAllViews();
+            box.addView(Emerald.label(this, "Your Pokémon"));
+            box.addView(chipRow(myNames, sel[0], ix -> { sel[0] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
+            box.addView(Emerald.label(this, "Their Pokémon"), Views.full(-2, 10));
+            box.addView(chipRow(foeNames, sel[1], ix -> { sel[1] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
+            box.addView(chipRow(java.util.Arrays.asList("Normal hits", "Critical hits"), crit[0] ? 1 : 0, ix -> { crit[0] = ix == 1; draw[0].run(); }, 10, 6), Views.full(-2, 10));
+            Battle.Mon me = myMons.get(sel[0]), fm = foes.get(sel[1]);
+            Battle.Shown sh = b.foe().shownFor(fm.species);
+            Calc.Poke mp = null, fp = null;
+            try {
+                mp = Calc.mine(me, myReq.get(sel[0]));
+                b.recallSpeed(fm);
+                fp = Calc.foe(fm, champ, random, sh);
+            } catch (RuntimeException ignored) { }
+            if (mp == null || fp == null) { box.addView(Emerald.dim(this, "No estimate for this pair.", 13), Views.full(-2, 10)); return; }
+            List<String> mine = new ArrayList<>(), theirs = new ArrayList<>(sh != null ? sh.moves : fm.used);
+            JSONArray mv = myReq.get(sel[0]).optJSONArray("moves");
+            if (mv != null) for (int i = 0; i < mv.length(); i++) mine.add(mv.optString(i));
+            endCalcRows(box, myNames.get(sel[0]) + " into " + foeNames.get(sel[1]), mine, mp, fp, fm, Calc.field(b, b.foe()), crit[0], champ);
+            endCalcRows(box, foeNames.get(sel[1]) + " into " + myNames.get(sel[0]), theirs, fp, mp, me, Calc.field(b, b.mine()), crit[0], champ);
+            // Speed, with the field as it ended
+            Calc.Field fl = Calc.field(b, b.foe());
+            boolean myTw = b.mine().conditions.contains("Tailwind"), foeTw = b.foe().conditions.contains("Tailwind");
+            int ms = Calc.speed(mp, fl, myTw, mp.stats[5]);
+            int lo = Calc.speed(fp, fl, foeTw, fp.speMin), hi = Calc.speed(fp, fl, foeTw, fp.speMax);
+            if (lo > hi) { int t = lo; lo = hi; hi = t; }
+            String order = ms > hi ? (fl.trickRoom ? "theirs moves first" : "yours moves first") : ms < lo ? (fl.trickRoom ? "yours moves first" : "theirs moves first") : "the order is not certain";
+            TextView spd = Views.text(this, "Speed " + ms + " against " + (lo == hi ? String.valueOf(lo) : lo + "–" + hi) + ": " + order + (fl.trickRoom ? " in Trick Room" : "") + ".", 13, Emerald.TTL, false);
+            box.addView(spd, Views.full(-2, 12));
+            List<String> on = new ArrayList<>();
+            if (!fl.weather.isEmpty()) on.add(fl.weather);
+            if (!fl.terrain.isEmpty()) on.add(fl.terrain + " terrain");
+            if (fl.trickRoom) on.add("Trick Room");
+            for (String c : b.mine().conditions) if (c.equals("Reflect") || c.equals("Light Screen") || c.equals("Aurora Veil") || c.equals("Tailwind")) on.add("your " + c);
+            for (String c : b.foe().conditions) if (c.equals("Reflect") || c.equals("Light Screen") || c.equals("Aurora Veil") || c.equals("Tailwind")) on.add("their " + c);
+            TextView note = Views.text(this, "Estimates, as during the battle. Field at the end: " + (on.isEmpty() ? "nothing active" : String.join(", ", on))
+                    + ". Stat changes count only for Pokémon still on the field.", 12, Emerald.DIM, false);
+            box.addView(note, Views.full(-2, 6));
+        };
+        draw[0].run();
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new Sheet(this).setTitle("Damage calcs").setView(sv).setNegativeButton("Close", null).show();
+    }
+
+    /** One direction of the calcs after a battle: a heading with the target's HP, then a row per move. */
+    private void endCalcRows(LinearLayout box, String title, List<String> moves, Calc.Poke atk, Calc.Poke def, Battle.Mon target, Calc.Field fl, boolean crit, boolean champ) {
+        boolean down = target.fainted || target.hp <= 0;
+        int left = Math.max(1, Math.round(target.frac() * 100));
+        TextView h = Views.text(this, title, 14, Emerald.TTL, true);
+        h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
+        box.addView(h, Views.full(-2, 14));
+        box.addView(Emerald.dim(this, down ? "The target fainted, so hits are counted from full HP" : "The target ended with " + left + "% HP", 12), Views.full(-2, 1));
+        if (moves.isEmpty()) { box.addView(Emerald.dim(this, "No move seen", 13), Views.full(-2, 4)); return; }
+        fl.crit = crit;
+        for (String raw : moves) {
+            String id = Login.toId(raw);
+            Dex.Move dm = Dex.move(id, champ);
+            String val = "–", tail = "";
+            if (dm != null && dm.cat != '-') try {
+                fl.spread = fl.doubles && ("allAdjacentFoes".equals(dm.target) || "allAdjacent".equals(dm.target));
+                Calc.Result r = Calc.damage(atk, def, id, fl);
+                if (r != null) { val = r.pct(); tail = r.immune ? "" : down ? r.hitsToKo() : r.ko(target.frac()); }
+            } catch (RuntimeException ignored) { }
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView t = Views.text(this, sheetName(raw, 2), 13, 0xFFFFFFFF, true);
+            t.setSingleLine(); t.setEllipsize(TextUtils.TruncateAt.END);
+            t.setGravity(Gravity.CENTER_VERTICAL);
+            t.setPadding(dp(8), 0, dp(6), 0);
+            t.setBackground(Views.round(dm == null || dm.type == null || dm.type.isEmpty() ? C_BTN : Views.darken(Dex.typeColor(dm.type), 0.78f), 6));
+            row.addView(t, new LinearLayout.LayoutParams(0, dp(26), 1.2f));
+            boolean none = val.equals("–") || val.equals("immune");
+            TextView v = Views.text(this, val, 13, none ? Emerald.DIM : Emerald.TTL, !none);
+            v.setSingleLine(); v.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams vp = new LinearLayout.LayoutParams(0, dp(26), 0.9f);
+            vp.leftMargin = dp(6);
+            row.addView(v, vp);
+            boolean ko = tail.equals("KO") || tail.equals("OHKO");
+            TextView k = Views.text(this, tail, 13, ko ? Emerald.ERR : Emerald.TTL, ko);
+            k.setSingleLine(); k.setEllipsize(TextUtils.TruncateAt.END);
+            k.setGravity(Gravity.CENTER_VERTICAL);
+            row.addView(k, new LinearLayout.LayoutParams(0, dp(26), 0.9f));
+            box.addView(row, Views.full(-2, 4));
+        }
+    }
+
     private void endRow(View a, View b, int heightDp) {
         if (a == null && b == null) return;
         LinearLayout row = new LinearLayout(this);
