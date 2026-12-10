@@ -16,7 +16,7 @@ import java.util.Map;
  *
  * Covered: boosts, crits (always-crit moves), STAB with Tera and Adaptability, weather, terrains, screens,
  * spread moves, burn, the common damage items and abilities (and ability immunities), -ate abilities,
- * Tera Blast, Weather Ball, Knock Off, Last Respects, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
+ * Tera Blast, Weather Ball, Knock Off, Last Respects, Liquid Voice, Supreme Overlord, Facade, Hex, Acrobatics, Body Press, Foul Play, Psyshock, weight-based
  * moves, Eruption-style moves, Stored Power, multi-hit moves, Parental Bond, Toxic Boost / Flare Boost,
  * Protosynthesis / Quark Drive (once active) and the Ruin abilities of the Pokémon on the field. Not covered:
  * Helping Hand, Friend Guard and moves whose power depends on history.
@@ -160,6 +160,23 @@ final class Calc {
         return lean == (ns[0] == 5 ? 2 : ns[1] == 5 ? 0 : 1);
     }
 
+    /** A stat other than Speed at one investment (damage seen narrows these): lean 0 lowered, 1 neutral, 2 raised by the alignment. */
+    static int statAt(Dex.Mon dm, int level, boolean champions, int stat, int lean, int step) {
+        Team.Set s = new Team.Set();
+        s.level = level;
+        s.evs = new int[6];
+        s.evs[stat] = champions ? step : step * 4;
+        s.nature = "Serious";
+        int v = Team.finalStats(dm.base, s, champions)[stat];
+        return stat == 0 || lean == 1 ? v : lean == 2 ? v * 11 / 10 : v * 9 / 10;
+    }
+    static boolean leanOk(Battle.Shown sh, int stat, int lean) {
+        if (stat == 0) return lean == 1;
+        if (sh == null || sh.nature.isEmpty()) return true;
+        int[] ns = Team.natureStats(sh.nature);
+        return lean == (ns[0] == stat && ns[1] != stat ? 2 : ns[1] == stat && ns[0] != stat ? 0 : 1);
+    }
+
     static Poke copy(Poke p) {
         Poke q = new Poke();
         q.species = p.species; q.item = p.item; q.ability = p.ability; q.status = p.status; q.tera = p.tera;
@@ -254,6 +271,27 @@ final class Calc {
                 p.speMin = min; p.speMax = max; p.speLearned = true;
                 p.stats[5] = Math.max(min, Math.min(max, p.stats[5]));
             }
+        }
+
+        // HP, attack and defence stats: damage seen this battle has ruled some investments out; the assumed
+        // value moves to the nearest one still possible
+        if (!random && m.statOut != null) {
+            boolean moved = false;
+            for (int i = 0; i < 5; i++) {
+                boolean[] out = m.statOut[i];
+                if (out == null) continue;
+                int min = Integer.MAX_VALUE, max = -1;
+                for (int lean = 0; lean < 3; lean++) {
+                    if (!leanOk(sh, i, lean)) continue;
+                    for (int step = 0; step < speSteps(champions); step++) {
+                        if (out[speIdx(lean, step)]) continue;
+                        int v = statAt(dm, m.level, champions, i, lean, step);
+                        min = Math.min(min, v); max = Math.max(max, v);
+                    }
+                }
+                if (max >= 0 && (p.stats[i] < min || p.stats[i] > max)) { p.stats[i] = Math.max(min, Math.min(max, p.stats[i])); moved = true; }
+            }
+            if (moved) assumed.add("stats corrected from damage seen");
         }
 
         if (m.item != null) { p.item = Login.toId(m.item); p.itemKnown = true; }
@@ -384,10 +422,11 @@ final class Calc {
         boolean ate = false;
         if (type.equals("Normal")) {
             String t = aAb.equals("pixilate") ? "Fairy" : aAb.equals("aerilate") ? "Flying" : aAb.equals("refrigerate") ? "Ice"
-                    : aAb.equals("galvanize") ? "Electric" : null;
+                    : aAb.equals("galvanize") ? "Electric" : aAb.equals("dragonize") ? "Dragon" : null;
             if (t != null) { type = t; ate = true; }
         }
         if (aAb.equals("normalize")) type = "Normal";
+        if (aAb.equals("liquidvoice") && m.flags.contains("d")) type = "Water"; // sound moves become Water (no power bonus)
         r.type = type;
 
         // variable power
@@ -506,6 +545,7 @@ final class Calc {
                 || (aAb.equals("overgrow") && type.equals("Grass")) || (aAb.equals("swarm") && type.equals("Bug")))) am = chain(am, 6144);
         if (aAb.equals("transistor") && type.equals("Electric")) am = chain(am, 5325);
         if (aAb.equals("dragonsmaw") && type.equals("Dragon")) am = chain(am, 6144);
+        if (aAb.equals("firemane") && type.equals("Fire")) am = chain(am, 6144);
         if (aAb.equals("rockypayload") && type.equals("Rock")) am = chain(am, 6144);
         if (aAb.equals("steelworker") && type.equals("Steel")) am = chain(am, 6144);
         if (aAb.equals("waterbubble") && type.equals("Water")) am = chain(am, 8192);
@@ -536,6 +576,7 @@ final class Calc {
         int bm = 4096;
         if (aAb.equals("technician") && bp <= 60) bm = chain(bm, 6144);
         if (ate) bm = chain(bm, 4915);
+        if (aAb.equals("supremeoverlord")) bm = chain(bm, new int[]{4096, 4506, 4915, 5325, 5734, 6144}[Math.max(0, Math.min(5, f.allyFainted - (a.hpFrac <= 0 ? 1 : 0)))]);
         if (aAb.equals("toughclaws") && m.flags.contains("c")) bm = chain(bm, 5325);
         if (aAb.equals("toxicboost") && physical && (a.status.equals("psn") || a.status.equals("tox"))) bm = chain(bm, f.champions ? 8192 : 6144); // ×2 in Champions
         if (aAb.equals("flareboost") && !physical && a.status.equals("brn")) bm = chain(bm, 6144);
@@ -574,6 +615,7 @@ final class Calc {
         if (screen) fm = chain(fm, f.doubles ? 2732 : 2048);
         if ((dAb.equals("multiscale") || dAb.equals("shadowshield")) && d.hpFrac >= 1f) fm = chain(fm, 2048);
         if (dAb.equals("fluffy") && m.flags.contains("c")) fm = chain(fm, 2048);
+        if (dAb.equals("auraguard") && m.flags.contains("c")) fm = chain(fm, 2048);
         if (dAb.equals("fluffy") && type.equals("Fire")) fm = chain(fm, 8192);
         if (dAb.equals("icescales") && !physical) fm = chain(fm, 2048);
         if (dAb.equals("punkrock") && m.flags.contains("d")) fm = chain(fm, 2048);

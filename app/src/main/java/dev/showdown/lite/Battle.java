@@ -30,6 +30,8 @@ final class Battle {
          * null = nothing learned yet. Only for opposing Pokémon.
          */
         boolean[] speOut;
+        /** The same for HP, Attack, Defense, Sp. Atk and Sp. Def (index 0–4), from damage dealt and taken; a stat's entry is null until something is learned. */
+        boolean[][] statOut;
 
         float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
 
@@ -219,10 +221,30 @@ final class Battle {
     }
     /** Gives an opposing Pokémon what earlier games of this set (or this battle before a reconnect) learned about its Speed. */
     void recallSpeed(Mon m) {
-        if (m == null || m.speOut != null) return;
+        if (m == null) return;
+        if (m.speOut != null) { recallStats(m); return; }
         boolean[] k;
         synchronized (SPE_MEMO) { k = SPE_MEMO.get(speKey(m)); }
         if (k != null) m.speOut = k.clone();
+        recallStats(m);
+    }
+    private static final java.util.HashMap<String, boolean[][]> STAT_MEMO = new java.util.HashMap<>();
+    private void recallStats(Mon m) {
+        if (m.statOut != null) return;
+        boolean[][] k;
+        synchronized (STAT_MEMO) { k = STAT_MEMO.get(speKey(m)); }
+        if (k == null) return;
+        m.statOut = new boolean[5][];
+        for (int i = 0; i < 5; i++) if (k[i] != null) m.statOut[i] = k[i].clone();
+    }
+    void rememberStats(Mon m) {
+        if (m == null || m.statOut == null) return;
+        boolean[][] c = new boolean[5][];
+        for (int i = 0; i < 5; i++) if (m.statOut[i] != null) c[i] = m.statOut[i].clone();
+        synchronized (STAT_MEMO) {
+            if (STAT_MEMO.size() > 300) STAT_MEMO.clear();
+            STAT_MEMO.put(speKey(m), c);
+        }
     }
     void rememberSpeed(Mon m) {
         if (m == null || m.speOut == null) return;

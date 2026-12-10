@@ -103,6 +103,8 @@ final class RichLog implements Battle.Tap {
     private int blockSide = -1; private boolean minorSeen, abilityChain;
     // the move being resolved
     private String mvUser, mvId; private Dex.Move mvDex; private boolean mvSpread, mvStruck;
+    private boolean mvDirty;                                  // something came between the move and its damage (a berry, Substitute, a forme change…)
+    private final Set<String> helped = new HashSet<>();       // Pokémon under Helping Hand this turn
     private final Set<String> mvCrit = new HashSet<>();
     // across turns
     private final Map<String, int[]> stall = new HashMap<>(); // mon -> {times in a row, turn}
@@ -255,6 +257,9 @@ final class RichLog implements Battle.Tap {
             Battle.Mon om = owner == null ? null : mon(owner);
             if (from.startsWith("ability:") && om != null && !mine(owner) && noSheet && om.ability == null) wasNewAbility = true;
         }
+        if (cmd.equals("-enditem") || cmd.equals("-activate") || cmd.equals("-start") || cmd.equals("-end") || cmd.equals("-formechange")
+                || cmd.equals("-transform") || cmd.equals("-block") || cmd.equals("-fieldactivate") || cmd.equals("-item")) mvDirty = true;
+        if (cmd.equals("-singleturn") && a.length > 3 && a[3].contains("Helping Hand") && isIdent(a[2])) helped.add(key(a[2]));
         switch (cmd) {
             case "move": preMove(a); break;
             case "cant": {
@@ -285,6 +290,8 @@ final class RichLog implements Battle.Tap {
                 Battle.Mon m = mon(a[2]);
                 if (m == null) break;
                 hpBefore = m.frac();
+                if (from == null && mvUser != null && mvDex != null && mvDex.multihit.isEmpty() && !mvDirty && a.length > 3)
+                    try { narrowStats(a, m); } catch (RuntimeException ignored) { }
                 if (from == null && mvUser != null && mvDex != null) {
                     if (!mvCrit.contains(a[2]) && mvDex.multihit.isEmpty()) expected = estimate(mvUser, a[2]);
                     if (!mine(a[2])) rangeBefore = inRange(m);
@@ -355,7 +362,7 @@ final class RichLog implements Battle.Tap {
         startBlock(user);
         String sp = kw(a, "[spread]");
         mvUser = user; mvId = Login.toId(name); mvDex = d; mvSpread = (sp != null && sp.contains(",")) || spreadNow(user, d); mvStruck = false;
-        mvCrit.clear();
+        mvCrit.clear(); mvDirty = false;
         cur.icon = um == null ? null : um.species;
         names2(cur.iconAt, user, um);
         if (!my && um != null && b.foe().sheet.isEmpty() && !um.used.contains(name) && !called) cur.moveNew = true;
@@ -511,6 +518,127 @@ final class RichLog implements Battle.Tap {
     }
 
     /** The app's damage estimate for the move being resolved, against this target (opposite sides only). */
+    /** Abilities that change damage in ways the estimate does not follow: a hit by or on one of these teaches nothing. */
+    private static final Set<String> DMG_RISKY = new HashSet<>(java.util.Arrays.asList(
+            "sheerforce", "analytic", "reckless", "rivalry", "merciless", "parentalbond", "protean", "libero", "flashfire", "stakeout",
+            "neuroforce", "electromorphosis", "windpower", "defeatist", "slowstart", "stancechange", "zenmode", "piercingdrill", "unseenfist",
+            "prismarmor", "terashell", "disguise", "iceface", "wonderguard", "illusion", "colorchange", "mimicry", "forecast", "plus", "minus"));
+    /** The same for an ability anywhere on the field. */
+    private static final Set<String> DMG_FIELD = new HashSet<>(java.util.Arrays.asList(
+            "friendguard", "powerspot", "battery", "flowergift", "fairyaura", "darkaura", "aurabreak", "steelyspirit", "neutralizinggas",
+            "cloudnine", "airlock", "telepathy"));
+
+    /** A Pokémon's ability as far as it is known (yours from the request; theirs once shown, else the sheet's, else its only one), or null. */
+    private String abilityOf(Battle.Mon m, boolean my) {
+        if (m == null) return null;
+        if (my) { JSONObject r = req(m); return r == null ? null : Login.toId(r.optString("ability", r.optString("baseAbility", ""))); }
+        if (m.ability != null) return Login.toId(m.ability);
+        Battle.Shown sh = b.foe().shownFor(m.species);
+        if (sh != null && sh.species.equals(m.species) && !sh.ability.isEmpty()) return Login.toId(sh.ability);
+        Dex.Mon dm = Dex.mon(m.species);
+        return dm != null && dm.abilities.length == 1 ? Login.toId(dm.abilities[0]) : null;
+    }
+
+    /**
+     * What a hit says about the other side's stat points. A hit you take is exact (your HP is known to the
+     * point), so every Attack or Sp. Atk investment whose sixteen damage rolls can't give that number is
+     * ruled out. A hit you land is seen in whole percent of their HP, so it rules out pairs of HP and
+     * Defense (or Sp. Def) investment, with room for the rounding. Nothing is learned when the estimate may
+     * be missing something: an unknown item or ability, one the estimate does not follow, Helping Hand, a
+     * berry or Substitute in the way, a multi-hit move, a hit survived on 1 HP.
+     */
+    private void narrowStats(String[] a, Battle.Mon tm) {
+        boolean tMy = mine(a[2]);
+        Battle.Mon um = mon(mvUser);
+        String f = b.formatId();
+        if (um == null || mine(mvUser) == tMy || f.contains("random") || !Dex.loaded() || helped.contains(key(mvUser))) return;
+        if (mvDex.cat != 'P' && mvDex.cat != 'S') return;
+        Battle.Mon fm = tMy ? um : tm, mm = tMy ? tm : um;
+        Battle.Shown sh = b.foe().shownFor(fm.species);
+        if (fm.item == null && sh == null) return;
+        String fa = abilityOf(fm, false), ma = abilityOf(mm, true);
+        if (fa == null || ma == null || DMG_RISKY.contains(fa) || DMG_RISKY.contains(ma)) return;
+        for (int side = 0; side < 2; side++)
+            for (Battle.Mon o : (side == 0 ? b.mine() : b.foe()).active) {
+                if (o == null || o.fainted) continue;
+                String oa = abilityOf(o, side == 0);
+                if (oa == null || DMG_FIELD.contains(oa)) return;
+            }
+        Calc.Poke mp = poke(mm, true), fp = poke(fm, false);
+        Dex.Mon dm = Dex.mon(fm.species);
+        if (mp == null || fp == null || dm == null) return;
+        String cond = a[3];
+        boolean fnt = cond.endsWith(" fnt") || cond.startsWith("0 ");
+        int nh = fnt ? 0 : Integer.parseInt(cond.split("[/ ]")[0]);
+        if (!fnt && Integer.parseInt(cond.split("[/ ]")[1]) != tm.maxhp) return; // not on the scale this Pokémon's HP is kept in
+        boolean ch = champ();
+        int steps = Calc.speSteps(ch);
+        Calc.Field fl = Calc.field(b, tMy ? b.mine() : b.foe());
+        fl.spread = mvSpread;
+        fl.crit = mvCrit.contains(a[2]);
+        boolean[][] so = fm.statOut == null ? new boolean[5][] : fm.statOut;
+        if (tMy) {
+            int stat = mvDex.cat == 'P' ? 1 : 3, dealt = tm.hp - nh;
+            if (tm.maxhp == 100 || dealt <= 0 || (!fnt && nh <= 1)) return;
+            boolean[] nw = so[stat] == null ? new boolean[3 * 64] : so[stat].clone();
+            int left = 0, cut = 0;
+            for (int lean = 0; lean < 3; lean++) {
+                if (!Calc.leanOk(sh, stat, lean)) continue;
+                for (int step = 0; step < steps; step++) {
+                    int i = Calc.speIdx(lean, step);
+                    if (nw[i]) continue;
+                    Calc.Poke c = Calc.copy(fp);
+                    c.stats[stat] = Calc.statAt(dm, fm.level, ch, stat, lean, step);
+                    Calc.Result r = Calc.damage(c, mp, mvId, fl);
+                    if (r == null || r.immune || r.max <= 0) return;
+                    if (fnt ? r.max >= dealt : r.min <= dealt && dealt <= r.max) left++; else { nw[i] = true; cut++; }
+                }
+            }
+            if (left == 0 || cut == 0) return;
+            so[stat] = nw;
+        } else {
+            boolean onDef = mvDex.cat == 'P' || mvId.equals("psyshock") || mvId.equals("psystrike") || mvId.equals("secretsword");
+            int stat = onDef ? 2 : 4, pb = tm.hp, pa = nh;
+            if (tm.maxhp != 100 || pb - pa <= 0 || (!fnt && pa <= 1)) return;
+            // the damage range for each Defense investment still possible
+            int[] idx = new int[3 * 64], lo = new int[3 * 64], hi = new int[3 * 64];
+            int n = 0;
+            for (int lean = 0; lean < 3; lean++) {
+                if (!Calc.leanOk(sh, stat, lean)) continue;
+                for (int step = 0; step < steps; step++) {
+                    int i = Calc.speIdx(lean, step);
+                    if (so[stat] != null && so[stat][i]) continue;
+                    Calc.Poke c = Calc.copy(fp);
+                    c.stats[stat] = Calc.statAt(dm, fm.level, ch, stat, lean, step);
+                    Calc.Result r = Calc.damage(mp, c, mvId, fl);
+                    if (r == null || r.immune || r.max <= 0) return;
+                    idx[n] = i; lo[n] = r.min; hi[n] = r.max; n++;
+                }
+            }
+            boolean[] defOk = new boolean[n], hpOut = so[0] == null ? new boolean[3 * 64] : so[0].clone();
+            int slack = pb == 100 ? 1 : 2, hpLeft = 0, cut = 0;
+            for (int step = 0; step < steps; step++) {
+                int hi0 = Calc.speIdx(1, step);
+                if (hpOut[hi0]) continue;
+                int hp = Calc.statAt(dm, fm.level, ch, 0, 1, step);
+                double dLo = (pb - pa - slack) * hp / 100.0, dHi = (pb - pa + slack) * hp / 100.0;
+                boolean any = false;
+                for (int k = 0; k < n; k++) {
+                    boolean ok = fnt ? hi[k] >= (pb - 1) * hp / 100.0 : hi[k] >= dLo && lo[k] <= dHi;
+                    if (ok) { defOk[k] = true; any = true; }
+                }
+                if (any) hpLeft++; else { hpOut[hi0] = true; cut++; }
+            }
+            boolean[] nw = so[stat] == null ? new boolean[3 * 64] : so[stat].clone();
+            int defLeft = 0;
+            for (int k = 0; k < n; k++) if (defOk[k]) defLeft++; else { nw[idx[k]] = true; cut++; }
+            if (hpLeft == 0 || defLeft == 0 || cut == 0) return;
+            so[0] = hpOut; so[stat] = nw;
+        }
+        fm.statOut = so;
+        b.rememberStats(fm);
+    }
+
     private Calc.Result estimate(String user, String tgt) {
         Battle.Mon u = mon(user), t = mon(tgt);
         boolean um = mine(user), tm = mine(tgt);
@@ -642,7 +770,7 @@ final class RichLog implements Battle.Tap {
             }
             case "turn": {
                 phase = 0; dividerPending = false; timingPending = false; orderDone = false; took = -1;
-                order.clear(); moved.clear(); switched.clear(); lastHit.clear();
+                order.clear(); moved.clear(); switched.clear(); lastHit.clear(); helped.clear();
                 java.util.Arrays.fill(chosen, null);
                 blockSide = -1; mvUser = null; mvDex = null;
                 cur.field = b.fieldSummary();

@@ -6422,7 +6422,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<Battle.Mon> myMons = new ArrayList<>(), foes = new ArrayList<>();
         List<String> myNames = new ArrayList<>(), foeNames = new ArrayList<>();
         int[] sel = {0, 0};
-        boolean[] crit = {false};
+        boolean[] crit = {false}, open = {false};
+        // The field, as it ended; every part of it can be changed in the sheet
+        Calc.Field f0 = Calc.field(b, b.foe()), f1 = Calc.field(b, b.mine());
+        String[] WX = {"", "sun", "rain", "sand", "snow"}, TR = {"", "electric", "grassy", "psychic", "misty"};
+        String[] fld = {f0.weather, f0.terrain};
+        // Trick Room; your Tailwind, Reflect, Light Screen; their Tailwind, Reflect, Light Screen
+        boolean[] on = {f0.trickRoom, b.mine().conditions.contains("Tailwind"), f1.reflect || f1.veil, f1.lightScreen || f1.veil,
+                b.foe().conditions.contains("Tailwind"), f0.reflect || f0.veil, f0.lightScreen || f0.veil};
         for (int i = 0; i < side.length(); i++) {
             JSONObject p = side.optJSONObject(i);
             if (p == null) continue;
@@ -6449,6 +6456,40 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             box.addView(Emerald.label(this, "Their Pokémon"), Views.full(-2, 10));
             box.addView(chipRow(foeNames, sel[1], ix -> { sel[1] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
             box.addView(chipRow(java.util.Arrays.asList("Normal hits", "Critical hits"), crit[0] ? 1 : 0, ix -> { crit[0] = ix == 1; draw[0].run(); }, 10, 6), Views.full(-2, 10));
+            // The field: one line saying what is active, opened to change any of it
+            List<String> act = new ArrayList<>();
+            if (!fld[0].isEmpty()) act.add(fld[0]);
+            if (!fld[1].isEmpty()) act.add(fld[1] + " terrain");
+            String[] ON = {"Trick Room", "your Tailwind", "your Reflect", "your Light Screen", "their Tailwind", "their Reflect", "their Light Screen"};
+            for (int i = 0; i < on.length; i++) if (on[i]) act.add(ON[i]);
+            LinearLayout fr = Emerald.hrow(this);
+            TextView ft = Views.text(this, "Field: " + (act.isEmpty() ? "nothing active" : String.join(", ", act)), 13, Emerald.TTL, false);
+            fr.addView(ft, new LinearLayout.LayoutParams(0, -2, 1));
+            View chg = chipRow(java.util.Collections.singletonList(open[0] ? "Done" : "Change"), -1, ix -> { open[0] = !open[0]; draw[0].run(); }, 10, 6);
+            LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
+            cp.leftMargin = dp(8);
+            fr.addView(chg, cp);
+            box.addView(fr, Views.full(-2, 10));
+            if (open[0]) {
+                int wi = java.util.Arrays.asList(WX).indexOf(fld[0]), ti = java.util.Arrays.asList(TR).indexOf(fld[1]);
+                // a second tap on the weather or terrain that is on turns it off
+                box.addView(chipRow(java.util.Arrays.asList("Sun", "Rain", "Sand", "Snow"), wi - 1, ix -> { fld[0] = ix == wi - 1 ? "" : WX[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
+                box.addView(chipRow(java.util.Arrays.asList("Electric", "Grassy", "Psychic", "Misty"), ti - 1, ix -> { fld[1] = ix == ti - 1 ? "" : TR[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
+                String[][] rows = {{"Trick Room"}, {"Yours:", "Tailwind", "Reflect", "Light Screen"}, {"Theirs:", "Tailwind", "Reflect", "Light Screen"}};
+                int[] first = {0, 1, 4};
+                for (int r = 0; r < rows.length; r++) {
+                    LinearLayout row = Emerald.hrow(this);
+                    int k = first[r];
+                    for (String name : rows[r]) {
+                        if (name.endsWith(":")) { row.addView(Views.text(this, name, 13, Emerald.DIM, false), new LinearLayout.LayoutParams(dp(52), -2)); continue; }
+                        int ix = k++;
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
+                        if (row.getChildCount() > 0 && ix != first[r]) lp.leftMargin = dp(6);
+                        row.addView(chipRow(java.util.Collections.singletonList(name), on[ix] ? 0 : -1, z -> { on[ix] = !on[ix]; draw[0].run(); }, 10, 6), lp);
+                    }
+                    box.addView(row, Views.full(-2, 6));
+                }
+            }
             Battle.Mon me = myMons.get(sel[0]), fm = foes.get(sel[1]);
             Battle.Shown sh = b.foe().shownFor(fm.species);
             Calc.Poke mp = null, fp = null;
@@ -6461,29 +6502,28 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             List<String> mine = new ArrayList<>(), theirs = new ArrayList<>(sh != null ? sh.moves : fm.used);
             JSONArray mv = myReq.get(sel[0]).optJSONArray("moves");
             if (mv != null) for (int i = 0; i < mv.length(); i++) mine.add(mv.optString(i));
-            endCalcRows(box, myNames.get(sel[0]) + " into " + foeNames.get(sel[1]), mine, mp, fp, fm, Calc.field(b, b.foe()), crit[0], champ);
-            endCalcRows(box, foeNames.get(sel[1]) + " into " + myNames.get(sel[0]), theirs, fp, mp, me, Calc.field(b, b.mine()), crit[0], champ);
-            // Speed, with the field as it ended
-            Calc.Field fl = Calc.field(b, b.foe());
-            boolean myTw = b.mine().conditions.contains("Tailwind"), foeTw = b.foe().conditions.contains("Tailwind");
+            Calc.Field fl = Calc.field(b, b.foe()), flMe = Calc.field(b, b.mine());
+            for (Calc.Field x : new Calc.Field[]{fl, flMe}) { x.weather = fld[0]; x.terrain = fld[1]; x.trickRoom = on[0]; x.veil = false; }
+            fl.reflect = on[5]; fl.lightScreen = on[6];
+            flMe.reflect = on[2]; flMe.lightScreen = on[3];
+            endCalcRows(box, myNames.get(sel[0]) + " into " + foeNames.get(sel[1]), mine, mp, fp, fm, fl, crit[0], champ);
+            endCalcRows(box, foeNames.get(sel[1]) + " into " + myNames.get(sel[0]), theirs, fp, mp, me, flMe, crit[0], champ);
+            // Speed, on the same field
+            boolean myTw = on[1], foeTw = on[4];
             int ms = Calc.speed(mp, fl, myTw, mp.stats[5]);
             int lo = Calc.speed(fp, fl, foeTw, fp.speMin), hi = Calc.speed(fp, fl, foeTw, fp.speMax);
             if (lo > hi) { int t = lo; lo = hi; hi = t; }
             String order = ms > hi ? (fl.trickRoom ? "theirs moves first" : "yours moves first") : ms < lo ? (fl.trickRoom ? "yours moves first" : "theirs moves first") : "the order is not certain";
             TextView spd = Views.text(this, "Speed " + ms + " against " + (lo == hi ? String.valueOf(lo) : lo + "–" + hi) + ": " + order + (fl.trickRoom ? " in Trick Room" : "") + ".", 13, Emerald.TTL, false);
             box.addView(spd, Views.full(-2, 12));
-            List<String> on = new ArrayList<>();
-            if (!fl.weather.isEmpty()) on.add(fl.weather);
-            if (!fl.terrain.isEmpty()) on.add(fl.terrain + " terrain");
-            if (fl.trickRoom) on.add("Trick Room");
-            for (String c : b.mine().conditions) if (c.equals("Reflect") || c.equals("Light Screen") || c.equals("Aurora Veil") || c.equals("Tailwind")) on.add("your " + c);
-            for (String c : b.foe().conditions) if (c.equals("Reflect") || c.equals("Light Screen") || c.equals("Aurora Veil") || c.equals("Tailwind")) on.add("their " + c);
-            TextView note = Views.text(this, "Estimates, as during the battle. Field at the end: " + (on.isEmpty() ? "nothing active" : String.join(", ", on))
-                    + ". Stat changes count only for Pokémon still on the field.", 12, Emerald.DIM, false);
+            TextView note = Views.text(this, "Estimates, as during the battle. The field starts as it was at the end. Stat changes count only for Pokémon still on the field.", 12, Emerald.DIM, false);
             box.addView(note, Views.full(-2, 6));
         };
         draw[0].run();
-        ScrollView sv = new ScrollView(this);
+        int maxH = getResources().getDisplayMetrics().heightPixels * 66 / 100; // the Close button stays on screen
+        ScrollView sv = new ScrollView(this) {
+            @Override protected void onMeasure(int w, int h) { super.onMeasure(w, View.MeasureSpec.makeMeasureSpec(maxH, View.MeasureSpec.AT_MOST)); }
+        };
         sv.addView(box);
         new Sheet(this).setTitle("Damage calcs").setView(sv).setNegativeButton("Close", null).show();
     }

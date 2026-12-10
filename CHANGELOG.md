@@ -18,6 +18,20 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.75.0
+
+- **Damage now narrows their stats.** A hit you take is exact, so it rules out the Attack or Sp. Atk
+  investments that could not have dealt that number. A hit you land rules out combinations of HP and
+  Defense or Sp. Def investment. Every later estimate for that Pokémon (your moves, their moves, the log's
+  "expected" notes, the calcs after the battle) uses what is left, and it carries through a best-of-three.
+  Nothing is learned from a hit the estimate may not fully follow: an unknown item or ability, Helping
+  Hand, a berry or Substitute in the way, multi-hit moves, a hit survived on 1 HP, and a list of abilities
+  the estimate does not model (Sheer Force, Analytic, Friend Guard and others).
+- **Damage calcs: the field can be changed.** "Field: … Change" opens weather, terrain, Trick Room, and
+  Tailwind, Reflect and Light Screen for each side. It starts as the field was at the end.
+- **Abilities added to the estimates:** Liquid Voice (sound moves become Water), Dragonize, Fire Mane,
+  Supreme Overlord and Aura Guard.
+
 ## 0.74.0
 
 - **Damage calcs after a battle.** The end screen (and the screen between games of a set) has a
