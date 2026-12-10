@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.76.1
+
+- The "Damage calcs" button is gone from the end screen and from between games of a set. Damage calcs
+  is still in the ⋮ menu in both places.
+
 ## 0.76.0
 
 - **Damage calcs is in the ⋮ menu during a battle**, for any of your Pokémon against any of theirs seen so

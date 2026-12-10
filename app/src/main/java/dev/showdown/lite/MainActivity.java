@@ -5723,7 +5723,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     prompt((battle.winner == null ? "Game " + battle.game + " was a tie." : battle.winner.equals(username) ? "You won game " + battle.game + "!" : battle.winner + " won game " + battle.game + ".")
                             + "\nBest-of-" + battle.bestOf + " · " + score);
                     if (battle.request != null) renderSetControls();
-                    if (battle.request != null) controls.addView(Views.button(this, "Damage calcs", C_BTN, v -> showEndCalcs()), Views.full(44, 8));
                     controls.addView(Views.button(this, "Back to menu (the next game still opens)", C_BTN, v -> leaveBattle()), Views.full(50, 8));
                     return;
                 }
@@ -5850,8 +5849,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             View back = Views.button(this, "Back to menu", C_BTN, v -> leaveBattle());
             endRow(again, rematchBtn, 48);
             endRow(back, friendBtn, 44);
-            // The battle's numbers stay within reach: any of your Pokémon against any of theirs, as things stood at the end.
-            if (player && Dex.loaded()) controls.addView(Views.button(this, "Damage calcs", C_BTN, v -> showEndCalcs()), Views.full(44, 6));
             return;
         }
         if (req == null) { prompt("Waiting for the battle to start…"); return; }
