@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.76.0
+
+- **Damage calcs is in the ⋮ menu during a battle**, for any of your Pokémon against any of theirs seen so
+  far. It starts from the field and stat changes as they are now, and changes nothing in the battle.
+- **After a battle the top-right button is the ⋮ menu instead of "Leave".** It has Options, Damage calcs,
+  Their team sheet and Leave. "Back to menu" on the end screen is unchanged.
+- **Damage calcs: stat changes and Helping Hand.** Under "Change", each of the two Pokémon picked has
+  five boxes (Atk, Def, SpA, SpD, Spe): a tap raises a stat one stage, holding lowers it. Helping Hand
+  can be switched on for either side.
+- Helping Hand is now counted in the log's "expected" damage notes and when damage narrows their stats
+  (before, a hit under Helping Hand taught nothing).
+
 ## 0.75.0
 
 - **Damage now narrows their stats.** A hit you take is exact, so it rules out the Attack or Sp. Atk

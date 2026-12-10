@@ -544,14 +544,14 @@ final class RichLog implements Battle.Tap {
      * point), so every Attack or Sp. Atk investment whose sixteen damage rolls can't give that number is
      * ruled out. A hit you land is seen in whole percent of their HP, so it rules out pairs of HP and
      * Defense (or Sp. Def) investment, with room for the rounding. Nothing is learned when the estimate may
-     * be missing something: an unknown item or ability, one the estimate does not follow, Helping Hand, a
+     * be missing something: an unknown item or ability, one the estimate does not follow, a
      * berry or Substitute in the way, a multi-hit move, a hit survived on 1 HP.
      */
     private void narrowStats(String[] a, Battle.Mon tm) {
         boolean tMy = mine(a[2]);
         Battle.Mon um = mon(mvUser);
         String f = b.formatId();
-        if (um == null || mine(mvUser) == tMy || f.contains("random") || !Dex.loaded() || helped.contains(key(mvUser))) return;
+        if (um == null || mine(mvUser) == tMy || f.contains("random") || !Dex.loaded()) return;
         if (mvDex.cat != 'P' && mvDex.cat != 'S') return;
         Battle.Mon fm = tMy ? um : tm, mm = tMy ? tm : um;
         Battle.Shown sh = b.foe().shownFor(fm.species);
@@ -576,6 +576,7 @@ final class RichLog implements Battle.Tap {
         Calc.Field fl = Calc.field(b, tMy ? b.mine() : b.foe());
         fl.spread = mvSpread;
         fl.crit = mvCrit.contains(a[2]);
+        fl.helpingHand = helped.contains(key(mvUser));
         boolean[][] so = fm.statOut == null ? new boolean[5][] : fm.statOut;
         if (tMy) {
             int stat = mvDex.cat == 'P' ? 1 : 3, dealt = tm.hp - nh;
@@ -648,6 +649,7 @@ final class RichLog implements Battle.Tap {
         try {
             Calc.Field fl = Calc.field(b, tm ? b.mine() : b.foe());
             fl.spread = mvSpread;
+            fl.helpingHand = helped.contains(key(user));
             return Calc.damage(ap, dp, mvId, fl);
         } catch (RuntimeException e) { return null; }
     }

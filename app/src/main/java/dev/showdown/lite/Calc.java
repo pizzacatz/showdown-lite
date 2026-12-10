@@ -54,6 +54,7 @@ final class Calc {
         String weather = "", terrain = "";
         boolean doubles, spread, trickRoom, gravity;
         int allyFainted; // fainted Pokémon on the attacking side (Last Respects)
+        boolean helpingHand; // the attacker is under Helping Hand (power ×1.5)
         boolean crit; // what-if: every hit is a critical hit (the calcs after a battle)
         boolean champions; // Pokémon Champions rules (its move changes, Toxic Boost ×2)
         boolean reflect, lightScreen, veil; // on the defending side
@@ -576,6 +577,7 @@ final class Calc {
         int bm = 4096;
         if (aAb.equals("technician") && bp <= 60) bm = chain(bm, 6144);
         if (ate) bm = chain(bm, 4915);
+        if (f.helpingHand) bm = chain(bm, 6144);
         if (aAb.equals("supremeoverlord")) bm = chain(bm, new int[]{4096, 4506, 4915, 5325, 5734, 6144}[Math.max(0, Math.min(5, f.allyFainted - (a.hpFrac <= 0 ? 1 : 0)))]);
         if (aAb.equals("toughclaws") && m.flags.contains("c")) bm = chain(bm, 5325);
         if (aAb.equals("toxicboost") && physical && (a.status.equals("psn") || a.status.equals("tox"))) bm = chain(bm, f.champions ? 8192 : 6144); // ×2 in Champions

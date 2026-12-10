@@ -2355,32 +2355,45 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             topBtn.setText("⋮");
             topBtn.setContentDescription("Battle menu");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
-            topBtn.setOnClickListener(v -> {
-                LinearLayout sheet = battle == null ? null : sheetList(battle.foe(), true);
-                boolean movesOn = opt("theirMoves", false);
-                List<String> items = new ArrayList<>(java.util.Arrays.asList("Options", movesOn ? "Hide their moves" : "Show their moves"));
-                if (sheet != null) items.add("Their team sheet");
-                items.add("Forfeit");
-                new Sheet(this).setItems(items.toArray(new String[0]), (d, i) -> {
-                    if (i == 0) { openFormats(); return; }
-                    if (i == 1) { prefs.edit().putBoolean("theirMoves", !movesOn).apply(); refresh(); return; }
-                    if (sheet != null && i == 2) { new Sheet(this).setTitle(battle.foe().name + "'s team sheet").setView(sheet).show(); return; }
-                    new Sheet(this).setTitle("Forfeit this battle?").setMessage("You lose the battle.")
-                            .setPositiveButton("Forfeit", (d2, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
-                            .setNegativeButton("Cancel", null).show();
-                }).show();
-            });
+            topBtn.setOnClickListener(v -> battleMenu());
         } else if (battle != null) {
+            // After the battle the same menu stays, with Leave in it (the end screen has Back to menu as well)
             topBtn.setVisibility(View.VISIBLE);
-            topBtn.setText("Leave");
+            topBtn.setText("⋮");
+            topBtn.setContentDescription("Battle menu");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
-            topBtn.setOnClickListener(v -> leaveBattle());
+            topBtn.setOnClickListener(v -> battleMenu());
         } else {
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("Options");
             topBtn.setBackground(Views.ripple(C_BTN, 8));
             topBtn.setOnClickListener(v -> openFormats());
         }
+    }
+
+    /** The ⋮ menu of a battle. During it: options, their moves, damage calcs, their sheet, forfeit. After it: Leave takes Forfeit's place. */
+    private void battleMenu() {
+        Battle b = battle;
+        if (b == null) return;
+        LinearLayout sheet = sheetList(b.foe(), true);
+        boolean movesOn = opt("theirMoves", false), over = b.ended;
+        List<String> items = new ArrayList<>();
+        items.add("Options");
+        if (!over) items.add(movesOn ? "Hide their moves" : "Show their moves");
+        if (b.request != null && Dex.loaded() && !b.request.optBoolean("teamPreview")) items.add("Damage calcs");
+        if (sheet != null) items.add("Their team sheet");
+        items.add(over ? "Leave" : "Forfeit");
+        new Sheet(this).setItems(items.toArray(new String[0]), (d, i) -> {
+            String it = items.get(i);
+            if (it.equals("Options")) openFormats();
+            else if (it.endsWith("their moves")) { prefs.edit().putBoolean("theirMoves", !movesOn).apply(); refresh(); }
+            else if (it.equals("Damage calcs")) showEndCalcs();
+            else if (it.equals("Their team sheet")) new Sheet(this).setTitle(b.foe().name + "'s team sheet").setView(sheet).show();
+            else if (it.equals("Leave")) leaveBattle();
+            else new Sheet(this).setTitle("Forfeit this battle?").setMessage("You lose the battle.")
+                    .setPositiveButton("Forfeit", (d2, w) -> { if (battle != null) send(battle.room + "|/forfeit"); })
+                    .setNegativeButton("Cancel", null).show();
+        }).show();
     }
 
     // ================= menu screens (Showdown Advance's window stack) =================
@@ -6429,7 +6442,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String[] fld = {f0.weather, f0.terrain};
         // Trick Room; your Tailwind, Reflect, Light Screen; their Tailwind, Reflect, Light Screen
         boolean[] on = {f0.trickRoom, b.mine().conditions.contains("Tailwind"), f1.reflect || f1.veil, f1.lightScreen || f1.veil,
-                b.foe().conditions.contains("Tailwind"), f0.reflect || f0.veil, f0.lightScreen || f0.veil};
+                b.foe().conditions.contains("Tailwind"), f0.reflect || f0.veil, f0.lightScreen || f0.veil, false, false}; // …and Helping Hand: yours, theirs
+        // Stat changes per Pokémon (Atk, Def, Sp. Atk, Sp. Def, Speed): they start as the battle has them
+        String[] BK = {"atk", "def", "spa", "spd", "spe"}, BN = {"Atk", "Def", "SpA", "SpD", "Spe"};
+        java.util.Map<Battle.Mon, int[]> stages = new java.util.HashMap<>();
+        boolean live = !b.ended;
         for (int i = 0; i < side.length(); i++) {
             JSONObject p = side.optJSONObject(i);
             if (p == null) continue;
@@ -6446,6 +6463,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         if (myMons.isEmpty() || foes.isEmpty()) { notice("Nothing to calculate: no Pokémon were seen in this battle."); return; }
         for (int i = 0; i < myMons.size(); i++) if (!myMons.get(i).fainted) { sel[0] = i; break; }
+        if (live) for (Battle.Mon m : b.foe().active) { int ix = m == null || m.fainted ? -1 : foes.indexOf(m); if (ix >= 0) { sel[1] = ix; break; } }
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
         Runnable[] draw = new Runnable[1];
@@ -6456,14 +6474,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             box.addView(Emerald.label(this, "Their Pokémon"), Views.full(-2, 10));
             box.addView(chipRow(foeNames, sel[1], ix -> { sel[1] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
             box.addView(chipRow(java.util.Arrays.asList("Normal hits", "Critical hits"), crit[0] ? 1 : 0, ix -> { crit[0] = ix == 1; draw[0].run(); }, 10, 6), Views.full(-2, 10));
+            Battle.Mon me = myMons.get(sel[0]), fm = foes.get(sel[1]);
+            for (Battle.Mon m : new Battle.Mon[]{me, fm}) if (!stages.containsKey(m)) {
+                int[] st = new int[5];
+                for (int i = 0; i < 5; i++) { Integer v = m.boosts.get(BK[i]); st[i] = v == null ? 0 : v; }
+                stages.put(m, st);
+            }
             // The field: one line saying what is active, opened to change any of it
             List<String> act = new ArrayList<>();
             if (!fld[0].isEmpty()) act.add(fld[0]);
             if (!fld[1].isEmpty()) act.add(fld[1] + " terrain");
-            String[] ON = {"Trick Room", "your Tailwind", "your Reflect", "your Light Screen", "their Tailwind", "their Reflect", "their Light Screen"};
+            String[] ON = {"Trick Room", "your Tailwind", "your Reflect", "your Light Screen", "their Tailwind", "their Reflect", "their Light Screen", "your Helping Hand", "their Helping Hand"};
             for (int i = 0; i < on.length; i++) if (on[i]) act.add(ON[i]);
+            for (int w = 0; w < 2; w++) { int[] st = stages.get(w == 0 ? me : fm); for (int i = 0; i < 5; i++) if (st[i] != 0) act.add((w == 0 ? "your " : "their ") + BN[i] + " " + (st[i] > 0 ? "+" : "−") + Math.abs(st[i])); }
             LinearLayout fr = Emerald.hrow(this);
-            TextView ft = Views.text(this, "Field: " + (act.isEmpty() ? "nothing active" : String.join(", ", act)), 13, Emerald.TTL, false);
+            TextView ft = Views.text(this, "Field and effects: " + (act.isEmpty() ? "nothing active" : String.join(", ", act)), 13, Emerald.TTL, false);
             fr.addView(ft, new LinearLayout.LayoutParams(0, -2, 1));
             View chg = chipRow(java.util.Collections.singletonList(open[0] ? "Done" : "Change"), -1, ix -> { open[0] = !open[0]; draw[0].run(); }, 10, 6);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
@@ -6475,13 +6500,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 // a second tap on the weather or terrain that is on turns it off
                 box.addView(chipRow(java.util.Arrays.asList("Sun", "Rain", "Sand", "Snow"), wi - 1, ix -> { fld[0] = ix == wi - 1 ? "" : WX[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
                 box.addView(chipRow(java.util.Arrays.asList("Electric", "Grassy", "Psychic", "Misty"), ti - 1, ix -> { fld[1] = ix == ti - 1 ? "" : TR[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
-                String[][] rows = {{"Trick Room"}, {"Yours:", "Tailwind", "Reflect", "Light Screen"}, {"Theirs:", "Tailwind", "Reflect", "Light Screen"}};
-                int[] first = {0, 1, 4};
+                String[][] rows = {{"Trick Room"}, {"Yours:", "Tailwind", "Reflect", "Light Screen"}, {":", "Helping Hand"},
+                        {"Theirs:", "Tailwind", "Reflect", "Light Screen"}, {":", "Helping Hand"}};
+                int[] first = {0, 1, 7, 4, 8};
                 for (int r = 0; r < rows.length; r++) {
                     LinearLayout row = Emerald.hrow(this);
                     int k = first[r];
                     for (String name : rows[r]) {
-                        if (name.endsWith(":")) { row.addView(Views.text(this, name, 13, Emerald.DIM, false), new LinearLayout.LayoutParams(dp(52), -2)); continue; }
+                        if (name.endsWith(":")) { row.addView(Views.text(this, name.equals(":") ? "" : name, 13, Emerald.DIM, false), new LinearLayout.LayoutParams(dp(52), -2)); continue; }
                         int ix = k++;
                         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                         if (row.getChildCount() > 0 && ix != first[r]) lp.leftMargin = dp(6);
@@ -6489,8 +6515,32 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                     }
                     box.addView(row, Views.full(-2, 6));
                 }
+                // Stat changes of the two Pokémon picked: five boxes of one width each, a tap raises, holding lowers
+                for (int w = 0; w < 2; w++) {
+                    int[] st = stages.get(w == 0 ? me : fm);
+                    TextView cap = Emerald.dim(this, (w == 0 ? myNames.get(sel[0]) : foeNames.get(sel[1])) + "'s stat changes · tap raises, hold lowers", 12);
+                    box.addView(cap, Views.full(-2, 10));
+                    LinearLayout row = Emerald.hrow(this);
+                    for (int i = 0; i < 5; i++) {
+                        int ix = i;
+                        boolean set = st[i] != 0;
+                        int acc = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
+                        TextView t = Views.text(this, BN[i] + " " + (st[i] > 0 ? "+" : st[i] < 0 ? "−" : "") + Math.abs(st[i]), 13, set ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
+                        t.setGravity(Gravity.CENTER);
+                        t.setSingleLine();
+                        GradientDrawable cg = Views.round(set ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16);
+                        if (set) cg.setStroke(dp(1), acc);
+                        t.setBackground(cg);
+                        t.setContentDescription(BN[i] + " stage " + st[i] + ". Tap to raise, hold to lower.");
+                        t.setOnClickListener(v -> { if (st[ix] < 6) st[ix]++; draw[0].run(); });
+                        t.setOnLongClickListener(v -> { if (st[ix] > -6) st[ix]--; draw[0].run(); return true; });
+                        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, dp(32), 1);
+                        if (i > 0) lp.leftMargin = dp(5);
+                        row.addView(t, lp);
+                    }
+                    box.addView(row, Views.full(-2, 4));
+                }
             }
-            Battle.Mon me = myMons.get(sel[0]), fm = foes.get(sel[1]);
             Battle.Shown sh = b.foe().shownFor(fm.species);
             Calc.Poke mp = null, fp = null;
             try {
@@ -6499,6 +6549,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 fp = Calc.foe(fm, champ, random, sh);
             } catch (RuntimeException ignored) { }
             if (mp == null || fp == null) { box.addView(Emerald.dim(this, "No estimate for this pair.", 13), Views.full(-2, 10)); return; }
+            for (int w = 0; w < 2; w++) {
+                int[] st = stages.get(w == 0 ? me : fm);
+                Calc.Poke pk = w == 0 ? mp : fp;
+                for (int i = 0; i < 5; i++) if (st[i] == 0) pk.boosts.remove(BK[i]); else pk.boosts.put(BK[i], st[i]);
+            }
             List<String> mine = new ArrayList<>(), theirs = new ArrayList<>(sh != null ? sh.moves : fm.used);
             JSONArray mv = myReq.get(sel[0]).optJSONArray("moves");
             if (mv != null) for (int i = 0; i < mv.length(); i++) mine.add(mv.optString(i));
@@ -6506,8 +6561,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             for (Calc.Field x : new Calc.Field[]{fl, flMe}) { x.weather = fld[0]; x.terrain = fld[1]; x.trickRoom = on[0]; x.veil = false; }
             fl.reflect = on[5]; fl.lightScreen = on[6];
             flMe.reflect = on[2]; flMe.lightScreen = on[3];
-            endCalcRows(box, myNames.get(sel[0]) + " into " + foeNames.get(sel[1]), mine, mp, fp, fm, fl, crit[0], champ);
-            endCalcRows(box, foeNames.get(sel[1]) + " into " + myNames.get(sel[0]), theirs, fp, mp, me, flMe, crit[0], champ);
+            fl.helpingHand = on[7]; flMe.helpingHand = on[8];
+            endCalcRows(box, myNames.get(sel[0]) + " into " + foeNames.get(sel[1]), mine, mp, fp, fm, fl, crit[0], champ, live);
+            endCalcRows(box, foeNames.get(sel[1]) + " into " + myNames.get(sel[0]), theirs, fp, mp, me, flMe, crit[0], champ, live);
             // Speed, on the same field
             boolean myTw = on[1], foeTw = on[4];
             int ms = Calc.speed(mp, fl, myTw, mp.stats[5]);
@@ -6516,7 +6572,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String order = ms > hi ? (fl.trickRoom ? "theirs moves first" : "yours moves first") : ms < lo ? (fl.trickRoom ? "yours moves first" : "theirs moves first") : "the order is not certain";
             TextView spd = Views.text(this, "Speed " + ms + " against " + (lo == hi ? String.valueOf(lo) : lo + "–" + hi) + ": " + order + (fl.trickRoom ? " in Trick Room" : "") + ".", 13, Emerald.TTL, false);
             box.addView(spd, Views.full(-2, 12));
-            TextView note = Views.text(this, "Estimates, as during the battle. The field starts as it was at the end. Stat changes count only for Pokémon still on the field.", 12, Emerald.DIM, false);
+            TextView note = Views.text(this, live ? "Estimates. The field and stat changes start as they are now; nothing here changes the battle."
+                    : "Estimates, as during the battle. The field and stat changes start as they were at the end.", 12, Emerald.DIM, false);
             box.addView(note, Views.full(-2, 6));
         };
         draw[0].run();
@@ -6529,13 +6586,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** One direction of the calcs after a battle: a heading with the target's HP, then a row per move. */
-    private void endCalcRows(LinearLayout box, String title, List<String> moves, Calc.Poke atk, Calc.Poke def, Battle.Mon target, Calc.Field fl, boolean crit, boolean champ) {
+    private void endCalcRows(LinearLayout box, String title, List<String> moves, Calc.Poke atk, Calc.Poke def, Battle.Mon target, Calc.Field fl, boolean crit, boolean champ, boolean live) {
         boolean down = target.fainted || target.hp <= 0;
         int left = Math.max(1, Math.round(target.frac() * 100));
         TextView h = Views.text(this, title, 14, Emerald.TTL, true);
         h.setSingleLine(); h.setEllipsize(TextUtils.TruncateAt.END);
         box.addView(h, Views.full(-2, 14));
-        box.addView(Emerald.dim(this, down ? "The target fainted, so hits are counted from full HP" : "The target ended with " + left + "% HP", 12), Views.full(-2, 1));
+        box.addView(Emerald.dim(this, down ? "The target fainted, so hits are counted from full HP" : live ? "The target has " + left + "% HP" : "The target ended with " + left + "% HP", 12), Views.full(-2, 1));
         if (moves.isEmpty()) { box.addView(Emerald.dim(this, "No move seen", 13), Views.full(-2, 4)); return; }
         fl.crit = crit;
         for (String raw : moves) {
