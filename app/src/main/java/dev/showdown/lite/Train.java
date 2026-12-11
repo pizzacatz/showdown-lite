@@ -58,8 +58,6 @@ final class Train {
     /** The calls waiting for this turn to play out, and the last turn's, graded. */
     final List<Call> pending = new ArrayList<>(), last = new ArrayList<>();
     int lastTurn;
-    /** Look-ups this battle: field turns and other hidden numbers you opened. */
-    int lookups;
 
     // What the grader follows through a turn
     private final Map<String, Float> pct = new HashMap<>();     // "p2a" → HP percent

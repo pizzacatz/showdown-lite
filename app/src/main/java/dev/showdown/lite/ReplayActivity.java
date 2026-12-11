@@ -73,6 +73,7 @@ public final class ReplayActivity extends Activity {
         super.onCreate(b);
         Views.density = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("sd", MODE_PRIVATE);
+        Scene.noTips = false; // a replay is review: details on a hold, whatever the mode
         speed = Math.max(0, Math.min(SPEEDS.length - 1, prefs.getInt("replaySpeed2", 2)));
         music = prefs.getBoolean("replayMusic", prefs.getInt("musicVol", 0) > 0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

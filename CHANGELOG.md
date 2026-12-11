@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.77.1
+
+- Type effectiveness is back on the move and target tiles in Event mode: the game itself shows it.
+- Train and Event show how many turns weather, terrain, Trick Room, Tailwind and screens have left, in the
+  log's turn line, as Study does: the game shows these too. "Look up the field" is gone from the ⋮ menu.
+- Event mode: holding a Pokémon, or tapping its name in the log, no longer opens its details. Train and
+  Study still do, and so does the replay viewer in any mode.
+
 ## 0.77.0
 
 Three ways to play, chosen in **Options → Mode** or the battle's ⋮ menu.
@@ -35,15 +43,12 @@ Three ways to play, chosen in **Options → Mode** or the battle's ⋮ menu.
   A call is set aside, not marked wrong, when a damage roll could have gone either way, when a critical
   hit, a miss or Protect meant it was never tested, and when Speed ranges overlap. With under 20 seconds
   on the timer the calls are skipped. "Skip the calls" sends the turn without them.
-- **Event** shows no aids, notes or prompts, and cannot be left until the battle is over. Holding a
-  Pokémon still opens Showdown's own tooltip, which includes its Speed range.
+- **Event** shows no aids, notes or prompts, and cannot be left until the battle is over.
 - A phone that already had the app starts in Train; a new install starts in Event.
 - **Training scorecard** (More, and Options → Mode): how each kind of call has gone over 7 days and all
   time, and what you miss most. "Save misses" writes those as a flashcard deck file (Fluency Trainer's format).
 - **Train in the replay viewer:** the "Train" button stops a replay at the start of each turn and asks what
   the other side does, then plays the turn and grades it. "Switch sides" calls for the other player.
-- Train hides how many turns weather, terrain, Trick Room, Tailwind and screens have left. ⋮ → "Look up the
-  field" shows them, and look-ups are counted on the scorecard.
 
 Study also shows more:
 

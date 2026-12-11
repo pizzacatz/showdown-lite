@@ -25,8 +25,8 @@ import java.util.List;
  */
 @SuppressLint("ViewConstructor")
 final class Scene extends WebView {
-    /** Event mode: an opposing Pokémon's tooltip is Showdown's own, without what it usually runs. */
-    static volatile boolean plainTips;
+    /** Event mode: holding a Pokémon (or tapping its name in the log) shows nothing. */
+    static volatile boolean noTips;
 
     interface Failure { void onFail(); }
 
@@ -209,7 +209,7 @@ final class Scene extends WebView {
     }
 
     private void tipAt(float x, float y) {
-        if (!ready || failed || startedRoom == null) return;
+        if (!ready || failed || startedRoom == null || noTips) return;
         float d = getResources().getDisplayMetrics().density;
         int px = Math.round(x), py = Math.round(y);
         call("psTip(" + (x / d) + "," + (y / d) + ")", json -> {
@@ -220,7 +220,7 @@ final class Scene extends WebView {
             int fm = html.lastIndexOf("<!--foe:");
             if (fm >= 0) { // an opposing Pokémon: add what it usually runs
                 String sp = html.substring(fm + 8, html.length() - 3);
-                html = plainTips ? html.substring(0, fm) : Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
             }
             if (tip == null) tip = new Tip(this);
             Views.haptic(this, android.view.HapticFeedbackConstants.LONG_PRESS);
@@ -234,6 +234,7 @@ final class Scene extends WebView {
      */
     boolean tipFor(String side, String name, int x, int y) {
         if (!ready || failed || startedRoom == null) return false;
+        if (noTips) return true;
         call("psTipFor(" + org.json.JSONObject.quote(side) + "," + org.json.JSONObject.quote(name) + ")", json -> {
             String html0 = null;
             try { if (json != null) html0 = new JSONArray("[" + json + "]").optString(0, null); } catch (Exception ignored) { }
@@ -242,7 +243,7 @@ final class Scene extends WebView {
             int fm = html.lastIndexOf("<!--foe:");
             if (fm >= 0) {
                 String sp = html.substring(fm + 8, html.length() - 3);
-                html = plainTips ? html.substring(0, fm) : Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
             }
             if (tip == null) tip = new Tip(this);
             tip.show(html, x, y);

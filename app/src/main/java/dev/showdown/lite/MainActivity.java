@@ -202,7 +202,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** The numbers above the moves are on screen while you choose: Study only. */
     private boolean study() { return mode() == Train.STUDY; }
     private boolean calcOn() { return opt("calc", true) && study(); }
-    private void applyMode() { int m = mode(); Battle.fieldNums = m == Train.STUDY ? 0 : m == Train.TRAIN ? 1 : 2; Scene.plainTips = m == Train.EVENT; }
+    private void applyMode() { int m = mode(); Battle.fieldNums = 0; Scene.noTips = m == Train.EVENT; }
     /** Event mode can't be left while a battle is being played: that is what makes it Event. */
     private boolean modeLocked() { return mode() == Train.EVENT && battle != null && battle.started && !battle.ended; }
     private Train train;
@@ -431,6 +431,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        applyMode(); // the replay viewer turns tooltips back on for itself
         Notify.clear(this);
         showSystemBars();
         if (scene != null) { scene.onResume(); scene.catchUp(); }
@@ -2432,7 +2433,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (!over && md == Train.STUDY) items.add(movesOn ? "Hide their moves" : "Show their moves");
         if (b.request != null && Dex.loaded() && !b.request.optBoolean("teamPreview") && (over || md == Train.STUDY)) items.add("Damage calcs");
         if (md == Train.STUDY && Dex.loaded() && b.started) items.add("What is known");
-        if (live && md == Train.TRAIN) items.add("Look up the field");
         if (sheet != null) items.add("Their team sheet");
         items.add(over ? "Leave" : "Forfeit");
         new Sheet(this).setItems(items.toArray(new String[0]), (d, i) -> {
@@ -2440,7 +2440,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (it.equals("Options")) openFormats();
             else if (it.startsWith("Mode: ")) pickMode();
             else if (it.equals("What is known")) showKnown();
-            else if (it.equals("Look up the field")) lookUpField();
             else if (it.endsWith("their moves")) { prefs.edit().putBoolean("theirMoves", !movesOn).apply(); refresh(); }
             else if (it.equals("Damage calcs")) showEndCalcs();
             else if (it.equals("Their team sheet")) new Sheet(this).setTitle(b.foe().name + "'s team sheet").setView(sheet).show();
@@ -6521,24 +6520,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         controls.addView(row, Views.full(38, 4));
     }
 
-    /** Train: the field's turn counts are hidden; opening them here is a look-up, and look-ups are counted. */
-    private void lookUpField() {
-        Battle b = battle;
-        if (b == null) return;
-        int was = Battle.fieldNums;
-        Battle.fieldNums = 0;
-        String s = b.fieldSummary();
-        Battle.fieldNums = was;
-        if (train != null) train.lookups++;
-        Train.Call c = new Train.Call();
-        c.kind = "look";
-        c.grade = "look";
-        c.subject = s;
-        Train.save(this, b.formatId(), java.util.Collections.singletonList(c));
-        new Sheet(this).setTitle("The field, with turns left").setMessage((s.isEmpty() ? "Nothing is up." : s.replace(" · ", "\n"))
-                + "\n\nLook-ups this battle: " + (train == null ? 1 : train.lookups)).setNegativeButton("Close", null).show();
-    }
-
     /** Study: what the app knows about each opposing Pokémon seen so far: the stats still possible, and what it can't do this turn. */
     private void showKnown() {
         Battle b = battle;
@@ -6904,7 +6885,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         String ko = r.ko(calcFoes[k].hpFrac);
                         txt = (e != 1f ? effText(e) + " " : "") + r.pct() + (ko.isEmpty() ? "" : " · " + ko);
                     }
-                } else if (e != 1f && mode() != Train.EVENT) { txt = e == 0 ? "Immune" : effText(e); immune = e == 0; }
+                } else if (e != 1f) { txt = e == 0 ? "Immune" : effText(e); immune = e == 0; }
                 if (txt != null) { line = txt; lineCol = immune ? C_DIM : e > 1 ? 0xFF7CFF9B : e < 1 ? 0xFFFFB0A8 : Color.WHITE; }
             }
             if (line != null) {
@@ -7706,7 +7687,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      */
     private List<CharSequence> estimateChips(JSONObject mv, String type) {
         List<CharSequence> out = new ArrayList<>();
-        if (mode() == Train.EVENT) return out; // Event: the move tile says what the game says, nothing more
         boolean dbl = battle.activeCount > 1;
         for (int j = 0; j < battle.activeCount; j++) {
             Battle.Mon f = battle.foe().active[j];
