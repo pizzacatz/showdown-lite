@@ -25,6 +25,9 @@ import java.util.List;
  */
 @SuppressLint("ViewConstructor")
 final class Scene extends WebView {
+    /** Event mode: an opposing Pokémon's tooltip is Showdown's own, without what it usually runs. */
+    static volatile boolean plainTips;
+
     interface Failure { void onFail(); }
 
     private boolean ready, failed;
@@ -217,7 +220,7 @@ final class Scene extends WebView {
             int fm = html.lastIndexOf("<!--foe:");
             if (fm >= 0) { // an opposing Pokémon: add what it usually runs
                 String sp = html.substring(fm + 8, html.length() - 3);
-                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+                html = plainTips ? html.substring(0, fm) : Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
             }
             if (tip == null) tip = new Tip(this);
             Views.haptic(this, android.view.HapticFeedbackConstants.LONG_PRESS);
@@ -239,7 +242,7 @@ final class Scene extends WebView {
             int fm = html.lastIndexOf("<!--foe:");
             if (fm >= 0) {
                 String sp = html.substring(fm + 8, html.length() - 3);
-                html = Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
+                html = plainTips ? html.substring(0, fm) : Tip.withUsage(html.substring(0, fm), sp, startedRoom != null && startedRoom.contains("champions"));
             }
             if (tip == null) tip = new Tip(this);
             tip.show(html, x, y);

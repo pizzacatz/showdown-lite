@@ -61,6 +61,13 @@ public final class ReplayActivity extends Activity {
     private TextView logToggle;
     private int shown = -1, totalTurns, speed = 2;
     private String view = "p1";
+    // Train: the replay stops at each turn and asks what the other side will do, then grades it
+    private boolean trainOn;
+    private TextView trainBtn;
+    private LinearLayout trainBox;
+    private int askedTurn = -1, trainRight, trainCounted;
+    private List<Train.Call> rcalls = new ArrayList<>(), rlast = new ArrayList<>();
+    private boolean rlocked;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
@@ -108,6 +115,13 @@ public final class ReplayActivity extends Activity {
         titleView.setEllipsize(TextUtils.TruncateAt.END);
         titleView.setGravity(Gravity.CENTER_VERTICAL);
         top.addView(titleView, Views.weight(1));
+        trainBtn = Views.text(this, "Train", 13, Color.WHITE, true);
+        trainBtn.setGravity(Gravity.CENTER);
+        trainBtn.setPadding(dp(12), 0, dp(12), 0);
+        trainBtn.setOnClickListener(v -> setTrain(!trainOn));
+        LinearLayout.LayoutParams tbp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+        tbp.rightMargin = dp(6);
+        top.addView(trainBtn, tbp);
         musicBtn = Views.text(this, "", 13, Color.WHITE, true);
         musicBtn.setGravity(Gravity.CENTER);
         musicBtn.setPadding(dp(12), 0, dp(12), 0);
@@ -181,6 +195,13 @@ public final class ReplayActivity extends Activity {
         controls.addView(r2, Views.full(54, 4));
 
         controls.addView(buildSpeedRow(), Views.full(40, 6));
+        trainBox = new LinearLayout(this);
+        trainBox.setOrientation(LinearLayout.VERTICAL);
+        trainBox.setBackground(Views.round(C_PANEL, 10));
+        trainBox.setPadding(dp(12), dp(8), dp(12), dp(10));
+        trainBox.setVisibility(android.view.View.GONE);
+        controls.addView(trainBox, Views.full(-1, 8));
+        renderTrainBtn();
         root.addView(controls, Views.full(-1, 0));
 
         // the log's header: its name, and the switch between Showdown's wording and one line per action
@@ -641,6 +662,7 @@ public final class ReplayActivity extends Activity {
                 turnText.setText(turnLabel(turn));
             }
             playBtn.setText(done ? "↺  Replay" : paused ? "▶  Play" : "❚❚  Pause");
+            if (trainOn && !o.optBoolean("seeking") && !dragging) trainTick(turn, done);
             if (!o.optBoolean("seeking")) showLog(step);
         } catch (Exception ignored) { }
     }
@@ -663,6 +685,141 @@ public final class ReplayActivity extends Activity {
         shown = step;
         logView.requestLayout();
         logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+    }
+
+    // ---------------------------------------------------------------- Train on a replay
+
+    private void renderTrainBtn() {
+        trainBtn.setBackground(Views.ripple(trainOn ? C_ACCENT : C_BTN, 8));
+        trainBtn.setContentDescription(trainOn ? "Train is on: the replay stops each turn for your call" : "Train: call each turn before it plays");
+    }
+
+    private void setTrain(boolean on) {
+        trainOn = on;
+        askedTurn = -1;
+        rcalls = new ArrayList<>();
+        rlast = new ArrayList<>();
+        rlocked = false;
+        trainRight = trainCounted = 0;
+        renderTrainBtn();
+        trainBox.setVisibility(on ? android.view.View.VISIBLE : android.view.View.GONE);
+        if (on) { trainBox.removeAllViews(); trainBox.addView(Views.text(this, "Train: the replay stops at each turn. Call what the other side does, then it plays and your call is graded. Switch sides to call for the other player.", 12.5f, 0xFF9AA3AE, false)); }
+    }
+
+    /** The line index of "|turn|t" (or -1). */
+    private int turnLine(int t) {
+        String want = "|turn|" + t;
+        for (int i = 0; i < lines.size(); i++) if (lines.get(i).equals(want)) return i;
+        return -1;
+    }
+
+    /** Called with the scene's state: a new turn stops the replay and asks; a finished one shows how the calls went. */
+    private void trainTick(int turn, boolean done) {
+        if (done) {
+            if (rlocked && !rcalls.isEmpty()) { rlocked = false; rlast = rcalls; rcalls = new ArrayList<>(); count(rlast); renderTrain(-1); }
+            return;
+        }
+        if (turn < 1 || turn == askedTurn) return;
+        int at = turnLine(turn);
+        if (at < 0) return;
+        if (rlocked && !rcalls.isEmpty()) { rlast = rcalls; count(rlast); } else if (turn != askedTurn + 1) rlast = new ArrayList<>();
+        rlocked = false;
+        askedTurn = turn;
+        // who is on the field as the turn starts
+        String them = view.equals("p1") ? "p2" : "p1";
+        java.util.TreeMap<String, String[]> on = new java.util.TreeMap<>(); // slot → {name, species}
+        for (int i = 0; i <= at; i++) {
+            String l = lines.get(i);
+            if (l.startsWith("|switch|") || l.startsWith("|drag|") || l.startsWith("|replace|")) {
+                String[] a = l.substring(1).split("\\|", -1);
+                if (a.length < 3) continue;
+                int c = a[1].indexOf(':');
+                on.put(Train.slotOf(a[1]), new String[]{c > 0 ? a[1].substring(c + 1).trim() : a[1], a[2].split(",")[0]});
+            } else if (l.startsWith("|faint|")) on.remove(Train.slotOf(l.substring(7)));
+        }
+        rcalls = new ArrayList<>();
+        for (java.util.Map.Entry<String, String[]> en : on.entrySet()) {
+            if (!en.getKey().startsWith(them)) continue;
+            Train.Call c = new Train.Call();
+            c.kind = Train.K_PLAY;
+            c.slot = en.getKey();
+            c.label = en.getValue()[1];
+            c.subject = en.getValue()[1];
+            rcalls.add(c);
+        }
+        if (rcalls.isEmpty()) { renderTrain(turn); return; }
+        // Stop at the very start of the turn: the state is only read a few times a second, so the turn's
+        // first move may already be on screen. Going to the turn again puts it back before anything happened.
+        if (scene != null) scene.run("if(B){B.pause();B.seekTurn(" + turn + ");}");
+        shown = -1;
+        renderTrain(turn);
+    }
+
+    private void count(List<Train.Call> done) {
+        for (Train.Call c : done) if (c.counts()) { trainCounted++; if (c.grade.equals("right")) trainRight++; }
+        Train.save(this, "replay", done);
+    }
+
+    /** Every call for the turn is in: grade them against the turn as it was played, and let it play. */
+    private void lockTrain(int turn) {
+        Train g = new Train();
+        int at = turnLine(turn);
+        for (int i = 0; i <= at; i++) g.line(lines.get(i));
+        g.pending.addAll(rcalls);
+        boolean graded = false;
+        for (int i = at + 1; i < lines.size() && !graded; i++) graded = g.line(lines.get(i));
+        if (!graded) for (Train.Call c : rcalls) if (c.grade.isEmpty()) c.grade = "void";
+        rlocked = true;
+        renderTrain(turn);
+        if (scene != null) scene.run("if(B&&B.paused)B.play()");
+    }
+
+    private void renderTrain(int turn) {
+        trainBox.removeAllViews();
+        final int E = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        if (!rlast.isEmpty()) {
+            SpannableStringBuilder sb = new SpannableStringBuilder();
+            for (Train.Call c : rlast) {
+                if (sb.length() > 0) sb.append("    ");
+                int st = sb.length();
+                String mk = Train.mark(c.grade);
+                sb.append(mk);
+                sb.setSpan(new android.text.style.ForegroundColorSpan(c.grade.equals("right") ? 0xFF3FCF7A : c.grade.equals("wrong") ? 0xFFF0655C : 0xFF9AA3AE), st, sb.length(), E);
+                sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), st, sb.length(), E);
+                sb.append(' ').append(c.label).append(": ").append(c.grade.equals("void") ? "did not act" : c.actual);
+                if (c.grade.equals("wrong")) sb.append(" (you said ").append(c.call).append(")");
+            }
+            TextView t = Views.text(this, "", 12.5f, C_TEXT, false);
+            t.setText(sb);
+            trainBox.addView(t);
+        }
+        if (trainCounted > 0) trainBox.addView(Views.text(this, "This replay: " + trainRight + " of " + trainCounted + " right", 12, 0xFF9AA3AE, false), Views.full(-1, rlast.isEmpty() ? 0 : 3));
+        if (turn < 0) return;
+        if (rlocked) { trainBox.addView(Views.text(this, "Playing turn " + turn + "…", 12.5f, 0xFF9AA3AE, false), Views.full(-1, 6)); return; }
+        if (rcalls.isEmpty()) return;
+        trainBox.addView(Views.text(this, "Turn " + turn + ": what will they do?", 12.5f, 0xFF9AA3AE, false), Views.full(-1, trainBox.getChildCount() > 0 ? 8 : 0));
+        for (Train.Call c : rcalls) {
+            LinearLayout row = new LinearLayout(this);
+            row.setGravity(Gravity.CENTER_VERTICAL);
+            TextView lt = Views.text(this, c.label, 13, PsLog.FOE, true);
+            lt.setSingleLine();
+            lt.setEllipsize(TextUtils.TruncateAt.END);
+            row.addView(lt, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+            for (String an : new String[]{"Move", "Protect", "Switch"}) {
+                TextView chip = Views.text(this, an, 13, C_TEXT, true);
+                chip.setGravity(Gravity.CENTER);
+                chip.setBackground(Views.ripple(an.equals(c.call) ? C_ACCENT : C_BTN, 9));
+                chip.setOnClickListener(v -> {
+                    c.call = an;
+                    for (Train.Call o : rcalls) if (o.call.isEmpty()) { renderTrain(turn); return; }
+                    lockTrain(turn);
+                });
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(70), dp(34));
+                lp.leftMargin = dp(6);
+                row.addView(chip, lp);
+            }
+            trainBox.addView(row, Views.full(34, 6));
+        }
     }
 
     private void fail(String msg) {

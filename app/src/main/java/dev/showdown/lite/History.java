@@ -36,6 +36,8 @@ final class History {
         /** Open team sheets were shown; a note of your own. */
         boolean ots;
         String note = "";
+        /** The turn you marked as the one that decided the battle; 0 when not marked. */
+        int keyTurn;
         /** Your own answer to "why did you lose?" (one of Ledger.WHY's keys), "" when not reviewed. */
         String why = "";
         /** On the game that ended a best-of set: how the set went for you ('W', 'L' or 'T'), 0 when not known. */
@@ -62,6 +64,7 @@ final class History {
             if (!set.isEmpty()) o.put("set", set).put("g", game);
             if (ots) o.put("ots", true);
             if (!note.isEmpty()) o.put("n", note);
+            if (keyTurn > 0) o.put("kt", keyTurn);
             if (!why.isEmpty()) o.put("why", why);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
@@ -98,6 +101,7 @@ final class History {
             e.game = o.optInt("g");
             e.ots = o.optBoolean("ots");
             e.note = o.optString("n");
+            e.keyTurn = o.optInt("kt", 0);
             e.why = o.optString("why");
             e.scanned = o.optBoolean("sc");
             e.teamVer = o.optString("tv");

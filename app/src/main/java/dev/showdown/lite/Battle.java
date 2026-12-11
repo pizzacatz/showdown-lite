@@ -32,6 +32,12 @@ final class Battle {
         boolean[] speOut;
         /** The same for HP, Attack, Defense, Sp. Atk and Sp. Def (index 0–4), from damage dealt and taken; a stat's entry is null until something is learned. */
         boolean[][] statOut;
+        /** It has used (or tried to use) a move since it last came in: Fake Out and First Impression are spent. */
+        boolean acted;
+        /** The last move of its own since it came in (what a Choice item locks it into), or null. */
+        String lastMove;
+        /** Protect-like moves in a row, and the turn of the last one: the next one works 1 time in 3^stall when that was last turn. */
+        int stall, stallTurn = -9;
 
         float frac() { return maxhp <= 0 ? 0 : Math.max(0, Math.min(1, hp / (float) maxhp)); }
 
@@ -108,11 +114,50 @@ final class Battle {
     final List<String> field = new ArrayList<>();
     /** The turn each weather ("w"), field effect ("f:Trick Room") and side condition ("s:p1:Tailwind") began. */
     final java.util.Map<String, Integer> since = new java.util.HashMap<>();
+    /** How long each of those lasts when it is not the usual length (8 turns with the item that extends it). */
+    final java.util.Map<String, Integer> lens = new java.util.HashMap<>();
+    /** How much of the field the log's turn band says: 0 names and turns left, 1 names only (Train), 2 nothing (Event). */
+    static volatile int fieldNums;
+    private Mon lastMover, lastStall;
+    private static final java.util.Set<String> STALL = new java.util.HashSet<>(java.util.Arrays.asList("protect", "detect", "spikyshield",
+            "kingsshield", "banefulbunker", "silktrap", "burningbulwark", "obstruct", "endure", "wideguard", "quickguard"));
+
+    /** The item a Pokémon is known to hold (seen in battle, or on its open team sheet), as an id; "" when not known or gone. */
+    String itemId(Mon m) {
+        if (m == null) return "";
+        if (m.item != null) return Login.toId(m.item);
+        Side s = p1.team.containsValue(m) ? p1 : p2;
+        Shown sh = s.shownFor(m.species);
+        return sh == null ? "" : Login.toId(sh.item);
+    }
+
+    /** The move a Choice item holds this Pokémon to, or null. */
+    String lockedInto(Mon m) { return m != null && m.lastMove != null && itemId(m).startsWith("choice") ? m.lastMove : null; }
+
+    /** Fake Out and First Impression only work before the Pokémon has acted since coming in. */
+    static boolean firstTurnOnly(String moveId) { return moveId.equals("fakeout") || moveId.equals("firstimpression"); }
+    static boolean stallMove(String moveId) { return STALL.contains(moveId) && !moveId.equals("wideguard") && !moveId.equals("quickguard"); }
+
+    /** "1 in 3" when this Pokémon used a Protect-like move last turn (1 in 9 after two…), or null when Protect works for sure. */
+    String protectOdds(Mon m) {
+        if (m == null || m.stall <= 0 || m.stallTurn != turn - 1) return null;
+        return "1 in " + (int) Math.pow(3, Math.min(6, m.stall));
+    }
+
+    /** A weather, terrain or screen began: note who set it, for the item that makes it last 8 turns. */
+    private void noteLength(String key, String line, String want) {
+        Mon by = lastMover;
+        int of = line.indexOf("[of] ");
+        if (of >= 0) { String id = line.substring(of + 5); int bar = id.indexOf('|'); if (bar >= 0) id = id.substring(0, bar); try { by = mon(id); } catch (RuntimeException e) { by = null; } }
+        if (by != null && itemId(by).equals(want)) lens.put(key, 8); else lens.remove(key);
+    }
 
     /** How many turns it has left counting this one (" 3"), from its usual length; "" when unknown or overdue. */
     private String left(String key, int length) {
         Integer t = since.get(key);
-        if (t == null) return "";
+        if (t == null || fieldNums != 0) return "";
+        Integer other = lens.get(key);
+        if (other != null) length = other;
         int l = length - (Math.max(1, turn) - t);
         return l > 0 ? " " + l : "";
     }
@@ -120,6 +165,7 @@ final class Battle {
     /** What is up on the field at the start of this turn, for the log's turn band: "Rain 3 · Tailwind 2 (yours)". */
     String fieldSummary() {
         List<String> out = new ArrayList<>();
+        if (fieldNums == 2) return "";
         if (weather != null) {
             String w = weather.equals("RainDance") || weather.equals("PrimordialSea") ? "Rain" : weather.equals("SunnyDay") || weather.equals("DesolateLand") ? "Sun"
                     : weather.equals("Sandstorm") ? "Sand" : weather.equals("Snowscape") || weather.equals("Hail") ? "Snow" : weather;
@@ -500,6 +546,7 @@ final class Battle {
                     applyDetails(m, a[2]);
                     if (a.length > 3) applyCondition(m, a[3]);
                     s.active[slot] = m;
+                    m.acted = false; m.lastMove = null; m.stall = 0;
                     m.seen = true;
                     m.shown++;
                     if (cmd.equals("replace") && prev != null && prev != m) {
@@ -536,7 +583,15 @@ final class Battle {
                     String who = name(a[1]);
                     log.line(who + " used " + a[2] + "!", K_NORMAL);
                     // Its own move, not one called by something else (Dancer, Magic Bounce, Sleep Talk's pick…)
-                    if (!line.contains("|[from]") || line.contains("[from]lockedmove")) mon(a[1]).used.add(a[2]);
+                    if (!line.contains("|[from]") || line.contains("[from]lockedmove")) {
+                        Mon mm = mon(a[1]);
+                        mm.used.add(a[2]);
+                        mm.acted = true;
+                        mm.lastMove = a[2];
+                        lastMover = mm;
+                        if (STALL.contains(Login.toId(a[2]))) { mm.stall = mm.stallTurn == turn - 1 ? mm.stall + 1 : 1; mm.stallTurn = turn; lastStall = mm; }
+                        else { mm.stall = 0; lastStall = null; }
+                    }
                     break;
                 }
                 case "-damage": case "-heal": case "-sethp": {
@@ -597,16 +652,22 @@ final class Battle {
                     break;
                 }
                 case "-weather":
-                    if (!line.contains("[upkeep]")) since.put("w", Math.max(1, turn));
+                    if (!line.contains("[upkeep]")) {
+                        since.put("w", Math.max(1, turn));
+                        String w0 = a[1];
+                        noteLength("w", line, w0.equals("RainDance") ? "damprock" : w0.equals("SunnyDay") ? "heatrock" : w0.equals("Sandstorm") ? "smoothrock" : "icyrock");
+                    }
                     weather = a[1].equals("none") ? null : a[1];
                     if (!line.contains("[upkeep]")) log.line(weather == null ? "The weather cleared." : "Weather: " + weather, K_MINOR);
                     break;
-                case "-fieldstart": since.put("f:" + eff(a[1]), Math.max(1, turn)); field.add(eff(a[1])); log.line("  " + eff(a[1]) + " started.", K_MINOR); break;
+                case "-fieldstart": since.put("f:" + eff(a[1]), Math.max(1, turn)); field.add(eff(a[1]));
+                    if (eff(a[1]).endsWith(" Terrain")) noteLength("f:" + eff(a[1]), line, "terrainextender"); log.line("  " + eff(a[1]) + " started.", K_MINOR); break;
                 case "-fieldend": field.remove(eff(a[1])); log.line("  " + eff(a[1]) + " ended.", K_MINOR); break;
                 case "-sidestart": {
                     Side s = side(a[1]);
                     s.conditions.add(eff(a[2]));
                     since.put("s:" + (s == p2 ? "p2" : "p1") + ":" + eff(a[2]), Math.max(1, turn));
+                    if (!eff(a[2]).equals("Tailwind")) noteLength("s:" + (s == p2 ? "p2" : "p1") + ":" + eff(a[2]), line, "lightclay");
                     log.line("  " + eff(a[2]) + " on " + (s == foe() ? "the opposing" : "your") + " side.", K_MINOR);
                     break;
                 }
@@ -616,8 +677,11 @@ final class Battle {
                 case "-resisted": log.line("  It's not very effective…", K_MINOR); break;
                 case "-immune": log.line("  It doesn't affect " + name(a[1]) + "…", K_MINOR); break;
                 case "-miss": log.line("  " + name(a[1]) + "'s attack missed!", K_MINOR); break;
-                case "-fail": log.line("  But it failed!", K_MINOR); break;
-                case "cant": log.line(name(a[1]) + " can't move (" + cantReason(a[2]) + ").", K_NORMAL); break;
+                case "-fail":
+                    if (lastStall != null && a.length > 1 && a[1].contains(":")) try { if (mon(a[1]) == lastStall) lastStall.stall = 0; } catch (RuntimeException ignored) { }
+                    log.line("  But it failed!", K_MINOR); break;
+                case "cant": try { mon(a[1]).acted = true; } catch (RuntimeException ignored) { }
+                    log.line(name(a[1]) + " can't move (" + cantReason(a[2]) + ").", K_NORMAL); break;
                 case "-ability": log.line("  [" + name(a[1]) + "'s " + a[2] + "]", K_MINOR); break;
                 case "-item": log.line("  " + name(a[1]) + " has " + a[2] + ".", K_MINOR); break;
                 case "-enditem": note(mon(a[1]), line.contains("[eat]") ? "ate " + a[2] : "lost " + a[2]); log.line("  " + name(a[1]) + "'s " + a[2] + " was used up/lost.", K_MINOR); break;

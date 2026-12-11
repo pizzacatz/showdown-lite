@@ -975,14 +975,14 @@ final class RichLog implements Battle.Tap {
                 String w = a[2];
                 cur.band = w.equals("RainDance") || w.equals("PrimordialSea") ? B_RAIN : w.equals("SunnyDay") || w.equals("DesolateLand") ? B_SUN
                         : w.equals("Sandstorm") ? B_SAND : w.equals("Snowscape") || w.equals("Snow") || w.equals("Hail") ? B_SNOW : 0;
-                if (cur.band != 0) tag("turn 1 of 5", NEUTRAL);
+                if (cur.band != 0 && Battle.fieldNums == 0) tag("turn 1 of 5", NEUTRAL);
                 break;
             }
             case "-fieldstart": {
                 if (a.length < 3) break;
                 String e = Battle.eff(a[2]);
                 if (e.equals("Trick Room")) cur.band = B_ROOM; else if (e.endsWith(" Terrain")) cur.band = B_TERRAIN;
-                if (cur.band != 0) tag("turn 1 of 5", NEUTRAL);
+                if (cur.band != 0 && Battle.fieldNums == 0) tag("turn 1 of 5", NEUTRAL);
                 break;
             }
             case "-fieldend": if (a.length > 2) cur.strike.add(new String[]{Battle.eff(a[2]), "-1"}); break;
@@ -992,7 +992,7 @@ final class RichLog implements Battle.Tap {
                 cur.sideWords.add(new String[]{e, sd});
                 if (cmd.equals("-sideend")) { cur.strike.add(new String[]{e, "-1"}); break; }
                 int len = e.equals("Tailwind") ? 4 : e.equals("Reflect") || e.equals("Light Screen") || e.equals("Aurora Veil") ? 5 : 0;
-                if (len > 0) tag("turn 1 of " + len, NEUTRAL);
+                if (len > 0 && Battle.fieldNums == 0) tag("turn 1 of " + len, NEUTRAL);
                 break;
             }
             case "-end": if (a.length > 3 && !silent) cur.strike.add(new String[]{Battle.eff(a[3]), "-1"}); break;

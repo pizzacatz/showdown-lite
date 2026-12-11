@@ -18,6 +18,50 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.77.0
+
+Three ways to play, chosen in **Options → Mode** or the battle's ⋮ menu.
+
+- **Study** shows every estimate, deduction and guess, as the app did before.
+- **Train** hides the numbers while you choose. Once every Pokémon has its choice the app asks you to call
+  the turn, and the last answer sends it. While you wait it shows the estimate beside each call; when the
+  turn has played out, a line above the controls says how many calls were right and spells out the misses
+  (tap it for all of them). The calls, each with its own switch:
+  - the damage you deal: knockout, half or more, or less, one call per target;
+  - their play: a move, Protect or a switch, for each opposing Pokémon;
+  - who moves first (off to start with), graded against the Speed the app knows;
+  - the damage you take (off to start with): whether each of yours lasts the turn;
+  - their lead, at team preview.
+  A call is set aside, not marked wrong, when a damage roll could have gone either way, when a critical
+  hit, a miss or Protect meant it was never tested, and when Speed ranges overlap. With under 20 seconds
+  on the timer the calls are skipped. "Skip the calls" sends the turn without them.
+- **Event** shows no aids, notes or prompts, and cannot be left until the battle is over. Holding a
+  Pokémon still opens Showdown's own tooltip, which includes its Speed range.
+- A phone that already had the app starts in Train; a new install starts in Event.
+- **Training scorecard** (More, and Options → Mode): how each kind of call has gone over 7 days and all
+  time, and what you miss most. "Save misses" writes those as a flashcard deck file (Fluency Trainer's format).
+- **Train in the replay viewer:** the "Train" button stops a replay at the start of each turn and asks what
+  the other side does, then plays the turn and grades it. "Switch sides" calls for the other player.
+- Train hides how many turns weather, terrain, Trick Room, Tailwind and screens have left. ⋮ → "Look up the
+  field" shows them, and look-ups are counted on the scorecard.
+
+Study also shows more:
+
+- **⋮ → What is known:** each opposing Pokémon seen so far with the stats it can still have (value and
+  points), marked where turn order or damage has narrowed them, plus its item and alignment.
+- **What an opposing Pokémon can't do this turn:** "Their moves" marks a move "locked" when a Choice item
+  holds it to another, "spent" for Fake Out or First Impression after its first turn out, and "1 in 3" on
+  Protect after a Protect. "What is known" says the same in words.
+- **Switch tiles** say what the opposing Pokémon on the field could do to the one coming in ("takes ≤57%",
+  or "may be KO'd").
+- Weather, terrain and screens count 8 turns when the Pokémon that set them is known to hold the item
+  that extends them.
+
+Reviewing:
+
+- The review sheet has **"The turn that decided it"**, kept with the note in History.
+- Between games of a set there is a box for what you will change next game. It opens the same review sheet.
+
 ## 0.76.1
 
 - The "Damage calcs" button is gone from the end screen and from between games of a set. Damage calcs
