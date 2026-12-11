@@ -45,6 +45,9 @@ final class History {
         boolean starSeen;
         /** Your own answer to "why did you lose?" (one of Ledger.WHY's keys), "" when not reviewed. */
         String why = "";
+        /** The focus this was played under (its text, and the key that says which calls are about it), whether you held to it
+         *  ("h", "p" or "l"; "" when not reviewed) and the one correction you wrote. */
+        String focus = "", focusKey = "", held = "", fix = "";
         /** On the game that ended a best-of set: how the set went for you ('W', 'L' or 'T'), 0 when not known. */
         char setWon;
         /** Which exact version of the team this was played with (see Ledger.teamVersion), "" when not known. */
@@ -74,6 +77,9 @@ final class History {
             if (stars > 0) o.put("st", stars);
             if (starSeen) o.put("ss", true);
             if (!why.isEmpty()) o.put("why", why);
+            if (!focus.isEmpty()) o.put("fo", focus).put("fk", focusKey);
+            if (!held.isEmpty()) o.put("fh", held);
+            if (!fix.isEmpty()) o.put("fx", fix);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
             if (!teamId.isEmpty()) o.put("ti", teamId);
@@ -111,6 +117,10 @@ final class History {
             e.note = o.optString("n");
             e.keyTurn = o.optInt("kt", 0);
             e.mode = o.optInt("md", -1);
+            e.focus = o.optString("fo", "");
+            e.focusKey = o.optString("fk", "");
+            e.held = o.optString("fh", "");
+            e.fix = o.optString("fx", "");
             e.stars = o.optInt("st", 0);
             e.starSeen = o.optBoolean("ss");
             e.why = o.optString("why");

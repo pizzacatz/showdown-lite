@@ -178,6 +178,29 @@ final class ReplayFiles {
         return n.replaceAll("[\\\\/:*?\"<>|\\[\\]]", " ").replaceAll("\\s+", " ").trim() + ".html";
     }
 
+    /** Writes a text file beside the replays, replacing one of the same name. */
+    static void saveText(Context c, SharedPreferences p, String name, String mime, String text) throws Exception {
+        byte[] data = text.getBytes(StandardCharsets.UTF_8);
+        Uri t = tree(p);
+        if (t == null) {
+            try (OutputStream out = new java.io.FileOutputStream(new File(appDir(c), name))) { out.write(data); }
+            return;
+        }
+        ContentResolver cr = c.getContentResolver();
+        String docId = DocumentsContract.getTreeDocumentId(t);
+        Uri doc = null;
+        String[] cols = {DocumentsContract.Document.COLUMN_DOCUMENT_ID, DocumentsContract.Document.COLUMN_DISPLAY_NAME};
+        try (Cursor cur = cr.query(DocumentsContract.buildChildDocumentsUriUsingTree(t, docId), cols, null, null, null)) {
+            while (cur != null && cur.moveToNext()) if (name.equals(cur.getString(1))) doc = DocumentsContract.buildDocumentUriUsingTree(t, cur.getString(0));
+        }
+        if (doc == null) doc = DocumentsContract.createDocument(cr, DocumentsContract.buildDocumentUriUsingTree(t, docId), mime, name);
+        if (doc == null) throw new java.io.IOException("Couldn't create the file");
+        try (OutputStream out = cr.openOutputStream(doc, "wt")) {
+            if (out == null) throw new java.io.IOException("Couldn't write the file");
+            out.write(data);
+        }
+    }
+
     /** Writes the file; returns where it went (for the notice), or throws. */
     static String save(Context c, SharedPreferences p, String name, String html) throws Exception {
         byte[] data = html.getBytes(StandardCharsets.UTF_8);

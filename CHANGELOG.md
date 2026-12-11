@@ -18,6 +18,20 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.79.0
+
+- **Today's focus.** A card on the Battle tab, under your team, holds the one thing you are working on.
+  Tapping it opens a picker with your weakest areas from the last 14 days of calls (an area needs 8 graded
+  calls, and more than 1 miss in 7), a box for a focus in your own words, and "No focus". The card shows
+  the day's games, how many you reviewed and held it in, and your calls on it.
+- **The focus at team preview.** One line under the battle scene in Study and Train. Event hides it.
+- **The review sheet asks about the focus.** Three chips (Held it, Partly, Lost it) and the calls from that
+  battle that were about it. A new "One correction" box ("Next time I will…") comes first; the longer
+  note is behind "More notes".
+- **A review note for each day.** Saving a review writes `review-YYYY-MM-DD.md` beside your replays, under
+  four headings: the goal, the decision that cost each loss, the numbers, and the correction.
+- History cards show the correction.
+
 ## 0.78.0
 
 - **Stars.** ⋮ → "Star turn N" marks a turn to come back to, in every mode including Event; the same item

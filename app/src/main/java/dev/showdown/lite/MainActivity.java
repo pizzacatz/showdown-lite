@@ -1475,6 +1475,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.theirs = History.speciesCsv(b.foe());
         e.turns = b.turn;
         e.mode = mode();
+        e.focus = Focus.text(prefs);
+        e.focusKey = Focus.key(prefs);
         e.stars = Marks.starTurns(Marks.load(this, b.room)).size();
         e.myBrought = History.broughtCsv(b.mine());
         // The game's own list of who you picked is better than who happened to come in: it has the Pokémon that
@@ -2793,6 +2795,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
         tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) go(M_TEAMS); else chooseTeam(); });
         addWin(tr, update != null ? 8 : 0);
+        addWin(focusCard(), 8);
 
         // ---- things waiting on you: challenges, a best-of set's next game ----
         LinearLayout bw = Emerald.win(this);
@@ -4266,6 +4269,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             // Both teams: yours, then theirs. (Older entries only know the opponent's.)
             if (!e.mine.isEmpty() || !e.theirs.isEmpty())
                 bw.addView(teamsRow("You", e.mine, e.myBrought, e.myLeads, "Foe", e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
+            if (!e.fix.isEmpty()) bw.addView(Views.text(this, e.fix.toLowerCase(java.util.Locale.ROOT).startsWith("next time") ? e.fix : "Next time: " + e.fix, 13, Emerald.TTL, false), Views.full(-1, 6));
             if (!e.note.isEmpty()) {
                 TextView nt = Views.text(this, (e.keyTurn > 0 ? "Turn " + e.keyTurn + " · " : "Note: ") + e.note, 13, Emerald.TTL, false);
                 bw.addView(nt, Views.full(-1, 6));
@@ -4524,13 +4528,173 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return row;
     }
 
-    /** Review a battle: for a loss, what it was down to (one tap, and tapping it again clears it), then a note. */
+    /** The gold of the focus: its card, its line at preview, the outline on the Pokémon it names. */
+    private static final int C_FOCUS = 0xFFE8C04A;
+
+    /** The Battle tab's card for the one thing you are working on. Tapping it opens the picker. */
+    private View focusCard() {
+        LinearLayout w = Emerald.win(this);
+        if (Emerald.dark) {
+            GradientDrawable g = Views.round(Emerald.WIN, 12);
+            g.setStroke(dp(1.5f), C_FOCUS);
+            w.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), g, null));
+        } else w.setBackground(Emerald.button(Emerald.WIN));
+        TextView k = Emerald.label(this, "Today's focus");
+        k.setTextColor(Emerald.dark ? C_FOCUS : Emerald.NAVY);
+        w.addView(k);
+        String text = Focus.text(prefs), key = Focus.key(prefs), sub;
+        if (text.isEmpty()) {
+            text = "Pick a focus";
+            sub = "One thing to work on, suggested from your missed calls";
+        } else {
+            long today = Focus.dayStart(System.currentTimeMillis());
+            int games = 0, reviewed = 0, held = 0;
+            for (History.E e : History.all(prefs)) {
+                if (e.time < today || !e.focus.equals(text)) continue;
+                games++;
+                if (e.held.isEmpty()) continue;
+                reviewed++;
+                if (e.held.equals("h")) held++;
+            }
+            List<String[]> calls = key.isEmpty() ? new ArrayList<>() : Train.load(this);
+            int[] day = Focus.tally(calls, key, today, ""), span = Focus.tally(calls, key, System.currentTimeMillis() - Focus.DAYS * 86_400_000L, "");
+            List<String> bits = new ArrayList<>();
+            if (games == 0) {
+                if (span[1] > 0) bits.add(span[0] + " of " + span[1] + " right in the last " + Focus.DAYS + " days");
+                bits.add("no games yet today");
+            } else {
+                bits.add(games + (games == 1 ? " game today" : " games today"));
+                bits.add(reviewed == 0 ? "none reviewed" : "held in " + held + " of " + reviewed + " reviewed");
+                if (day[1] > 0) bits.add("calls on it " + day[0] + " of " + day[1]);
+            }
+            sub = TextUtils.join(" · ", bits);
+            sub = Character.toUpperCase(sub.charAt(0)) + sub.substring(1);
+        }
+        TextView t = Views.text(this, text, 16, Emerald.TTL, true);
+        w.addView(t, Views.full(-1, 3));
+        TextView st = Emerald.dim(this, sub, 12.5f);
+        st.setSingleLine(false);
+        w.addView(st, Views.full(-1, 2));
+        w.setClickable(true);
+        w.setContentDescription("Today's focus: " + text + ". " + sub + ". Tap to change.");
+        w.setOnClickListener(v -> pickFocus());
+        return w;
+    }
+
+    /** Choose the focus: your weakest areas from the scorecard, your own words, or none. */
+    private void pickFocus() {
+        List<Focus.Sug> sugs = Focus.suggest(this);
+        String now = Focus.text(prefs), nowKey = Focus.key(prefs);
+        LinearLayout box = new LinearLayout(this);
+        box.setOrientation(LinearLayout.VERTICAL);
+        int none = sugs.size();
+        int[] sel = {-1};
+        if (now.isEmpty()) sel[0] = none;
+        for (int i = 0; i < sugs.size(); i++) if (sugs.get(i).key.equals(nowKey)) sel[0] = i;
+        EditText own = field("Or write your own", false);
+        own.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        if (!now.isEmpty() && sel[0] < 0) own.setText(now);
+        TextView hd = Emerald.label(this, "From your misses · last " + Focus.DAYS + " days");
+        box.addView(hd);
+        if (sugs.isEmpty()) {
+            TextView nt = Views.text(this, "Nothing to suggest yet. An area is suggested once it has " + Focus.MIN_CALLS + " graded calls in " + Focus.DAYS + " days and you miss more than 1 in 7 of them.", 13, C_DIM, false);
+            box.addView(nt, Views.full(-1, 6));
+        }
+        LinearLayout rows = new LinearLayout(this);
+        rows.setOrientation(LinearLayout.VERTICAL);
+        box.addView(rows, Views.full(-1, 4));
+        Runnable[] draw = new Runnable[1];
+        draw[0] = () -> {
+            rows.removeAllViews();
+            for (int i = 0; i <= none; i++) {
+                int ix = i;
+                boolean on = sel[0] == i && own.getText().toString().trim().isEmpty();
+                LinearLayout r = Emerald.hrow(this);
+                r.setMinimumHeight(dp(46));
+                r.setPadding(dp(10), dp(4), dp(10), dp(4));
+                GradientDrawable g = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : 0, 10);
+                if (on) g.setStroke(dp(1.5f), C_ACCENT);
+                r.setBackground(g);
+                TextView t = Views.text(this, i == none ? "No focus" : sugs.get(i).label, 14.5f, C_TEXT, on);
+                r.addView(t, textWeight());
+                if (i < none) r.addView(Views.text(this, sugs.get(i).right + " of " + sugs.get(i).n, 13, BAD, true));
+                r.setOnClickListener(v -> { sel[0] = ix; own.setText(""); own.clearFocus(); draw[0].run(); });
+                rows.addView(r, Views.full(-1, 2));
+            }
+        };
+        draw[0].run();
+        own.addTextChangedListener(new android.text.TextWatcher() {
+            boolean had = !own.getText().toString().trim().isEmpty();
+            public void beforeTextChanged(CharSequence c, int a1, int b1, int c1) { }
+            public void onTextChanged(CharSequence c, int a1, int b1, int c1) { }
+            public void afterTextChanged(android.text.Editable ed) { boolean has = !ed.toString().trim().isEmpty(); if (has != had) { had = has; draw[0].run(); } }
+        });
+        box.addView(own, Views.full(48, 8));
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new Sheet(this).setTitle("Today's focus").setView(sv).setPositiveButton("Set focus", (d, x) -> {
+            String mine = own.getText().toString().trim();
+            if (!mine.isEmpty()) Focus.set(prefs, mine, "");
+            else if (sel[0] >= 0 && sel[0] < none) Focus.set(prefs, sugs.get(sel[0]).label, sugs.get(sel[0]).key);
+            else if (sel[0] == none) Focus.set(prefs, "", "");
+            builtMode = -1;
+            refresh();
+        }).setNegativeButton("Cancel", null).show();
+    }
+
+    /** Writes the day's review note beside the replays (off the main thread: the folder may be slow). */
+    private void writeReviewNote(long when) {
+        List<History.E> all = History.all(prefs);
+        new Thread(() -> {
+            try {
+                String note = Focus.note(this, all, when);
+                if (note != null) ReplayFiles.saveText(this, prefs, "review-" + Focus.day(when) + ".md", "text/markdown", note);
+            } catch (Exception ex) {
+                main.post(() -> notice("Couldn't save the review note: " + ex.getMessage()));
+            }
+        }, "review-note").start();
+    }
+
+    /**
+     * Review a battle: whether you held your focus, for a loss what it was down to (one tap, and tapping it again
+     * clears it), the turn that decided it, and the one correction. Saving also writes the day's review note.
+     */
     private void reviewBattle(History.E e) {
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
-        String[] why = {e.why};
+        String[] why = {e.why}, held = {e.held};
+        if (!e.focus.isEmpty()) {
+            TextView fl = Emerald.dim(this, "Focus: " + e.focus, 13);
+            fl.setSingleLine(false);
+            box.addView(fl);
+            LinearLayout hc = new LinearLayout(this);
+            box.addView(hc, Views.full(-2, 6));
+            Runnable[] drawH = new Runnable[1];
+            drawH[0] = () -> {
+                hc.removeAllViews();
+                int sel = java.util.Arrays.asList(Focus.HELD).indexOf(held[0]);
+                hc.addView(chipRow(java.util.Arrays.asList(Focus.HELD_NAMES), sel, ix -> { held[0] = ix == sel ? "" : Focus.HELD[ix]; drawH[0].run(); }));
+            };
+            drawH[0].run();
+            // the calls that touched the focus in this battle: misses first, four lines at most
+            List<String> lines = new ArrayList<>();
+            int right = 0, n = 0;
+            for (int pass = 0; pass < 2; pass++) for (String[] r : Train.load(this)) {
+                if (r.length < 8 || !r[7].equals(e.room) || !Focus.about(e.focusKey, r)) continue;
+                boolean ok = r[6].equals("right");
+                if (!ok && !r[6].equals("wrong")) continue;
+                if (pass == 0) { n++; if (ok) right++; }
+                if ((pass == 0) != ok && lines.size() < 4) lines.add(Focus.callLine(r));
+            }
+            if (n > 0) {
+                TextView ct = Views.text(this, "Calls on it this game: " + right + " of " + n + " right\n" + TextUtils.join("\n", lines), 12.5f, C_DIM, false);
+                ct.setPadding(dp(10), dp(8), dp(10), dp(8));
+                ct.setBackground(Views.round(Emerald.dark ? 0xFF0F1115 : Emerald.FIELD, 10));
+                box.addView(ct, Views.full(-1, 6));
+            }
+        }
         if (e.result == 'L') {
-            box.addView(Emerald.dim(this, "Why did you lose?", 13));
+            box.addView(Emerald.dim(this, "Why did you lose?", 13), Views.full(-1, e.focus.isEmpty() ? 0 : 12));
             LinearLayout chips = new LinearLayout(this);
             box.addView(chips, Views.full(-2, 6));
             List<String> names = new ArrayList<>();
@@ -4563,21 +4727,40 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         kt.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(38)));
         kt.addView(kv, new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT));
         kt.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(38)));
-        box.addView(kt, Views.full(-2, e.result == 'L' ? 12 : 0));
-        EditText f = field("What happened, what to change", false);
+        box.addView(kt, Views.full(-2, e.result == 'L' || !e.focus.isEmpty() ? 12 : 0));
+        // The one correction, said as what you will do: specific, and about next time
+        box.addView(Emerald.dim(this, "One correction", 13), Views.full(-1, 12));
+        EditText fx = field("Next time I will…", false);
+        fx.setSingleLine(false);
+        fx.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        fx.setPadding(dp(12), dp(10), dp(12), dp(10));
+        fx.setText(e.fix);
+        fx.setSelection(fx.getText().length());
+        box.addView(fx, Views.full(-2, 6));
+        EditText f = field("What happened", false);
         f.setSingleLine(false);
         f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
         f.setPadding(dp(12), dp(10), dp(12), dp(10));
         f.setText(e.note);
-        f.setSelection(f.getText().length());
-        box.addView(f, Views.full(-2, 12));
-        f.requestFocus(); // ready to type: the keyboard comes up with the sheet
-        f.postDelayed(() -> { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(f, 0); }, 250);
-        new Sheet(this).setTitle("Review this battle").setView(box).setPositiveButton("Save", (d, x) -> {
+        f.setVisibility(e.note.isEmpty() ? View.GONE : View.VISIBLE);
+        TextView more = Views.text(this, "More notes  ▾", 13.5f, Emerald.dark ? 0xFF9DBDFF : Emerald.NAVY, true);
+        more.setPadding(0, dp(12), dp(12), dp(8));
+        more.setVisibility(e.note.isEmpty() ? View.VISIBLE : View.GONE);
+        more.setOnClickListener(v -> { more.setVisibility(View.GONE); f.setVisibility(View.VISIBLE); f.requestFocus(); });
+        box.addView(more);
+        box.addView(f, Views.full(-2, 8));
+        fx.requestFocus(); // ready to type: the keyboard comes up with the sheet
+        fx.postDelayed(() -> { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(fx, 0); }, 250);
+        ScrollView sv = new ScrollView(this);
+        sv.addView(box);
+        new Sheet(this).setTitle("Review this battle").setView(sv).setPositiveButton("Save", (d, x) -> {
             e.note = f.getText().toString().trim();
+            e.fix = fx.getText().toString().trim();
+            e.held = held[0];
             e.keyTurn = key[0];
             e.why = why[0];
             History.save(prefs, History.all(prefs));
+            writeReviewNote(e.time);
             builtMode = -1;
             refresh();
         }).setNegativeButton("Cancel", null).show();
@@ -5731,7 +5914,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout cell = new LinearLayout(this);
             cell.setOrientation(LinearLayout.VERTICAL);
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            cell.setBackground(Views.round(0xCC161A21, 10));
+            GradientDrawable cellBg = Views.round(0xCC161A21, 10);
+            String ff = mode() == Train.EVENT ? "" : Login.toId(Focus.foe(Focus.key(prefs)));
+            if (!ff.isEmpty() && Login.toId(sp.replaceFirst("-\\*$", "")).equals(ff)) cellBg.setStroke(dp(1.5f), C_FOCUS); // the Pokémon your focus names
+            cell.setBackground(cellBg);
             cell.setPadding(dp(4), dp(4), dp(4), dp(6));
             ImageView img = sprite();
             Sprites.load(img, Dex.spriteId(sp), false);
@@ -7130,6 +7316,18 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int total = mons.length();
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
+        if (mode() != Train.EVENT && !Focus.text(prefs).isEmpty()) {
+            LinearLayout fr = Emerald.hrow(this);
+            TextView fk = Views.text(this, "FOCUS", 11, C_FOCUS, true);
+            fk.setLetterSpacing(0.09f);
+            fr.addView(fk);
+            TextView ft = Views.text(this, Focus.text(prefs), 13, C_TEXT, false);
+            ft.setSingleLine();
+            ft.setEllipsize(TextUtils.TruncateAt.END);
+            ft.setPadding(dp(8), 0, 0, 0);
+            fr.addView(ft, textWeight());
+            controls.addView(fr, Views.full(-1, 4));
+        }
         if (mode() != Train.EVENT) { renderPlanAtPreview(req, mons, pick); renderMonNotes(); }
         if ((mode() == Train.TRAIN && opt("trLead", true)) || (mode() == Train.STUDY && opt("stLead", false))) renderLeadCall();
         if (pick == 0) {
