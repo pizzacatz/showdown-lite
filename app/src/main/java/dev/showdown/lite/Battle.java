@@ -119,6 +119,8 @@ final class Battle {
     /** How much of the field the log's turn band says: 0 names and turns left, 1 names only (Train), 2 nothing (Event). */
     static volatile int fieldNums;
     private Mon lastMover, lastStall;
+    /** Things worth a line in the training notes as they happen (Protect after Protect, a spent Fake Out); the screen takes them after each feed. */
+    final List<String> events = new ArrayList<>();
     private static final java.util.Set<String> STALL = new java.util.HashSet<>(java.util.Arrays.asList("protect", "detect", "spikyshield",
             "kingsshield", "banefulbunker", "silktrap", "burningbulwark", "obstruct", "endure", "wideguard", "quickguard"));
 
@@ -586,10 +588,20 @@ final class Battle {
                     if (!line.contains("|[from]") || line.contains("[from]lockedmove")) {
                         Mon mm = mon(a[1]);
                         mm.used.add(a[2]);
+                        if (!mm.acted && !firstTurnOnly(Login.toId(a[2]))) {
+                            Side ms = p1.team.containsValue(mm) ? p1 : p2;
+                            Shown msh = ms.shownFor(mm.species);
+                            if (msh != null) for (String kn : msh.moves) if (firstTurnOnly(Login.toId(kn))) events.add(mm.species + " can no longer use " + eff(kn.replaceAll("(?<=[a-z])(?=[A-Z])", " ")));
+                        }
                         mm.acted = true;
                         mm.lastMove = a[2];
                         lastMover = mm;
-                        if (STALL.contains(Login.toId(a[2]))) { mm.stall = mm.stallTurn == turn - 1 ? mm.stall + 1 : 1; mm.stallTurn = turn; lastStall = mm; }
+                        if (STALL.contains(Login.toId(a[2]))) {
+                            mm.stall = mm.stallTurn == turn - 1 ? mm.stall + 1 : 1;
+                            mm.stallTurn = turn;
+                            lastStall = mm;
+                            if (mm.stall > 1 && stallMove(Login.toId(a[2]))) events.add(mm.species + " used " + a[2] + " again: it works 1 time in " + (int) Math.pow(3, Math.min(6, mm.stall - 1)));
+                        }
                         else { mm.stall = 0; lastStall = null; }
                     }
                     break;

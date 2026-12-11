@@ -38,6 +38,11 @@ final class History {
         String note = "";
         /** The turn you marked as the one that decided the battle; 0 when not marked. */
         int keyTurn;
+        /** The mode it was played in (Train.STUDY, TRAIN or EVENT); -1 for battles from before modes. */
+        int mode = -1;
+        /** Turns starred or noted, and whether the replay has been opened since (the "To review" list). */
+        int stars;
+        boolean starSeen;
         /** Your own answer to "why did you lose?" (one of Ledger.WHY's keys), "" when not reviewed. */
         String why = "";
         /** On the game that ended a best-of set: how the set went for you ('W', 'L' or 'T'), 0 when not known. */
@@ -65,6 +70,9 @@ final class History {
             if (ots) o.put("ots", true);
             if (!note.isEmpty()) o.put("n", note);
             if (keyTurn > 0) o.put("kt", keyTurn);
+            if (mode >= 0) o.put("md", mode);
+            if (stars > 0) o.put("st", stars);
+            if (starSeen) o.put("ss", true);
             if (!why.isEmpty()) o.put("why", why);
             if (scanned) o.put("sc", true);
             if (!teamVer.isEmpty()) o.put("tv", teamVer);
@@ -102,6 +110,9 @@ final class History {
             e.ots = o.optBoolean("ots");
             e.note = o.optString("n");
             e.keyTurn = o.optInt("kt", 0);
+            e.mode = o.optInt("md", -1);
+            e.stars = o.optInt("st", 0);
+            e.starSeen = o.optBoolean("ss");
             e.why = o.optString("why");
             e.scanned = o.optBoolean("sc");
             e.teamVer = o.optString("tv");
@@ -186,6 +197,15 @@ final class History {
     }
 
     /** The battle played in this room, if it is among the newest few (the one that just ended is the newest). */
+    /** Any battle by its room, or by its saved replay's file name (the whole history, not only the latest few). */
+    static E lookup(SharedPreferences p, String room, String replay) {
+        synchronized (History.class) {
+            if (cache == null) load(p);
+            for (E e : cache) if ((room != null && !room.isEmpty() && e.room.equals(room)) || (replay != null && !replay.isEmpty() && e.replay.equals(replay))) return e;
+        }
+        return null;
+    }
+
     static E find(SharedPreferences p, String room) {
         synchronized (History.class) {
             if (cache == null) load(p);

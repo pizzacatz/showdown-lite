@@ -18,6 +18,27 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.78.0
+
+- **Stars.** ⋮ → "Star turn N" marks a turn to come back to, in every mode including Event; the same item
+  takes the star off. A starred battle shows "★ 2" on its History card and is in "To review" until its
+  replay has been opened.
+- **Notes on a turn.** ⋮ → "Add a note" (Study and Train) writes a line of your own on the current turn and
+  stars it.
+- **The training tools write into the battle log.** After each turn: your calls, how each went, and the
+  estimate you were shown. When turn order or damage narrows an opposing Pokémon's stats: a "Learned" line
+  with what is left. Also a line when Protect is used again (with its odds) and when Fake Out or First
+  Impression can no longer be used. Event shows none of these while it is played, but keeps them.
+- **In the replay viewer** your stars, notes and the turn you said decided the battle are under their turn's
+  heading. A ☆ button stars the turn on screen, and "★ 2 ▶" steps through the starred turns. "Notes off / on"
+  in the log's header adds the calls and "Learned" lines at the end of the turn they belong to; off, the
+  log is the battle's own. This is only there for battles played from this version on, opened from History.
+- **Calls in Study.** Options → Mode has two switches, off to start with: call their play, and call their
+  lead. The damage and Speed calls stay in Train, where the numbers are hidden. The scorecard counts calls
+  made in Study apart from Train's.
+- History cards say which mode a battle was played in, and the search finds "train", "study" or "event".
+- If the connection drops and the log is drawn again, your marks and the notes so far come back in one block.
+
 ## 0.77.1
 
 - Type effectiveness is back on the move and target tiles in Event mode: the game itself shows it.

@@ -68,12 +68,22 @@ public final class ReplayActivity extends Activity {
     private int askedTurn = -1, trainRight, trainCounted;
     private List<Train.Call> rcalls = new ArrayList<>(), rlast = new ArrayList<>();
     private boolean rlocked;
+    // What was added to the battle when it was played: stars, notes, calls, what the app learned (see Marks)
+    private String room = "";
+    private int userKey, curTurn;
+    private boolean notesOn;
+    private List<String[]> marks = new ArrayList<>();
+    private TextView starBtn, nextStarBtn, notesToggle;
 
     @Override protected void onCreate(Bundle b) {
         super.onCreate(b);
         Views.density = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("sd", MODE_PRIVATE);
         Scene.noTips = false; // a replay is review: details on a hold, whatever the mode
+        room = getIntent().getStringExtra("room") == null ? "" : getIntent().getStringExtra("room");
+        userKey = getIntent().getIntExtra("keyTurn", 0);
+        notesOn = prefs.getBoolean("replayNotes", false);
+        marks = Marks.load(this, room);
         speed = Math.max(0, Math.min(SPEEDS.length - 1, prefs.getInt("replaySpeed2", 2)));
         music = prefs.getBoolean("replayMusic", prefs.getInt("musicVol", 0) > 0);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -180,6 +190,41 @@ public final class ReplayActivity extends Activity {
         keyBtn.setBackground(Views.ripple(C_BTN, 8));
         keyBtn.setVisibility(android.view.View.GONE);
         r1.addView(keyBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
+        // Your own marks: star the turn on screen, and step through the starred turns (and the one you said decided it)
+        starBtn = Views.text(this, "☆", 17, C_TEXT, true);
+        starBtn.setGravity(Gravity.CENTER);
+        starBtn.setBackground(Views.ripple(C_BTN, 8));
+        starBtn.setOnClickListener(v -> {
+            if (room.isEmpty() || curTurn < 1) return;
+            Marks.toggleStar(this, room, curTurn);
+            marks = Marks.load(this, room);
+            History.E e = History.lookup(prefs, room, null);
+            if (e != null) { e.stars = Marks.starTurns(marks).size(); History.save(prefs, History.all(prefs)); }
+            renderStars();
+            loadText();
+        });
+        LinearLayout.LayoutParams sbp = new LinearLayout.LayoutParams(dp(40), dp(36));
+        sbp.leftMargin = dp(6);
+        r1.addView(starBtn, sbp);
+        nextStarBtn = Views.text(this, "★ ▶", 13, 0xFFFFD34D, true);
+        nextStarBtn.setGravity(Gravity.CENTER);
+        nextStarBtn.setPadding(dp(8), 0, dp(8), 0);
+        nextStarBtn.setBackground(Views.ripple(C_BTN, 8));
+        nextStarBtn.setContentDescription("Go to the next starred turn");
+        nextStarBtn.setOnClickListener(v -> {
+            java.util.TreeSet<Integer> st = stops();
+            if (st.isEmpty() || scene == null) return;
+            Integer to = st.higher(curTurn);
+            if (to == null) to = st.first();
+            seek.setProgress(to);
+            turnText.setText(turnLabel(to));
+            scene.run("psSeekTurn(" + to + ")");
+        });
+        LinearLayout.LayoutParams nsp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
+        nsp.leftMargin = dp(6);
+        r1.addView(nextStarBtn, nsp);
+        starBtn.setVisibility(room.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+        renderStars();
         controls.addView(r1, Views.full(40, 0));
 
         LinearLayout r2 = new LinearLayout(this);
@@ -225,6 +270,21 @@ public final class ReplayActivity extends Activity {
             shown = -1; // redraw in the other style
         });
         renderLogToggle();
+        // Training notes: the calls made and what the app learned, at the turn they belong to. Off, the log is the battle's own.
+        notesToggle = Views.text(this, "", 13, 0xFF9DBDFF, true);
+        notesToggle.setGravity(Gravity.CENTER);
+        notesToggle.setPadding(dp(10), 0, dp(10), 0);
+        notesToggle.setOnClickListener(v -> {
+            notesOn = !notesOn;
+            prefs.edit().putBoolean("replayNotes", notesOn).apply();
+            renderNotesToggle();
+            loadText();
+        });
+        renderNotesToggle();
+        boolean anyNotes = false;
+        for (String[] m : marks) if (m[1].equals(Marks.CALL) || m[1].equals(Marks.LEARN)) anyNotes = true;
+        notesToggle.setVisibility(anyNotes ? android.view.View.VISIBLE : android.view.View.GONE);
+        lh.addView(notesToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
         lh.addView(logToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
         root.addView(lh, Views.full(30, 0));
 
@@ -612,6 +672,20 @@ public final class ReplayActivity extends Activity {
         PsLog.rich = prefs.getBoolean("richLog", true);
         compactEnds = new int[forText.size()];
         compactText = new CompactLog().all(forText, b, bands, compactEnds);
+        final CharSequence[][] add = markLines(forText.size());
+        if (add != null) { // the compact log is one text with an end per line: put the marks in and move the ends along
+            SpannableStringBuilder res = new SpannableStringBuilder();
+            int prev = 0;
+            for (int i = 0; i < compactEnds.length; i++) {
+                int end = Math.min(compactEnds[i], compactText.length());
+                if (add[0][i] != null) res.append(add[0][i]);
+                if (end > prev) res.append(compactText.subSequence(prev, end));
+                if (add[1][i] != null) res.append(add[1][i]);
+                prev = Math.max(prev, end);
+                compactEnds[i] = res.length();
+            }
+            compactText = res;
+        }
         scene.call("psTextEach(" + new JSONArray(forText) + "," + JSONObject.quote(view) + ")", json -> {
             if (json == null) return;
             List<CharSequence> out = new ArrayList<>();
@@ -621,6 +695,13 @@ public final class ReplayActivity extends Activity {
                     PsLog.band = i < bands.length ? bands[i] : "";
                     RichLog.Note[] one1 = notes != null && i < notes.length ? new RichLog.Note[]{notes[i]} : null;
                     SpannableStringBuilder sb = PsLog.render(a.getJSONArray(i).toString(), b, one1); // coloured, like the battle's log
+                    if (add != null && i < add[0].length && (add[0][i] != null || add[1][i] != null)) {
+                        SpannableStringBuilder with = new SpannableStringBuilder();
+                        if (add[0][i] != null) with.append(add[0][i]);
+                        if (sb != null) with.append(sb);
+                        if (add[1][i] != null) with.append(add[1][i]);
+                        sb = with;
+                    }
                     out.add(sb == null ? "" : sb);
                 }
             } catch (Exception ignored) { }
@@ -657,6 +738,7 @@ public final class ReplayActivity extends Activity {
             JSONObject o = new JSONObject(json);
             int step = Math.min(o.optInt("step"), lines.size());
             int turn = Math.max(0, o.optInt("turn"));
+            if (turn != curTurn) { curTurn = turn; renderStars(); }
             boolean paused = o.optBoolean("paused"), done = o.optBoolean("done");
             if (!dragging) {
                 seek.setProgress(turn);
@@ -686,6 +768,86 @@ public final class ReplayActivity extends Activity {
         shown = step;
         logView.requestLayout();
         logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+    }
+
+    // ---------------------------------------------------------------- stars, notes and the training notes
+
+    private void renderNotesToggle() {
+        notesToggle.setText(notesOn ? "Notes on" : "Notes off");
+        notesToggle.setTextColor(notesOn ? 0xFFFFD34D : 0xFF9DBDFF);
+        notesToggle.setContentDescription(notesOn ? "Training notes are shown in the log. Tap to hide them." : "Show the training notes in the log: your calls and what the app learned");
+    }
+
+    /** The turns the star button steps through: starred or noted ones, and the turn you said decided the battle. */
+    private java.util.TreeSet<Integer> stops() {
+        java.util.TreeSet<Integer> st = Marks.starTurns(marks);
+        if (userKey > 0) st.add(userKey);
+        return st;
+    }
+
+    private void renderStars() {
+        if (starBtn == null) return;
+        boolean on = Marks.starred(marks, curTurn);
+        starBtn.setText(on ? "★" : "☆");
+        starBtn.setTextColor(on ? 0xFFFFD34D : C_TEXT);
+        starBtn.setContentDescription(on ? "Turn " + curTurn + " is starred. Tap to take the star off." : "Star turn " + curTurn);
+        java.util.TreeSet<Integer> st = stops();
+        nextStarBtn.setVisibility(st.isEmpty() ? android.view.View.GONE : android.view.View.VISIBLE);
+        nextStarBtn.setText("★ " + st.size() + " ▶");
+    }
+
+    private static CharSequence markText(String line, int head) {
+        SpannableStringBuilder sb = new SpannableStringBuilder("  " + line + "\n");
+        final int E = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF9AA3AE), 0, sb.length(), E);
+        int sp = line.indexOf(' ');
+        if (sp > 0) {
+            sb.setSpan(new android.text.style.ForegroundColorSpan(head), 2, 2 + sp, E);
+            sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 2, 2 + sp, E);
+        }
+        return sb;
+    }
+
+    /**
+     * What goes into the log, per protocol line: [0] before the line's own text, [1] after it. Stars, notes and
+     * your deciding turn sit under their turn's heading, always. Calls and "Learned" lines close the turn they
+     * belong to (so a turn is over before they show), and only with Training notes on. Null when there's nothing.
+     */
+    private CharSequence[][] markLines(int n) {
+        if (marks.isEmpty() && userKey <= 0) return null;
+        CharSequence[][] out = new CharSequence[2][n];
+        java.util.Map<Integer, Integer> start = new java.util.HashMap<>();
+        int endLine = Math.max(0, Math.min(n, lines.size()) - 1);
+        for (int i = 0; i < lines.size() && i < n; i++) {
+            String l = lines.get(i);
+            if (l.startsWith("|turn|")) try { start.put(Integer.parseInt(l.substring(6).trim()), i); } catch (NumberFormatException ignored) { }
+            else if (l.startsWith("|win|") || l.startsWith("|tie")) endLine = i;
+        }
+        boolean any = false;
+        if (userKey > 0 && start.containsKey(userKey)) { put(out[1], start.get(userKey), markText("★ The turn you said decided it", 0xFFFFD34D)); any = true; }
+        for (String[] m : marks) {
+            int t = Marks.turn(m);
+            boolean mine = m[1].equals(Marks.STAR) || m[1].equals(Marks.NOTE);
+            if (mine) {
+                Integer at = start.get(t);
+                if (at == null) continue;
+                put(out[1], at, markText(m[1].equals(Marks.STAR) ? "★ Starred" : "★ Note: " + m[2], 0xFFFFD34D));
+                any = true;
+            } else if (notesOn) {
+                Integer next = start.get(t + 1);
+                int at = next != null ? next : endLine;
+                String line = m[1].equals(Marks.LEARN) ? "Learned: " + m[2] : m[2];
+                int col = line.startsWith("✓") ? 0xFF3FCF7A : line.startsWith("✗") ? 0xFFF0655C : 0xFFFFD34D;
+                put(out[0], at, markText(line, col));
+                any = true;
+            }
+        }
+        return any ? out : null;
+    }
+
+    private static void put(CharSequence[] arr, int i, CharSequence t) {
+        if (i < 0 || i >= arr.length) return;
+        if (arr[i] == null) arr[i] = t; else arr[i] = new SpannableStringBuilder(arr[i]).append(t);
     }
 
     // ---------------------------------------------------------------- Train on a replay

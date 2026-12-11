@@ -213,13 +213,15 @@ final class Train {
 
     private static String clean(String s) { return s == null ? "" : s.replace('\t', ' ').replace('\n', ' '); }
 
-    /** Adds graded calls to the scorecard: time, format, kind, subject, call, actual, grade. */
-    static void save(Context ctx, String format, List<Call> calls) {
+    /** Adds graded calls to the scorecard: time, format, kind, subject, call, actual, grade, room, turn, mode. */
+    static void save(Context ctx, String format, List<Call> calls) { save(ctx, format, calls, "", 0, TRAIN); }
+
+    static void save(Context ctx, String format, List<Call> calls, String room, int turn, int mode) {
         try (FileWriter w = new FileWriter(file(ctx), true)) {
             long t = System.currentTimeMillis();
             for (Call c : calls) {
                 if (c.grade.isEmpty()) continue;
-                w.write(t + "\t" + clean(format) + "\t" + c.kind + "\t" + clean(c.subject) + "\t" + clean(c.call) + "\t" + clean(c.actual) + "\t" + c.grade + "\n");
+                w.write(t + "\t" + clean(format) + "\t" + c.kind + "\t" + clean(c.subject) + "\t" + clean(c.call) + "\t" + clean(c.actual) + "\t" + c.grade + "\t" + clean(room) + "\t" + turn + "\t" + mode + "\n");
             }
         } catch (Exception ignored) { }
     }
@@ -240,6 +242,15 @@ final class Train {
     }
 
     static void clear(Context ctx) { file(ctx).delete(); }
+
+    /** A graded call in words, for the log and the replay: "✓ Iron Head → Oranguru · Less · estimate 27–32%". */
+    static String text(Call c) {
+        StringBuilder sb = new StringBuilder(mark(c.grade)).append(' ').append(c.label).append(" · ").append(c.call);
+        if (!c.actual.isEmpty() && !c.actual.equals(c.call)) sb.append(" · was ").append(c.actual);
+        if (c.grade.equals("void")) sb.append(" · not put to the test");
+        if (!c.shown.isEmpty() && c.kind.equals(K_DMG)) sb.append(" · estimate ").append(c.shown);
+        return sb.toString();
+    }
 
     static String mark(String grade) {
         switch (grade) {

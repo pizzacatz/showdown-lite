@@ -901,12 +901,41 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean wasEnded = again ? oldEnded : battle.ended, hadRequest = again ? oldRequest : battle.request != null;
         int prevRqid = battle.rqid;
         if (richLog != null) richLog.begin(battle);
+        final int turn0 = battle.turn;
+        java.util.Map<Battle.Mon, int[][]> known0 = null;
+        if (!init) try { known0 = knownAll(); } catch (RuntimeException ignored) { }
         boolean graded = false;
         if (train != null) for (int i = start; i < lines.length; i++) graded |= train.line(lines[i]);
         battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
-        if (graded && mode() == Train.TRAIN) Train.save(this, battle.formatId(), train.last);
-        gradeLead();
+        if (graded && mode() != Train.EVENT) Train.save(this, battle.formatId(), train.last, room, train.lastTurn, mode());
         final RichLog.Note[] notes = richLog == null ? null : richLog.notes(text.size());
+        // What the training tools add to the turn that just played: kept beside the battle for its replay,
+        // and written into the log now (not in Event, which shows nothing extra while it is played).
+        List<String> noteLines = new ArrayList<>();
+        if (!init) {
+            int md = mode();
+            if (graded && md != Train.EVENT) for (Train.Call c : train.last) if (c.done()) { String t = Train.text(c); Marks.add(this, room, train.lastTurn, Marks.CALL, t); noteLines.add(t); }
+            String lead = gradeLead();
+            if (lead != null) { Marks.add(this, room, 1, Marks.CALL, lead); noteLines.add(lead); }
+            List<String> learned = new ArrayList<>(battle.events);
+            try { learned.addAll(learnedSince(known0)); } catch (RuntimeException ignored) { }
+            for (String t : learned) { Marks.add(this, room, Math.max(1, turn0), Marks.LEARN, t); if (md != Train.EVENT) noteLines.add("Learned: " + t); }
+            if (!noteLines.isEmpty() && turn0 >= 1) noteLines.add(0, "Turn " + turn0 + ", looking back:"); // they land under the next turn's heading
+        } else {
+            // The whole log was sent again (the connection came back): it is drawn afresh, so what was added to it
+            // is put back in one block. The replay has each line at its own turn.
+            int md = mode();
+            for (String[] m : Marks.load(this, room)) {
+                int t = Marks.turn(m);
+                if (m[1].equals(Marks.STAR)) noteLines.add("★ Turn " + t + " starred");
+                else if (m[1].equals(Marks.NOTE)) noteLines.add("★ Turn " + t + " note: " + m[2]);
+                else if (md != Train.EVENT) noteLines.add("Turn " + t + " · " + (m[1].equals(Marks.LEARN) ? "Learned: " : "") + m[2]);
+            }
+            if (!noteLines.isEmpty()) noteLines.add(0, "Your marks and the training notes so far:");
+        }
+        battle.events.clear();
+        final CharSequence extra = noteLines.isEmpty() ? null : noteText(noteLines);
+        if (extra != null) appendTo(logViewB, extra);
         if (compact != null && !text.isEmpty()) appendTo(logViewB, compact.feed(text, battle));
         for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
         afterBattleUpdate(wasEnded, hadRequest, prevRqid);
@@ -925,8 +954,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 SpannableStringBuilder ps = json == null ? null : PsLog.render(json, battle, notes);
                 SpannableStringBuilder out = ps != null ? ps : chunk;
                 if (out.length() > 0) appendLog(out);
+                if (extra != null) appendLog(extra);
             });
-        } else if (chunk.length() > 0) appendLog(chunk);
+        } else { if (chunk.length() > 0) appendLog(chunk); if (extra != null) appendLog(extra); }
         refresh();
     }
 
@@ -1444,6 +1474,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.mine = History.speciesCsv(b.mine());
         e.theirs = History.speciesCsv(b.foe());
         e.turns = b.turn;
+        e.mode = mode();
+        e.stars = Marks.starTurns(Marks.load(this, b.room)).size();
         e.myBrought = History.broughtCsv(b.mine());
         // The game's own list of who you picked is better than who happened to come in: it has the Pokémon that
         // stayed in the back all battle. (Where every Pokémon is brought, who came in is still the useful list.)
@@ -2430,6 +2462,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean live = !over && b.request != null && Dex.loaded() && !b.request.optBoolean("teamPreview");
         items.add("Options");
         items.add("Mode: " + Train.NAMES[md]);
+        int curT = Math.max(1, b.turn);
+        boolean isStar = b.started && Marks.starred(Marks.load(this, b.room), curT);
+        if (b.started) items.add(isStar ? "Unstar turn " + curT : "Star turn " + curT);
+        if (b.started && md != Train.EVENT) items.add("Add a note");
         if (!over && md == Train.STUDY) items.add(movesOn ? "Hide their moves" : "Show their moves");
         if (b.request != null && Dex.loaded() && !b.request.optBoolean("teamPreview") && (over || md == Train.STUDY)) items.add("Damage calcs");
         if (md == Train.STUDY && Dex.loaded() && b.started) items.add("What is known");
@@ -2439,6 +2475,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String it = items.get(i);
             if (it.equals("Options")) openFormats();
             else if (it.startsWith("Mode: ")) pickMode();
+            else if (it.startsWith("Star turn") || it.startsWith("Unstar turn")) starTurn();
+            else if (it.equals("Add a note")) noteTurn();
             else if (it.equals("What is known")) showKnown();
             else if (it.endsWith("their moves")) { prefs.edit().putBoolean("theirMoves", !movesOn).apply(); refresh(); }
             else if (it.equals("Damage calcs")) showEndCalcs();
@@ -4004,7 +4042,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                                 mine ? "Foe" : "P2", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), String.join(",", in.leads[1 - ls])), Views.full(-1, 6));
                     w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
                     w.setClickable(true);
-                    w.setOnClickListener(v -> startActivity(new android.content.Intent(this, ReplayActivity.class).setData(it.uri).putExtra("me", username)));
+                    w.setOnClickListener(v -> openReplay(it.uri, History.lookup(prefs, null, it.name)));
                     w.setOnLongClickListener(v -> {
                         new Sheet(this)
                                 .setMessage("Delete this replay?\n\n" + title)
@@ -4185,7 +4223,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String[] hay = new String[shown];
         for (int i = 0; i < shown; i++) {
             History.E e = list.get(i);
-            hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs + " " + e.note).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
+            hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs + " " + e.note + (e.mode >= 0 && e.mode < 3 ? " " + Train.NAMES[e.mode] : "")).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
         }
         java.util.function.IntFunction<View> makeRow = i -> {
             History.E e = list.get(i);
@@ -4220,6 +4258,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
                     // the date and the turn count stay together when the line wraps (non-breaking spaces)
                     + (shortDate(e.time) + (e.turns > 0 ? " · " + e.turns + (e.turns == 1 ? " turn" : " turns") : "")).replace(' ', '\u00A0')
+                    + (e.mode >= 0 && e.mode < 3 ? "  ·  " + Train.NAMES[e.mode] : "") + (e.stars > 0 ? "  ·  ★\u00A0" + e.stars : "")
                     + (e.set.isEmpty() || e.game <= 0 ? "" : "  ·  " + ("Set game " + e.game).replace(' ', '\u00A0'));
             TextView st = Emerald.dim(this, sub, 13);
             st.setSingleLine(false);
@@ -4249,8 +4288,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String[][] words = {new String[0]};
         java.util.function.IntPredicate match = i -> {
             char r = list.get(i).result;
-            if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
-            if (histResult == 3 && !list.get(i).why.isEmpty()) return false; // To review: losses not yet put down to anything
+            History.E he = list.get(i);
+            // To review: losses not yet put down to anything, and battles with starred turns whose replay hasn't been opened since
+            if (histResult == 3) { if (!((r == 'L' && he.why.isEmpty()) || (he.stars > 0 && !he.starSeen))) return false; }
+            else if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
             for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
             return true;
         };
@@ -5569,6 +5610,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A history row's replay: the saved file if there is one, else the uploaded one on replay.pokemonshowdown.com. */
+    /** Opens a saved replay. A battle from History brings its room along, so the viewer finds its stars, notes and calls. */
+    private void openReplay(android.net.Uri uri, History.E e) {
+        android.content.Intent in = new android.content.Intent(this, ReplayActivity.class).setData(uri).putExtra("me", username);
+        if (e != null) {
+            in.putExtra("room", e.room).putExtra("keyTurn", e.keyTurn);
+            if (e.stars > 0 && !e.starSeen) { e.starSeen = true; History.save(prefs, History.all(prefs)); builtMode = -1; }
+        }
+        startActivity(in);
+    }
+
     private void openHistoryReplay(History.E e) {
         String online = e.uploaded && e.room.startsWith("battle-") ? "https://replay.pokemonshowdown.com/" + e.room.substring(7) : null;
         if (e.replay.isEmpty()) {
@@ -5581,7 +5632,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             for (ReplayFiles.Item it : ReplayFiles.list(this, prefs)) if (it.name.equals(e.replay)) { found = it; break; }
             ReplayFiles.Item f = found;
             main.post(() -> {
-                if (f != null) startActivity(new android.content.Intent(this, ReplayActivity.class).setData(f.uri).putExtra("me", username));
+                if (f != null) openReplay(f.uri, e);
                 else if (online != null) openUrl(online);
                 else notice("The saved replay isn't in the replay folder any more.");
             });
@@ -6184,6 +6235,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             switchRow("Call who moves first (among moves of the same priority)", "trOrder", false, false, null);
             switchRow("Call the damage you take (whether each of yours lasts the turn)", "trLive", false, false, null);
             switchRow("Call their lead (at team preview)", "trLead", true, false, null);
+        } else if (m == Train.STUDY) {
+            switchRow("Call their play (a move, Protect or a switch; graded like Train's)", "stPlay", false, false, null);
+            switchRow("Call their lead (at team preview)", "stLead", false, false, null);
         }
         addOpt(optionRow("Training scorecard (how your calls have gone)", "›", null, v -> showScorecard()));
     }
@@ -6207,7 +6261,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** Train: the calls for this turn, asked once every Pokémon has its choice. True while they are on screen. */
     private boolean callStep(JSONArray mons, JSONArray act) {
-        if (mode() != Train.TRAIN || train == null || battle.rqid == callsSent || mons == null || act == null) return false;
+        int cm = mode();
+        if (!(cm == Train.TRAIN || (cm == Train.STUDY && opt("stPlay", false))) || train == null || battle.rqid == callsSent || mons == null || act == null) return false;
         String key = battle.rqid + "|" + TextUtils.join(",", picks);
         if (!key.equals(callsKey)) { callsKey = key; calls = buildCalls(mons, act); }
         int left = battle.timeLeft();
@@ -6226,7 +6281,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean champ = b.formatId().contains("champions");
         int liveFoes = 0;
         for (int j = 0; j < b.activeCount; j++) { Battle.Mon fm = b.foe().active[j]; if (fm != null && !fm.fainted) liveFoes++; }
-        if (opt("trDmg", true) && Dex.loaded()) for (int i = 0; i < picks.size(); i++) try {
+        boolean tr = mode() == Train.TRAIN; // Study shows the numbers, so only what they don't answer is asked there
+        if (tr && opt("trDmg", true) && Dex.loaded()) for (int i = 0; i < picks.size(); i++) try {
             String[] t = picks.get(i).split(" ");
             if (!t[0].equals("move") || t.length < 2) continue;
             JSONObject a = act.optJSONObject(i), self = mons.optJSONObject(i);
@@ -6265,7 +6321,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 out.add(c);
             }
         } catch (RuntimeException ignored) { } // a move or Pokémon the data doesn't know: no call for it
-        if (opt("trPlay", true)) for (int j = 0; j < b.activeCount; j++) {
+        if (tr ? opt("trPlay", true) : opt("stPlay", false)) for (int j = 0; j < b.activeCount; j++) {
             Battle.Mon fm = b.foe().active[j];
             if (fm == null || fm.fainted) continue;
             Train.Call c = new Train.Call();
@@ -6275,7 +6331,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             c.subject = fm.species;
             out.add(c);
         }
-        if (opt("trLive", false)) for (int i = 0; i < b.activeCount && i < mons.length(); i++) {
+        if (tr && opt("trLive", false)) for (int i = 0; i < b.activeCount && i < mons.length(); i++) {
             JSONObject o = mons.optJSONObject(i);
             if (o == null || fainted(o) || !o.optBoolean("active")) continue;
             Train.Call c = new Train.Call();
@@ -6287,7 +6343,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             c.subject = vs.toString();
             out.add(c);
         }
-        if (opt("trOrder", false) && Dex.loaded()) {
+        if (tr && opt("trOrder", false) && Dex.loaded()) {
             try { orderField = speedField(mons); } catch (RuntimeException e) { orderField = new ArrayList<>(); }
             if (orderField.size() > 2) {
                 Train.Call c = new Train.Call();
@@ -6463,7 +6519,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** Train: how last turn's calls went, above the controls. */
     private void callResults() {
-        if (mode() != Train.TRAIN || train == null || train.last.isEmpty() || battle == null) return;
+        if (mode() == Train.EVENT || train == null || train.last.isEmpty() || battle == null) return;
         if (battle.request != null && battle.request.optBoolean("teamPreview")) return;
         callBox(train.lastTurn > 0 ? "TURN " + train.lastTurn + " CALLS" : "YOUR CALL", train.last, true);
     }
@@ -6471,11 +6527,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private static String baseId(String species) { String id = Login.toId(species.replaceAll("-.*$", "")); return id.isEmpty() ? Login.toId(species) : id; }
 
     /** Train: the lead called at team preview, graded once their lead is on the field. */
-    private void gradeLead() {
+    private String gradeLead() {
         Battle b = battle;
-        if (b == null || leadGraded || leadCall.isEmpty() || !leadRoom.equals(b.room) || b.turn < 1 || b.foe().leads.isEmpty()) return;
+        if (b == null || leadGraded || leadCall.isEmpty() || !leadRoom.equals(b.room) || b.turn < 1 || b.foe().leads.isEmpty()) return null;
         leadGraded = true;
-        if (leadCall.size() != Math.min(b.activeCount, b.foe().leads.size())) return;
+        if (leadCall.size() != Math.min(b.activeCount, b.foe().leads.size())) return null;
         Train.Call c = new Train.Call();
         c.kind = Train.K_LEAD;
         c.label = "Their lead";
@@ -6488,8 +6544,132 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         List<String> six = new ArrayList<>(b.foe().preview);
         java.util.Collections.sort(six);
         c.subject = TextUtils.join(", ", six);
-        if (mode() == Train.TRAIN) Train.save(this, b.formatId(), java.util.Collections.singletonList(c));
+        if (mode() != Train.EVENT) Train.save(this, b.formatId(), java.util.Collections.singletonList(c), b.room, 1, mode());
         if (train != null) { train.last.clear(); train.last.add(c); train.lastTurn = 0; }
+        return Train.text(c);
+    }
+
+    /** Lines the training tools add to the log: a call's tick or cross and "Learned" stand out, the rest is quiet. */
+    private CharSequence noteText(List<String> lines) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        final int E = Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
+        for (String l : lines) {
+            int st = sb.length();
+            sb.append("  ").append(l).append('\n');
+            sb.setSpan(new ForegroundColorSpan(C_DIM), st, sb.length(), E);
+            int sp = l.indexOf(' ');
+            if (sp > 0) {
+                String head = l.substring(0, sp);
+                int col = head.equals("✓") ? 0xFF3FCF7A : head.equals("✗") ? 0xFFF0655C : head.startsWith("★") || head.equals("Learned:") || head.equals("roll") || head.equals("open") ? 0xFFFFD34D : C_DIM;
+                sb.setSpan(new ForegroundColorSpan(col), st + 2, st + 2 + sp, E);
+                sb.setSpan(new StyleSpan(Typeface.BOLD), st + 2, st + 2 + sp, E);
+            }
+        }
+        return sb;
+    }
+
+    /** A line of yours in both logs. */
+    private void logNote(String line) {
+        CharSequence t = noteText(java.util.Collections.singletonList(line));
+        appendLog(t);
+        appendTo(logViewB, t);
+    }
+
+    private static final String[] STAT_WORDS = {"HP", "Attack", "Defense", "Sp. Atk", "Sp. Def", "Speed"};
+
+    /** The stats an opposing Pokémon can still have: per stat {fewest points, most points, lowest value, highest value}; null when the app has no way to say. */
+    private int[][] knownRanges(Battle.Mon m) {
+        Battle b = battle;
+        String f = b.formatId();
+        boolean champ = f.contains("champions");
+        if (f.contains("random") || !Dex.loaded()) return null;
+        Dex.Mon dm = Dex.mon(m.species);
+        if (dm == null) return null;
+        Battle.Shown sh = b.foe().shownFor(m.species);
+        b.recallSpeed(m);
+        int steps = Calc.speSteps(champ);
+        int[][] out = new int[6][];
+        for (int st = 0; st < 6; st++) {
+            boolean[] gone = st == 5 ? m.speOut : m.statOut == null ? null : m.statOut[st];
+            int lo = Integer.MAX_VALUE, hi = -1, pLo = Integer.MAX_VALUE, pHi = -1;
+            for (int lean = 0; lean < 3; lean++) {
+                if (st == 5 ? !Calc.leanOk(sh, lean) : !Calc.leanOk(sh, st, lean)) continue;
+                for (int step = 0; step < steps; step++) {
+                    if (gone != null && gone[Calc.speIdx(lean, step)]) continue;
+                    int v = st == 5 ? Calc.speAt(dm, m.level, champ, lean, step) : Calc.statAt(dm, m.level, champ, st, lean, step);
+                    lo = Math.min(lo, v); hi = Math.max(hi, v);
+                    pLo = Math.min(pLo, step); pHi = Math.max(pHi, step);
+                }
+            }
+            out[st] = hi < 0 ? null : new int[]{pLo, pHi, lo, hi};
+        }
+        return out;
+    }
+
+    private java.util.Map<Battle.Mon, int[][]> knownAll() {
+        java.util.Map<Battle.Mon, int[][]> out = new java.util.HashMap<>();
+        if (battle == null || battle.me == null) return out;
+        for (Battle.Mon m : battle.foe().team.values()) if (m.seen) { int[][] r = knownRanges(m); if (r != null) out.put(m, r); }
+        return out;
+    }
+
+    /** What narrowed since the snapshot: "Latios's Sp. Atk is 165–195 (0–28 points)". */
+    private List<String> learnedSince(java.util.Map<Battle.Mon, int[][]> before) {
+        List<String> out = new ArrayList<>();
+        if (before == null || battle == null) return out;
+        boolean champ = battle.formatId().contains("champions");
+        int mul = champ ? 1 : 4;
+        java.util.Map<Battle.Mon, int[][]> now = knownAll();
+        for (java.util.Map.Entry<Battle.Mon, int[][]> en : now.entrySet()) {
+            int[][] was = before.get(en.getKey()), is = en.getValue();
+            if (was == null) continue;
+            for (int st = 0; st < 6; st++) {
+                if (was[st] == null || is[st] == null) continue;
+                if (is[st][1] - is[st][0] >= was[st][1] - was[st][0]) continue; // fewer investments left: a Mega's new base stats alone are not news
+                out.add(en.getKey().species + "'s " + STAT_WORDS[st] + " is " + (is[st][2] == is[st][3] ? String.valueOf(is[st][2]) : is[st][2] + "–" + is[st][3])
+                        + " (" + (is[st][0] == is[st][1] ? String.valueOf(is[st][0] * mul) : is[st][0] * mul + "–" + is[st][1] * mul) + (champ ? " points)" : " EVs)"));
+            }
+        }
+        return out;
+    }
+
+    /** Stars and notes are counted on the battle's History entry (once it has one), for its card and the To review list. */
+    private void syncStars(String room) {
+        History.E e = History.lookup(prefs, room, null);
+        if (e == null) return;
+        e.stars = Marks.starTurns(Marks.load(this, room)).size();
+        e.starSeen = false;
+        History.save(prefs, History.all(prefs));
+        builtMode = -1;
+    }
+
+    /** ⋮ → Star this turn: one tap marks the turn to come back to; again takes the star off. */
+    private void starTurn() {
+        Battle b = battle;
+        if (b == null) return;
+        int t = Math.max(1, b.turn);
+        boolean on = Marks.toggleStar(this, b.room, t);
+        logNote(on ? "★ Turn " + t + " starred" : "☆ Star taken off turn " + t);
+        syncStars(b.room);
+    }
+
+    /** ⋮ → Add a note: a line of your own on this turn, kept with the battle. The turn is starred with it. */
+    private void noteTurn() {
+        Battle b = battle;
+        if (b == null) return;
+        int t = Math.max(1, b.turn);
+        EditText f = field("A note on turn " + t, false);
+        f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        f.setPadding(dp(12), dp(10), dp(12), dp(10));
+        f.requestFocus();
+        f.postDelayed(() -> { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(f, 0); }, 250);
+        new Sheet(this).setTitle("Note on turn " + t).setView(f).setPositiveButton("Save", (d, x) -> {
+            String text = f.getText().toString().trim();
+            if (text.isEmpty()) return;
+            Marks.add(this, b.room, t, Marks.NOTE, text);
+            logNote("★ Turn " + t + " note: " + text);
+            syncStars(b.room);
+        }).setNegativeButton("Cancel", null).show();
     }
 
     /** Train, at team preview: tap the Pokémon you expect them to lead. */
@@ -6639,21 +6819,23 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int any = 0, looks = 0, looksWeek = 0;
         for (String[] r : all) if (r[2].equals("look")) { looks++; try { if (Long.parseLong(r[0]) >= week) looksWeek++; } catch (NumberFormatException ignored) { } }
         for (String k : kinds) {
-            int r7 = 0, w7 = 0, rA = 0, wA = 0, aside = 0;
+            int r7 = 0, w7 = 0, rA = 0, wA = 0, aside = 0, rS = 0, wS = 0;
             for (String[] r : all) {
                 if (!r[2].equals(k)) continue;
+                if (r.length > 9 && r[9].equals("0")) { if (r[6].equals("right")) rS++; else if (r[6].equals("wrong")) wS++; continue; } // made in Study: counted apart
                 boolean recent = false;
                 try { recent = Long.parseLong(r[0]) >= week; } catch (NumberFormatException ignored) { }
                 if (r[6].equals("right")) { rA++; if (recent) r7++; }
                 else if (r[6].equals("wrong")) { wA++; if (recent) w7++; }
                 else aside++;
             }
-            if (rA + wA + aside == 0) continue;
+            if (rA + wA + aside + rS + wS == 0) continue;
             any++;
             box.addView(Views.text(this, Train.kindName(k), 15, C_TEXT, true), Views.full(-1, any == 1 ? 4 : 12));
             String line = (r7 + w7 > 0 ? "Last 7 days  " + Math.round(100f * r7 / (r7 + w7)) + "%  (" + r7 + " of " + (r7 + w7) + ")\n" : "")
                     + (rA + wA > 0 ? "All time  " + Math.round(100f * rA / (rA + wA)) + "%  (" + rA + " of " + (rA + wA) + ")" : "Nothing graded yet")
-                    + (aside > 0 ? "\n" + aside + " set aside (rolls, critical hits, turns that never tested the call)" : "");
+                    + (aside > 0 ? "\n" + aside + " set aside (rolls, critical hits, turns that never tested the call)" : "")
+                    + (rS + wS > 0 ? "\nIn Study  " + Math.round(100f * rS / (rS + wS)) + "%  (" + rS + " of " + (rS + wS) + ")" : "");
             box.addView(Views.text(this, line, 13, C_DIM, false), Views.full(-1, 2));
         }
         if (any == 0) box.addView(Views.text(this, "No calls yet. Play a battle in Train mode: before each turn is sent the app asks what you expect, and grades it when the turn has played out.", 13, C_DIM, false));
@@ -6734,7 +6916,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             }
         } catch (RuntimeException ignored) { } // an unusual pick: the heading alone still says what's happening
         controls.addView(box, Views.full(-1, 6));
-        if (mode() == Train.TRAIN && train != null && !train.pending.isEmpty()) callBox("YOUR CALLS", train.pending, false);
+        if (mode() != Train.EVENT && train != null && !train.pending.isEmpty()) callBox("YOUR CALLS", train.pending, false);
     }
 
     /** "Psychic on Conkeldurr · Terastallize", "Switch to Muk", or null for a slot that had no choice. */
@@ -6949,7 +7131,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         int pick = req.optInt("maxChosenTeamSize", 0);
         if (pick <= 0 || pick > total) pick = 0;
         if (mode() != Train.EVENT) { renderPlanAtPreview(req, mons, pick); renderMonNotes(); }
-        if (mode() == Train.TRAIN && opt("trLead", true)) renderLeadCall();
+        if ((mode() == Train.TRAIN && opt("trLead", true)) || (mode() == Train.STUDY && opt("stLead", false))) renderLeadCall();
         if (pick == 0) {
             prompt("Choose your lead");
             for (int i = 0; i < total; i++) {
