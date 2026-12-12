@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.79.2
+
+- The "›" between names in the log's "Order:" line is the text character again. 0.79.1 had changed it to a drawn chevron, which was not asked for. The drawn arrows in call and note lines stay.
+
 ## 0.79.1
 
 - **Drawn arrows in the training notes.** The call lines, notes and "Learned" lines the app writes into the
