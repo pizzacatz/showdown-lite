@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.79.3
+
+- **Format buttons keep their colour.** On Home the blue button no longer moves to the format you queued
+  last: the first format that is not a best-of set is always blue, best-of sets are always green, and the
+  rest are gray. "Last played" is shown only in the button's small text, now on best-of sets too.
+
 ## 0.79.2
 
 - The "›" between names in the log's "Order:" line is the text character again. 0.79.1 had changed it to a drawn chevron, which was not asked for. The drawn arrows in call and note lines stay.

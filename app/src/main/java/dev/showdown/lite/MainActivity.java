@@ -2832,7 +2832,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeCol.addView(fl, Views.full(-1, 16));
         if (fmts.isEmpty()) addWin(winButton("Choose formats in Options", v -> openFormats()), 8);
         // The format you played last is the filled one (the first, until you have played).
-        int hl = Math.max(0, fmts.indexOf(prefs.getString("lastFormat", "")));
+        // The blue button never moves: it is the first format that is not a best-of set. "Last played" is said in words.
+        int hl = -1;
+        for (int fi = 0; fi < fmts.size() && hl < 0; fi++) if (!bestOf(fmts.get(fi))) hl = fi;
         for (int fi = 0; fi < fmts.size(); fi++) addWin(formatButton(fmts.get(fi), team, me, fi == hl), 8);
 
         int nf = Friends.all(prefs).size(), on = Friends.online(prefs);
@@ -2840,6 +2842,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout ch = listRow("Challenge a player", nf == 0 ? "Friends or by name" : on > 0 ? on + " online" : nf + (nf == 1 ? " friend" : " friends"), "", v -> openChallenge(null));
         ch.setBackground(Emerald.button(Emerald.WIN)); // it opens a page; the lighter buttons above start a search
         addWin(ch, 12);
+    }
+
+    /** A best-of set (Bo3): its button is green wherever it is in the list. */
+    private static boolean bestOf(String id) {
+        Formats.F ff = Formats.get(id);
+        return id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
     }
 
     /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
@@ -2852,8 +2860,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
         LinearLayout b = Emerald.hrow(this);
         boolean dk = Emerald.dark;
-        // Best-of sets (Bo3) are green wherever they are in the list; otherwise the first format is the blue one.
-        boolean bestOf = id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
+        boolean bestOf = bestOf(id);
         b.setBackground(Emerald.button(on ? Emerald.SEARCHING : bestOf ? Emerald.BESTOF : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
         if (!dk && first && !on && !bestOf) b.setBackground(Emerald.selected(Emerald.WIN)); // light theme: an outline marks it
         b.setPadding(dp(16), dp(10), dp(16), dp(10));
@@ -2866,7 +2873,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String sub = on ? Formats.name(id) + " · searching"
                 : challengeOnly ? "Challenge only"
                 : team == null && needsTeam ? "No team yet: tap to add one"
-                : (first && id.equals(prefs.getString("lastFormat", "")) ? "Last played · " : "") + (needsTeam ? "Ladder" : "Random team");
+                : (id.equals(prefs.getString("lastFormat", "")) ? "Last played · " : "") + (needsTeam ? "Ladder" : "Random team");
         TextView subv = Emerald.dim(this, sub, 13);
         if (dk) subv.setTextColor(0xC8FFFFFF);
         left.addView(subv, Views.full(-1, 3));
