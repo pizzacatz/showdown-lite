@@ -4687,7 +4687,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 if ((pass == 0) != ok && lines.size() < 4) lines.add(Focus.callLine(r));
             }
             if (n > 0) {
-                TextView ct = Views.text(this, "Calls on it this game: " + right + " of " + n + " right\n" + TextUtils.join("\n", lines), 12.5f, C_DIM, false);
+                TextView ct = Views.text(this, PsLog.drawn("Calls on it this game: " + right + " of " + n + " right\n" + TextUtils.join("\n", lines)), 12.5f, C_DIM, false);
                 ct.setPadding(dp(10), dp(8), dp(10), dp(8));
                 ct.setBackground(Views.round(Emerald.dark ? 0xFF0F1115 : Emerald.FIELD, 10));
                 box.addView(ct, Views.full(-1, 6));
@@ -6628,7 +6628,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             String lab = c.kind.equals(Train.K_PLAY) ? c.label + " will" : c.kind.equals(Train.K_LIVE) ? c.label + " this turn" : c.label;
             LinearLayout row = new LinearLayout(this);
             row.setGravity(Gravity.CENTER_VERTICAL);
-            TextView lt = Views.text(this, lab, 13, c.kind.equals(Train.K_PLAY) ? PsLog.FOE : C_TEXT, false);
+            TextView lt = Views.text(this, PsLog.drawn(lab), 13, c.kind.equals(Train.K_PLAY) ? PsLog.FOE : C_TEXT, false);
             lt.setMaxLines(2);
             lt.setEllipsize(TextUtils.TruncateAt.END);
             if (order) {
@@ -6696,6 +6696,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (now && c.grade.equals("void")) sb.append(" · not put to the test");
             if (!c.shown.isEmpty() && c.kind.equals(Train.K_DMG)) sb.append(" · estimate ").append(c.shown);
             if (!c.shown.isEmpty() && c.kind.equals(Train.K_ORDER)) sb.append("\n").append(c.shown);
+            PsLog.arrows(sb, 0);
             TextView t = Views.text(this, "", 12.5f, C_DIM, false);
             t.setText(sb);
             box.addView(t, Views.full(-1, 4));
@@ -6751,6 +6752,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 sb.setSpan(new StyleSpan(Typeface.BOLD), st + 2, st + 2 + sp, E);
             }
         }
+        PsLog.arrows(sb, 0); // "Iron Head → Oranguru": drawn, like the log's own arrows
         return sb;
     }
 

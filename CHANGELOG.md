@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.79.1
+
+- **Drawn arrows in the training notes.** The call lines, notes and "Learned" lines the app writes into the
+  log now use the same drawn arrow as the rest of the log, in the battle and in the replay, in both log
+  styles. The call panel, the graded-calls box and the review sheet use it too.
+- The "Order:" line's "›" between names is a drawn chevron.
+
 ## 0.79.0
 
 - **Today's focus.** A card on the Battle tab, under your team, holds the one thing you are working on.

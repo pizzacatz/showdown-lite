@@ -97,10 +97,41 @@ final class PsLog {
         }
     }
 
-    /** Draws every "→" from this position on as an arrow centred on the digits beside it (rating changes). */
+    /**
+     * Draws every "→" from this position on as an arrow centred on the digits beside it (rating changes, a move's
+     * target, a call's target), and every "›" as a chevron at the same height (the order line).
+     */
     static void arrows(SpannableStringBuilder sb, int from) {
-        for (int k = Math.max(0, from); k < sb.length(); k++)
-            if (sb.charAt(k) == '→') sb.setSpan(new Arrow(), k, k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        for (int k = Math.max(0, from); k < sb.length(); k++) {
+            char ch = sb.charAt(k);
+            if (ch == '→') sb.setSpan(new Arrow(), k, k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            else if (ch == '›') sb.setSpan(new Chevron(), k, k + 1, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+    }
+
+    /** Text with its arrows drawn: for lines shown outside the logs (the call panel, the review sheet). */
+    static CharSequence drawn(CharSequence t) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(t);
+        arrows(sb, 0);
+        return sb;
+    }
+
+    /** A "then" chevron drawn at the middle of the digits' height, where the "›" character sits low. */
+    static final class Chevron extends android.text.style.ReplacementSpan {
+        @Override public int getSize(Paint p, CharSequence t, int s, int e, Paint.FontMetricsInt fm) {
+            return Math.round(p.getTextSize() * 0.5f);
+        }
+        @Override public void draw(Canvas c, CharSequence t, int s, int e, float x, int top, int y, int bottom, Paint p) {
+            android.graphics.Rect r = new android.graphics.Rect();
+            p.getTextBounds("0", 0, 1, r);
+            float w = p.getTextSize() * 0.5f, mid = y - r.height() / 2f, head = p.getTextSize() * 0.2f, tip = x + w * 0.5f + head / 2f;
+            Paint q = new Paint(p);
+            q.setStyle(Paint.Style.STROKE);
+            q.setStrokeWidth(Math.max(1f, p.getTextSize() * 0.085f));
+            q.setStrokeCap(Paint.Cap.ROUND);
+            c.drawLine(tip, mid, tip - head, mid - head, q);
+            c.drawLine(tip, mid, tip - head, mid + head, q);
+        }
     }
 
     /**

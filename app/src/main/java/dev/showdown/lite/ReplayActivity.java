@@ -805,6 +805,7 @@ public final class ReplayActivity extends Activity {
             sb.setSpan(new android.text.style.ForegroundColorSpan(head), 2, 2 + sp, E);
             sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 2, 2 + sp, E);
         }
+        PsLog.arrows(sb, 0); // a call's "Iron Head → Oranguru": drawn, like the log's own arrows
         return sb;
     }
 
