@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.80.4
+
+- The message under the replay's "Key turn" button is reworded and now gives the count: "Key turn 6: Pyos
+  took a 3–2 lead in Pokémon and never lost it." It says "you" when the lead was yours.
+
 ## 0.80.3
 
 - Turning vibration off with the Home icon still gave a tick when Tap feedback was on: the header behind

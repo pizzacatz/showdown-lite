@@ -497,14 +497,14 @@ public final class ReplayActivity extends Activity {
         if (key != null && key[0] >= 1) {
             String who = key[1] == 0 ? p1 : p2;
             keyBtn.setText("Key turn " + key[0]);
-            keyBtn.setContentDescription("Go to turn " + key[0] + ", where " + who + " went ahead for good");
+            keyBtn.setContentDescription("Go to turn " + key[0] + ", where " + (meId.equals(Login.toId(who)) ? "you" : who) + " took a " + key[2] + "–" + key[3] + " lead in Pokémon and never lost it");
             keyBtn.setVisibility(android.view.View.VISIBLE);
             keyBtn.setOnClickListener(v -> {
                 if (scene == null) return;
                 seek.setProgress(key[0]);
                 turnText.setText(turnLabel(key[0]));
                 scene.run("psSeekTurn(" + key[0] + ")");
-                android.widget.Toast.makeText(this, "Turn " + key[0] + ": " + who + " went ahead in Pokémon left here and stayed ahead.", android.widget.Toast.LENGTH_LONG).show();
+                android.widget.Toast.makeText(this, "Key turn " + key[0] + ": " + (meId.equals(Login.toId(who)) ? "you" : who) + " took a " + key[2] + "–" + key[3] + " lead in Pokémon and never lost it.", android.widget.Toast.LENGTH_LONG).show();
             });
         }
         if (scene == null) { fail("This phone has no WebView to play replays."); return; }
@@ -562,27 +562,34 @@ public final class ReplayActivity extends Activity {
      */
     /**
      * The turn a battle was decided on: the first turn after which the winner had more Pokémon left than the
-     * loser and never gave that lead back. {turn, winner's side (0 or 1)}, or null when the file names no
+     * loser and never gave that lead back. {turn, winner's side (0 or 1), the winner's Pokémon left after
+     * that turn, the loser's}, or null when the file names no
      * winner or the winner was never ahead (a forfeit from an even position, a tie).
      */
     static int[] keyTurn(List<String> lines, String p1, String p2) {
         int win = -1, turn = 0;
-        int[] down = new int[2];
+        int[] down = new int[2], size = new int[2], pokes = new int[2];
+        List<int[]> downAt = new ArrayList<>(); // after each turn: each side's knockouts so far
+        downAt.add(new int[2]);
         List<Integer> lead = new ArrayList<>(); // after each turn: side 1's knockouts minus side 0's (so > 0 means side 0 is ahead)
         lead.add(0);
         for (String l : lines) {
             String[] a = l.split("\\|", -1);
             if (a.length < 3) continue;
             switch (a[1]) {
-                case "turn": turn++; lead.add(lead.get(lead.size() - 1)); break;
+                case "turn": turn++; lead.add(lead.get(lead.size() - 1)); downAt.add(down.clone()); break;
+                case "teamsize": if (a.length > 3) try { size[a[2].equals("p1") ? 0 : 1] = Integer.parseInt(a[3].trim()); } catch (NumberFormatException ignored) { } break;
+                case "poke": pokes[a[2].equals("p1") ? 0 : 1]++; break;
                 case "faint":
                     if (a[2].startsWith("p1")) down[0]++; else if (a[2].startsWith("p2")) down[1]++;
                     lead.set(turn, down[1] - down[0]);
+                    downAt.set(turn, down.clone());
                     break;
                 case "-heal":
                     if (l.contains("Revival Blessing")) {
                         if (a[2].startsWith("p1")) down[0]--; else if (a[2].startsWith("p2")) down[1]--;
                         lead.set(turn, down[1] - down[0]);
+                        downAt.set(turn, down.clone());
                     }
                     break;
                 case "win": win = Login.toId(a[2]).equals(Login.toId(p1)) ? 0 : Login.toId(a[2]).equals(Login.toId(p2)) ? 1 : -1; break;
@@ -592,7 +599,10 @@ public final class ReplayActivity extends Activity {
         if (win < 0) return null;
         int sign = win == 0 ? 1 : -1, t = lead.size();
         while (t > 0 && lead.get(t - 1) * sign > 0) t--;
-        return t >= lead.size() ? null : new int[]{t, win};
+        if (t >= lead.size()) return null;
+        for (int i = 0; i < 2; i++) if (size[i] <= 0) size[i] = pokes[i] > 0 ? pokes[i] : 6;
+        int[] d = downAt.get(t);
+        return new int[]{t, win, Math.max(0, size[win] - d[win]), Math.max(0, size[1 - win] - d[1 - win])}; // then: Pokémon left, winner's and loser's
     }
 
     private String[] winnerByFaints(String p1, String p2) {
