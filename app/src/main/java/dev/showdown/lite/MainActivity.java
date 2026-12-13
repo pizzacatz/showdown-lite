@@ -84,6 +84,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
+    private int builtConn;
     private LinearLayout homeCol, topBar, editIcons;
     /** The editors' app bar (as in ChampsDex): pinned above the page, so Save is always in reach. */
     private LinearLayout pinBar;
@@ -528,6 +529,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             roomsSeen.clear();
             roomsAsked.clear();
             reconnectDelay = 1000;
+            connFails = 0;
             reloginTries = 0;
             if (lostAt > 0 && battle != null && !battle.ended) {
                 // Said out loud: a lost connection costs timer time, and the other player is told you disconnected.
@@ -545,6 +547,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override public void onClose(String reason) {
         main.post(() -> {
             if (destroyed) return;
+            connFails++;
+            connWhy = reason == null ? "" : reason;
             lost(reason);
             main.postDelayed(this::reconnectIfNeeded, reconnectDelay);
             reconnectDelay = Math.min(reconnectDelay * 2, 15000);
@@ -2502,6 +2506,56 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeScroll.scrollTo(0, 0);
     }
 
+    /** Connections that failed in a row since the last one that opened, and what the last one said. */
+    private int connFails;
+    private String connWhy = "";
+    static final int C_OK = 0, C_TRYING = 1, C_NO_NET = 2, C_SERVER = 3;
+
+    /**
+     * Why there is no connection. The phone says whether it has working internet (it checks that itself); if
+     * it has, and Showdown has refused twice in a row, the fault is at Showdown's end.
+     */
+    private int connState() {
+        if (connected) return C_OK;
+        boolean net = false, checked = false;
+        try {
+            android.net.ConnectivityManager cm = getSystemService(android.net.ConnectivityManager.class);
+            android.net.Network n = cm == null ? null : cm.getActiveNetwork();
+            android.net.NetworkCapabilities nc = n == null ? null : cm.getNetworkCapabilities(n);
+            net = nc != null && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_INTERNET);
+            checked = net && nc.hasCapability(android.net.NetworkCapabilities.NET_CAPABILITY_VALIDATED);
+        } catch (RuntimeException ignored) { net = true; }
+        if (!net) return C_NO_NET;
+        return checked && connFails >= 2 ? C_SERVER : C_TRYING;
+    }
+
+    /** Account's first card while there is no connection: whose end the fault is at, and a way to try again now. */
+    private View connCard() {
+        int st = connState();
+        LinearLayout w = Emerald.win(this);
+        LinearLayout h = Emerald.hrow(this);
+        View dot = new View(this);
+        dot.setBackground(Views.round(Emerald.DOT_RED, 5));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(10), dp(10));
+        dl.rightMargin = dp(8);
+        h.addView(dot, dl);
+        h.addView(Emerald.title(this, st == C_SERVER ? "Showdown is offline" : st == C_NO_NET ? "Your phone is offline" : "Connecting to Showdown…", 16.5f), textWeight());
+        w.addView(h);
+        TextView what = Emerald.dim(this, st == C_SERVER
+                ? "Your phone's internet is working, but the Showdown server has not answered " + connFails + " tries in a row. It is down or restarting. The app keeps trying and connects on its own when it is back."
+                : st == C_NO_NET ? "No Wi-Fi or mobile data. The app connects on its own when the phone is back online."
+                : "No connection yet. The app keeps trying.", 13);
+        what.setSingleLine(false);
+        w.addView(what, Views.full(-1, 6));
+        if (st == C_SERVER && !connWhy.isEmpty()) {
+            TextView why = Emerald.dim(this, "Last answer: " + connWhy, 12);
+            why.setSingleLine(false);
+            w.addView(why, Views.full(-1, 4));
+        }
+        if (st != C_NO_NET) w.addView(winButton("Try now", v -> { reconnectIfNeeded(); notice("Trying to connect…"); }), Views.full(46, 12));
+        return w;
+    }
+
     private int dotColor() {
         return !connected ? Emerald.DOT_RED : named ? Emerald.DOT_GREEN : Emerald.DOT_GRAY;
     }
@@ -2515,7 +2569,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void renderHome() {
         // Pages with text fields are built once per visit so typing (and the keyboard) survive refreshes.
-        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || homeMode == M_PLAN || homeMode == M_REPLAYS || homeMode == M_HISTORY || homeMode == M_CHALLENGE || (homeMode == M_ACCOUNT && builtNamed == named)) && builtMode == homeMode;
+        boolean keep = (homeMode == M_EDIT || homeMode == M_SET || homeMode == M_PLAN || homeMode == M_REPLAYS || homeMode == M_HISTORY || homeMode == M_CHALLENGE || (homeMode == M_ACCOUNT && builtNamed == named && builtConn == connState())) && builtMode == homeMode;
         if (!keep) {
             homeCol.removeAllViews();
             pinBar.removeAllViews();
@@ -2543,13 +2597,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             alignTop();
             builtMode = homeMode;
             builtNamed = named;
+            builtConn = connState();
         }
         updateNav();
     }
 
     /** The bottom tabs: Battle, Teams, History, Reports, More. */
     private void updateNav() {
-        boolean top = homeMode == M_HOME || homeMode == M_TEAMS || homeMode == M_HISTORY || homeMode == M_REPORTS || homeMode == M_MORE;
+        boolean top = homeMode == M_HOME || homeMode == M_TEAMS || homeMode == M_HISTORY || homeMode == M_REPORTS || homeMode == M_MORE
+                || homeMode == M_ACCOUNT; // reached from Home's header as well as from More
         navBar.setVisibility(top ? View.VISIBLE : View.GONE);
         navBar.removeAllViews();
         if (!top) return;
@@ -2557,7 +2613,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         navBar.addView(navButton(R.drawable.ic_teams, "Teams", homeMode == M_TEAMS, v -> go(M_TEAMS)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_history, "History", homeMode == M_HISTORY, v -> go(M_HISTORY)), Views.weight(1));
         navBar.addView(navButton(R.drawable.ic_reports, "Reports", homeMode == M_REPORTS, v -> go(M_REPORTS)), Views.weight(1));
-        navBar.addView(navButton(R.drawable.ic_more, "More", homeMode == M_MORE, v -> go(M_MORE)), Views.weight(1));
+        navBar.addView(navButton(R.drawable.ic_more, "More", homeMode == M_MORE || homeMode == M_ACCOUNT, v -> go(M_MORE)), Views.weight(1));
     }
 
     private View navButton(int icon, String label, boolean on, View.OnClickListener l) {
@@ -2765,13 +2821,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String me = shown == null ? "" : Login.toId(shown);
 
         // ---- title: your name, sized and placed like every other page's title; the connection in words at the right ----
-        String st = !connected ? "Offline · reconnecting" : named ? "Online" : shown != null ? "Signing in…" : "Not signed in";
-        int sc = !connected ? 0xFFF0655C : named ? 0xFF3FCF7A : 0xFF9AA3AE;
-        TextView pill = Views.text(this, st, 11.5f, Emerald.dark ? sc : Emerald.NAVY, true);
-        pill.setPadding(dp(9), dp(4), dp(9), dp(4));
-        pill.setBackground(Views.round(Emerald.dark ? (sc & 0x00FFFFFF) | 0x26000000 : 0x40FFFFFF, 12));
+        // The connection is a dot (green online, red offline, grey not signed in); left of it, vibration on or off.
         LinearLayout px = Emerald.hrow(this);
-        px.addView(pill);
+        ImageView vib = new ImageView(this);
+        vib.setImageResource(Views.haptics ? R.drawable.ic_vibe : R.drawable.ic_vibe_off);
+        vib.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
+        vib.setPadding(dp(9), dp(9), dp(9), dp(9));
+        vib.setBackground(Emerald.rowRipple());
+        vib.setContentDescription(Views.haptics ? "Vibration is on. Tap to turn it off." : "Vibration is off. Tap to turn it on.");
+        vib.setOnClickListener(v -> {
+            boolean now = !opt("vibration", true);
+            prefs.edit().putBoolean("vibration", now).apply();
+            Views.haptics = now;
+            main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
+            if (now) buzz(new long[]{0, 60});
+            notice(now ? "Vibration on" : "Vibration off");
+            builtMode = -1;
+            refresh();
+        });
+        px.addView(vib, new LinearLayout.LayoutParams(dp(40), dp(40)));
+        View dot = new View(this);
+        dot.setBackground(Views.round(dotColor(), 5));
+        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(10), dp(10));
+        dl.leftMargin = dp(4);
+        dl.rightMargin = dp(6);
+        px.addView(dot, dl);
         pageHeader(shown != null ? shownName(shown) : "Showdown Lite", "", px);
         View hb = pinBar.getChildAt(0);
         hb.setBackground(Emerald.rowRipple());
@@ -3920,6 +3994,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private void buildAccount() {
         pageHeader(named ? "Account" : "Sign in", "");
+        if (!connected) addWin(connCard(), 4);
         LinearLayout w = Emerald.win(this);
         if (named) {
             w.addView(Emerald.label(this, "Signed in as"));
@@ -3931,7 +4006,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 refresh();
             });
             w.addView(change, Views.full(50, 14));
-            addWin(w, 4);
+            addWin(w, connected ? 4 : 12);
             // Ratings (the old Trainer card), on the same page.
             LinearLayout rw = Emerald.win(this);
             rw.addView(Emerald.label(this, "Ratings"));
@@ -3961,7 +4036,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(loginInfo, Views.full(-1, 8));
             w.addView(primaryButton("Sign in", v -> onLoginClicked()), Views.full(48, 10));
         }
-        addWin(w, 4);
+        addWin(w, connected ? 4 : 12);
     }
 
     /** The replays page's filters: the search text and All / Won / Lost (0/1/2). */

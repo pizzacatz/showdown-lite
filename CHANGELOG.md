@@ -18,6 +18,17 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.80.0
+
+- **Home header.** The "Online" pill is a dot again: green when online, red when offline, gray while
+  signing in or not signed in. Left of it is a vibration icon; tapping it turns all vibration on or off
+  (the same switch as Options → Vibration), with one short buzz when it turns on.
+- **Account says why you are offline.** With no connection, the Account page starts with a card that
+  says "Showdown is offline" (the phone's internet works but the server has failed to answer at least
+  twice in a row), "Your phone is offline" (no Wi-Fi or mobile data) or "Connecting to Showdown…", with
+  a "Try now" button.
+- The bottom tabs stay on the Account page.
+
 ## 0.79.3
 
 - **Format buttons keep their colour.** On Home the blue button no longer moves to the format you queued
