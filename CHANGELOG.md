@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.80.3
+
+- Turning vibration off with the Home icon still gave a tick when Tap feedback was on: the header behind
+  the icon is itself a button, and the tick came from that. It is silent now.
+
 ## 0.80.2
 
 - **Taking a star off in a replay.** If the turn stays in the "★ ▶" list after its star is removed, a

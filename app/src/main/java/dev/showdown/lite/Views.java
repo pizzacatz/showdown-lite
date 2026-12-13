@@ -75,7 +75,7 @@ final class Views {
         if (quiet != null && quiet.get() == v) {
             int[] q = new int[2];
             v.getLocationOnScreen(q);
-            return x < q[0] || y < q[1] || x >= q[0] + v.getWidth() || y >= q[1] + v.getHeight() ? 0 : -1;
+            return x < q[0] || y < q[1] || x >= q[0] + v.getWidth() || y >= q[1] + v.getHeight() ? 0 : -2; // -2: no tick, whatever it sits in
         }
         int[] at = new int[2];
         v.getLocationOnScreen(at);
@@ -85,7 +85,7 @@ final class Views {
             android.view.ViewGroup g = (android.view.ViewGroup) v;
             for (int i = g.getChildCount() - 1; i >= 0 && !covered; i--) {
                 int r = hit(g.getChildAt(i), x, y);
-                if (r == 1) return 1;
+                if (r == 1 || r == -2) return r;
                 covered = r == -1;
             }
         } else covered = v.getClass() != android.view.View.class; // a label or picture; a bare View is only a spacer
