@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.80.2
+
+- **Taking a star off in a replay.** If the turn stays in the "★ ▶" list after its star is removed, a
+  message now says why: the turn has a note, or it is the turn you named as deciding the battle. History's
+  card also updates its ★ count when you come back from the replay; before, it kept the old count until the
+  page was rebuilt.
+
 ## 0.80.1
 
 - With Tap feedback on, the vibration icon on Home felt backwards: a tick when turning vibration off and

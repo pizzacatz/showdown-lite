@@ -433,6 +433,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         super.onResume();
         resumed = true;
         applyMode(); // the replay viewer turns tooltips back on for itself
+        if (replayOf != null) {
+            if (replayOf.stars != replayStars) { builtMode = -1; refresh(); }
+            replayOf = null;
+        }
         Notify.clear(this);
         showSystemBars();
         if (scene != null) { scene.onResume(); scene.catchUp(); }
@@ -5882,8 +5886,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** A history row's replay: the saved file if there is one, else the uploaded one on replay.pokemonshowdown.com. */
     /** Opens a saved replay. A battle from History brings its room along, so the viewer finds its stars, notes and calls. */
+    private History.E replayOf; // the battle whose replay is open, and its star count then: History's card is redrawn if it changed there
+    private int replayStars;
+
     private void openReplay(android.net.Uri uri, History.E e) {
         android.content.Intent in = new android.content.Intent(this, ReplayActivity.class).setData(uri).putExtra("me", username);
+        replayOf = e;
+        replayStars = e == null ? 0 : e.stars;
         if (e != null) {
             in.putExtra("room", e.room).putExtra("keyTurn", e.keyTurn);
             if (e.stars > 0 && !e.starSeen) { e.starSeen = true; History.save(prefs, History.all(prefs)); builtMode = -1; }

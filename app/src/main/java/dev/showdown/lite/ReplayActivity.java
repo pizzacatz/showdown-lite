@@ -196,8 +196,14 @@ public final class ReplayActivity extends Activity {
         starBtn.setBackground(Views.ripple(C_BTN, 8));
         starBtn.setOnClickListener(v -> {
             if (room.isEmpty() || curTurn < 1) return;
-            Marks.toggleStar(this, room, curTurn);
+            boolean on = Marks.toggleStar(this, room, curTurn);
             marks = Marks.load(this, room);
+            if (!on && stops().contains(curTurn)) { // the star is off but the turn is still stepped to: say why
+                boolean noted = false;
+                for (String[] m : marks) if (m[1].equals(Marks.NOTE) && Marks.turn(m) == curTurn) noted = true;
+                Toast.makeText(this, "Star taken off. Turn " + curTurn + " stays in the ★ list because "
+                        + (noted ? "it has a note." : "you named it as the turn that decided the battle."), Toast.LENGTH_LONG).show();
+            }
             History.E e = History.lookup(prefs, room, null);
             if (e != null) { e.stars = Marks.starTurns(marks).size(); History.save(prefs, History.all(prefs)); }
             renderStars();
