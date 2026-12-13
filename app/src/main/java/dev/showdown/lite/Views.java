@@ -67,8 +67,16 @@ final class Views {
      * answers a tap (a button, or a label or icon inside one; text fields don't count), -1 for something that
      * only covers what is under it (a page over the tab bar, a picture, a plain label), 0 for nothing drawn.
      */
+    /** A control that gives its own feedback (the vibration switch): a tap on it gets no tick from here. */
+    static java.lang.ref.WeakReference<android.view.View> quiet;
+
     private static int hit(android.view.View v, int x, int y) {
         if (v.getVisibility() != android.view.View.VISIBLE) return 0;
+        if (quiet != null && quiet.get() == v) {
+            int[] q = new int[2];
+            v.getLocationOnScreen(q);
+            return x < q[0] || y < q[1] || x >= q[0] + v.getWidth() || y >= q[1] + v.getHeight() ? 0 : -1;
+        }
         int[] at = new int[2];
         v.getLocationOnScreen(at);
         if (x < at[0] || y < at[1] || x >= at[0] + v.getWidth() || y >= at[1] + v.getHeight()) return 0;

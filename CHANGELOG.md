@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.80.1
+
+- With Tap feedback on, the vibration icon on Home felt backwards: a tick when turning vibration off and
+  almost nothing when turning it on. Turning it off is now silent, and turning it on gives the tick.
+
 ## 0.80.0
 
 - **Home header.** The "Online" pill is a dot again: green when online, red when offline, gray while

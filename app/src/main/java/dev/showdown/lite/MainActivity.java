@@ -2834,11 +2834,17 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             prefs.edit().putBoolean("vibration", now).apply();
             Views.haptics = now;
             main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
-            if (now) buzz(new long[]{0, 60});
+            // Turning it on is felt, turning it off is not: the tap tick is skipped for this icon (Views.quiet) and given here.
+            if (now) {
+                buzz(new long[]{0, 60});
+                v.setHapticFeedbackEnabled(true);
+                if (Views.tapHaptics) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
+            }
             notice(now ? "Vibration on" : "Vibration off");
             builtMode = -1;
             refresh();
         });
+        Views.quiet = new java.lang.ref.WeakReference<>(vib);
         px.addView(vib, new LinearLayout.LayoutParams(dp(40), dp(40)));
         View dot = new View(this);
         dot.setBackground(Views.round(dotColor(), 5));
