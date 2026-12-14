@@ -8,13 +8,13 @@
 # IT ERASES THE APP'S DATA ON THE DEVICE IT RUNS AGAINST, so it refuses anything that is not an emulator.
 #
 # usage: tools/screens/capture.sh            (builds the release APK first if there is none)
-#   ADB=/path/to/adb SERIAL=emulator-5554 PORT=8765 tools/screens/capture.sh
+#   ADB=/path/to/adb SERIAL=emulator-5554 PORT=8813 tools/screens/capture.sh
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 ADB_BIN=${ADB:-${ANDROID_HOME:-$HOME/Android/Sdk}/platform-tools/adb}
 adb() { "$ADB_BIN" ${SERIAL:+-s "$SERIAL"} "$@"; }
 PKG=dev.showdown.lite
-PORT=${PORT:-8765}
+PORT=${PORT:-8813}
 OUT=docs/screens
 WORK=$(mktemp -d)
 NOW=1797249600   # 2026-12-14 12:00:00 UTC, as in gen_fixtures.py
@@ -65,7 +65,8 @@ adb shell pm grant $PKG android.permission.POST_NOTIFICATIONS >/dev/null 2>&1 ||
 
 python3 tools/screens/fake_server.py "$PORT" > "$WORK/server.log" 2>&1 &
 SRV=$!
-for _ in $(seq 20); do (echo > "/dev/tcp/127.0.0.1/$PORT") 2>/dev/null && break; sleep 0.5; done
+sleep 1.5
+kill -0 "$SRV" 2>/dev/null || { echo "the stand-in server did not start (is port $PORT taken? set PORT=...):" >&2; cat "$WORK/server.log" >&2; exit 1; }
 
 # ---- reading and tapping the screen by its text
 nodes() {  # one line per text on screen: text|left|top|right|bottom
@@ -82,7 +83,8 @@ tap() {      # tap "Exact text" [which]   which: first (default) or last match o
 tap_prefix() { local l; l=$(nodes | awk -F'|' -v t="$1" 'index($1,t)==1' | head -1); [ -n "$l" ] || { echo "capture: nothing starts with \"$1\"" >&2; return 1; }; tap_line "$l"; }
 wait_for() { for _ in $(seq 40); do nodes | awk -F'|' -v t="$1" 'index($1,t)==1{f=1} END{exit !f}' && return 0; sleep 0.7; done; echo "capture: \"$1\" never showed" >&2; return 1; }
 back() { adb shell input keyevent 4; sleep 1.2; }
-up() { adb shell input swipe 470 1500 470 ${1:-700} 300; sleep 1.2; }
+# a slow drag, so the page stops where the finger does (a flick lands somewhere new each time); then the scrollbar fades
+up() { adb shell input swipe 470 1500 470 ${1:-700} 1500; sleep 2.2; }
 
 # ---- taking a shot and writing down what it shows
 rm -f "$OUT"/*.png
@@ -147,10 +149,11 @@ shot history-to-review "History: To review" "History → To review chip" \
 
 tap_prefix "Why did you lose?"
 wait_for "Review this battle"
+back   # the keyboard that opens with the sheet
 shot battle-review "Review a battle (sheet)" "History → hold a battle, or tap 'Why did you lose?'" \
   "The review of one battle: why you lost (Lead, Misplay, Matchup, Luck, Timer), the turn that decided it, one correction ('Next time I will…'), and a longer note." \
   "ReportPages.java Ledger.java"
-back; back
+back
 tap "All"
 
 tap "Reports" last
@@ -162,7 +165,7 @@ up
 shot reports-summary-more "Reports: Summary (further down)" "Reports → scroll" \
   "The rest of Summary: record and average length, win rate over time, why you lost (from your own reviews), where you lose, by team, and versions of the team." \
   "ReportPages.java Ledger.java EloChart.java"
-adb shell input swipe 470 700 470 1700 200; sleep 1; adb shell input swipe 470 700 470 1700 200; sleep 1
+adb shell input swipe 470 700 470 1700 200; sleep 1; adb shell input swipe 470 700 470 1700 200; sleep 2.2
 
 tap "Your team"
 shot reports-your-team "Reports: Your team" "Reports → Your team" \
@@ -209,14 +212,13 @@ tap "Battle" last
 tap_prefix "Champions · VGC 2026 Reg M-D"
 wait_for "Leads"
 SETTLE=4 shot team-preview "Team preview" "Battle tab → tap a format; the battle opens at team preview" \
-  "Top: opponent and timer (when on). Scene: both teams. Then a note link, Train mode's 'Call their lead', four places (two leads, two back; empty = dashed), and your six as rows. Tap rows in order; the team is sent on the fourth tap, with no confirm step." \
+  "Top: opponent and timer (when on). Scene: both teams. Then a note link, Train mode's 'Call their lead', four places (two leads, two back; empty = dashed), and your six as tiles in two columns. Tap tiles in order; the team is sent on the fourth tap, with no confirm step." \
   "BattleControls.java ReportPages.java TrainCalls.java Scene.java"
 tap "Pelipper" last
 tap "Archaludon" last
 shot team-preview-picking "Team preview: two leads picked" "Team preview → tap two Pokémon" \
-  "Leads are filled blue tiles and their rows say 'lead' (History's colours for who led). A back pick is an outlined tile. Tapping a filled place takes that Pokémon out." \
+  "A lead is a filled blue tile, in its place and in the grid (History's colour for who led). A back pick is an outlined tile. Tapping a filled place takes that Pokémon out and the later ones move up." \
   "BattleControls.java"
-up 1100
 tap "Incineroar" last
 tap "Sneasler" last
 wait_for "Fight"

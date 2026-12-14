@@ -1,0 +1,313 @@
+{
+ "app_version": "0.85.0",
+ "device": "Android emulator, 945 x 1943 px, default text size, dark theme unless a screen says light",
+ "data": "tools/screens/gen_fixtures.py (seeded, invented) and tools/screens/fixtures/battle.json (one recorded battle)",
+ "regenerate": "tools/screens/capture.sh",
+ "screens": [
+  {
+   "file": "01-battle-tab.png",
+   "title": "Battle tab (home)",
+   "reached_by": "App start; first tab of the bottom bar",
+   "shows": "Top: signed-in name, vibration switch, connection dot (green = online). Then the team in use with its six icons and record, today's focus, and one button per format (tap = search the ladder). Below the fold: Challenge a player. Bottom bar: Battle, Teams, History, Reports, More.",
+   "source": [
+    "HomePage.java",
+    "MainActivity.java"
+   ]
+  },
+  {
+   "file": "02-team-chooser.png",
+   "title": "Choose a team (sheet)",
+   "reached_by": "Battle tab → tap the team card",
+   "shows": "A sheet that only chooses the team in use: each team with its record and icons, a radio mark on the one in use, and 'Edit team' to open the editor.",
+   "source": [
+    "TeamPages.java"
+   ]
+  },
+  {
+   "file": "03-teams.png",
+   "title": "Teams tab",
+   "reached_by": "Bottom bar → Teams",
+   "shows": "Every saved team as a card (name, IN USE or USE, icons, record, Edit). Hold and drag reorders. Floating bar: Paste (clipboard text or a pokepast.es link) and New team. The ⋮ at the top backs up or restores teams.",
+   "source": [
+    "TeamPages.java",
+    "Teams.java"
+   ]
+  },
+  {
+   "file": "04-team-editor.png",
+   "title": "Team editor",
+   "reached_by": "Teams → tap a team",
+   "shows": "The team's name as the title (tap to rename), its record, then one card per Pokémon: item, ability and nature, the four moves, and final stats (green = invested or raised, red = lowered by the nature). Below: Notes, Type coverage, Showdown text. Changes save when you leave; there is no Save button.",
+   "source": [
+    "TeamPages.java",
+    "Team.java",
+    "Coverage.java"
+   ]
+  },
+  {
+   "file": "05-set-editor.png",
+   "title": "Pokémon editor",
+   "reached_by": "Team editor → tap a Pokémon",
+   "shows": "One Pokémon's set: held item, ability, nature (raise/lower), Stat Points per stat with the resulting stat, then the moves. Champions teams use Stat Points (66 in all, 32 a stat) rather than EVs.",
+   "source": [
+    "SetEditor.java",
+    "Picker.java"
+   ]
+  },
+  {
+   "file": "06-history.png",
+   "title": "History tab",
+   "reached_by": "Bottom bar → History",
+   "shows": "Record and Elo for the format, then every battle newest first: result, opponent, Elo and its change, format, team, date, turns, and both teams as icons (filled tile = led, outlined = came in later, none = stayed on the bench). A loss with no reason yet shows 'Why did you lose?'. Chips: All, Won, Lost, To review. Hold a battle to review it; tap it for its replay.",
+   "source": [
+    "HistoryPages.java",
+    "History.java"
+   ]
+  },
+  {
+   "file": "07-history-to-review.png",
+   "title": "History: To review",
+   "reached_by": "History → To review chip",
+   "shows": "Only battles that wait for review: losses with no reason given, and battles with starred turns whose replay has not been opened since. Looks through every battle, however old.",
+   "source": [
+    "HistoryPages.java",
+    "Glance.java"
+   ]
+  },
+  {
+   "file": "08-battle-review.png",
+   "title": "Review a battle (sheet)",
+   "reached_by": "History → hold a battle, or tap 'Why did you lose?'",
+   "shows": "The review of one battle: why you lost (Lead, Misplay, Matchup, Luck, Timer), the turn that decided it, one correction ('Next time I will…'), and a longer note.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "09-reports-summary.png",
+   "title": "Reports: Summary (top)",
+   "reached_by": "Bottom bar → Reports",
+   "shows": "Filters (format, team, opponent, period; the row scrolls sideways) and four tabs. Summary opens with two lists. 'These battles' follows the filters: the last 20 (filled mark = win, hollow = loss, oldest left), best lead, toughest Pokémon brought. 'Your training' covers all battles: Elo and its change, calls right in 7 days, battles to review, today's focus. Rows with a chevron lead to the detail.",
+   "source": [
+    "ReportPages.java",
+    "Glance.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "10-reports-summary-more.png",
+   "title": "Reports: Summary (further down)",
+   "reached_by": "Reports → scroll",
+   "shows": "The rest of Summary: record and average length, win rate over time, why you lost (from your own reviews), where you lose, by team, and versions of the team.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java",
+    "EloChart.java"
+   ]
+  },
+  {
+   "file": "11-reports-your-team.png",
+   "title": "Reports: Your team",
+   "reached_by": "Reports → Your team",
+   "shows": "Each of your Pokémon with win rate when brought and when leading (count under each rate), then your lead pairs and back pairs.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "12-reports-opponents.png",
+   "title": "Reports: Opponents",
+   "reached_by": "Reports → Opponents",
+   "shows": "Opposing Pokémon: your win rate when it was on their team, when they brought it, when it led. 'Most seen' or 'Toughest' order. Tap one to filter the report to it; hold to write a note that shows at team preview. Then opposing lead pairs.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "13-reports-sets.png",
+   "title": "Reports: Sets",
+   "reached_by": "Reports → Sets",
+   "shows": "Best-of-three sets: won and lost, and each set game by game.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "14-game-plans.png",
+   "title": "Game plans",
+   "reached_by": "Reports → Game plans",
+   "shows": "Plans against opposing teams you expect to meet: a named team of up to six, your leads and back for it, and notes. A plan shows at team preview when the opponent's team matches it.",
+   "source": [
+    "ReportPages.java",
+    "Ledger.java"
+   ]
+  },
+  {
+   "file": "15-more.png",
+   "title": "More tab",
+   "reached_by": "Bottom bar → More",
+   "shows": "Options, Account, Chat and log, Training scorecard, and the app's version.",
+   "source": [
+    "MainActivity.java"
+   ]
+  },
+  {
+   "file": "16-scorecard.png",
+   "title": "Training scorecard (sheet)",
+   "reached_by": "More → Training scorecard",
+   "shows": "How your Train-mode calls have gone, by kind (damage you deal, their play, who moves first, their lead): last 7 days and all time, then what you miss most.",
+   "source": [
+    "TrainCalls.java",
+    "Train.java"
+   ]
+  },
+  {
+   "file": "17-options.png",
+   "title": "Options (top)",
+   "reached_by": "More → Options",
+   "shows": "Mode first (Study shows the numbers, Train asks for your call each turn, Event shows only what the game itself shows) with that mode's switches, then Formats on the home screen, Display, Scene and sound, Timer.",
+   "source": [
+    "OptionsPage.java",
+    "TrainCalls.java",
+    "MainActivity.java"
+   ]
+  },
+  {
+   "file": "18-options-data.png",
+   "title": "Options (bottom)",
+   "reached_by": "Options → scroll to the end",
+   "shows": "Your data (back up everything to a file, restore from one), About (version, what's new, check for updates), usage data.",
+   "source": [
+    "OptionsPage.java",
+    "Backup.java",
+    "Updater.java"
+   ]
+  },
+  {
+   "file": "19-team-preview.png",
+   "title": "Team preview",
+   "reached_by": "Battle tab → tap a format; the battle opens at team preview",
+   "shows": "Top: opponent and timer (when on). Scene: both teams. Then a note link, Train mode's 'Call their lead', four places (two leads, two back; empty = dashed), and your six as tiles in two columns. Tap tiles in order; the team is sent on the fourth tap, with no confirm step.",
+   "source": [
+    "BattleControls.java",
+    "ReportPages.java",
+    "TrainCalls.java",
+    "Scene.java"
+   ]
+  },
+  {
+   "file": "20-team-preview-picking.png",
+   "title": "Team preview: two leads picked",
+   "reached_by": "Team preview → tap two Pokémon",
+   "shows": "A lead is a filled blue tile, in its place and in the grid (History's colour for who led). A back pick is an outlined tile. Tapping a filled place takes that Pokémon out and the later ones move up.",
+   "source": [
+    "BattleControls.java"
+   ]
+  },
+  {
+   "file": "21-battle-turn.png",
+   "title": "Battle: choosing a move (doubles)",
+   "reached_by": "Team preview → fourth pick",
+   "shows": "Top: opponent, turn, ⋮ menu. Scene (long-press anything for details). Two tabs, one per Pokémon: the one being chosen for is outlined. Fight / Switch. Move buttons: name, PP, type · category · power · accuracy, and one chip per target with the effectiveness. Then the battle log and the chat box.",
+   "source": [
+    "BattleControls.java",
+    "BattleCalc.java",
+    "Scene.java",
+    "CompactLog.java"
+   ]
+  },
+  {
+   "file": "22-battle-target.png",
+   "title": "Battle: choosing a target",
+   "reached_by": "Battle → tap a move that needs a target",
+   "shows": "The four positions as tiles: both foes, you, your ally, with type and HP. Tapping a foe picks it; Cancel goes back to the moves.",
+   "source": [
+    "BattleControls.java"
+   ]
+  },
+  {
+   "file": "23-battle-second.png",
+   "title": "Battle: second Pokémon, first one's choice shown",
+   "reached_by": "Battle → after the first Pokémon's move and target",
+   "shows": "The first tab now reads 'Hurricane → Torkoal' in green (a Train/Study option; Event never shows it). Tapping that tab takes the choice back. The second Pokémon's moves are below.",
+   "source": [
+    "BattleControls.java"
+   ]
+  },
+  {
+   "file": "24-train-calls.png",
+   "title": "Train mode: call the turn",
+   "reached_by": "Battle (Train mode) → after both choices",
+   "shows": "Before the turn is sent, Train asks what you expect: how much each of your attacks does (KO, Half+, Less) and what each foe will do (Move, Protect, Switch). The last answer sends the turn; the calls are graded when it has played. 'Skip the calls' sends without them.",
+   "source": [
+    "TrainCalls.java",
+    "Train.java"
+   ]
+  },
+  {
+   "file": "25-battle-turn-2.png",
+   "title": "Battle: next turn, with the log",
+   "reached_by": "Battle → after a turn has played",
+   "shows": "Turn 2. The compact log under the controls has one line per action of turn 1. HP and status show in the scene.",
+   "source": [
+    "BattleControls.java",
+    "CompactLog.java",
+    "RichLog.java"
+   ]
+  },
+  {
+   "file": "26-battle-switch.png",
+   "title": "Battle: Switch tab",
+   "reached_by": "Battle → Switch",
+   "shows": "Your bench as tiles: icon, name, types · item, HP. Tap one to switch the Pokémon being chosen for.",
+   "source": [
+    "BattleControls.java"
+   ]
+  },
+  {
+   "file": "27-battle-menu.png",
+   "title": "Battle menu (sheet)",
+   "reached_by": "Battle → ⋮",
+   "shows": "Options, the mode, star this turn, add a note, forfeit. After the battle it also offers the damage tables.",
+   "source": [
+    "MainActivity.java",
+    "TrainCalls.java",
+    "Marks.java"
+   ]
+  },
+  {
+   "file": "28-battle-result.png",
+   "title": "Battle: result",
+   "reached_by": "Battle → the battle ends",
+   "shows": "Result and rating change, then 'Why did you lose?' with reason chips and a note field, then Play again, Rematch, Back to menu, Add friend.",
+   "source": [
+    "BattleControls.java",
+    "ReportPages.java"
+   ]
+  },
+  {
+   "file": "29-light-battle-tab.png",
+   "title": "Battle tab, light theme",
+   "reached_by": "Options → Dark theme off",
+   "shows": "The same Battle tab in the light theme: periwinkle page, white windows, navy text.",
+   "source": [
+    "Emerald.java",
+    "HomePage.java"
+   ]
+  },
+  {
+   "file": "30-light-reports.png",
+   "title": "Reports, light theme",
+   "reached_by": "Options → Dark theme off → Reports",
+   "shows": "Reports → Summary in the light theme. Green and red are darker here than in the dark theme, for contrast on white.",
+   "source": [
+    "Emerald.java",
+    "ReportPages.java"
+   ]
+  }
+ ]
+}

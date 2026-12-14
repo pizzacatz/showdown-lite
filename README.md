@@ -40,6 +40,9 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 ## Not yet
 Triples, more than one battle at a time, spectating, lobby and chat rooms, and private messages.
 
+## Screens
+[`docs/screens`](docs/screens/README.md) has a screenshot of every main screen, each with a note on how to reach it, what it shows and which source files draw it (the same notes are in `docs/screens/screens.json`). The data in them is invented. `tools/screens/capture.sh` takes them again on an emulator, from fixed data and a stand-in server that replays one recorded battle.
+
 ## Testing against a local server
 The main server won't pair two clients from the same IP, and fresh guest names can't send challenges. To test locally:
 1. Run a local [pokemon-showdown](https://github.com/smogon/pokemon-showdown) server (`node pokemon-showdown start 8000`).
