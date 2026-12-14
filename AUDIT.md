@@ -6,6 +6,31 @@ You've built considerably more than a mobile Showdown client. The team builder, 
 
 I audited version **0.81.1**, commit `de9119d`, including the Java source, build configuration, storage, release tooling and documentation.
 
+## Status after 0.82.9
+
+What has been done about each finding since this audit was written (at 0.81.1). The audit text below is unchanged.
+
+| Finding | Status | Version |
+|---|---|---|
+| Android 8 compatibility | Fixed; lint has no errors. Not run on an Android 8 device | 0.81.2 |
+| Deleting a team could select the wrong one | Fixed; the team in use is kept by id | 0.81.2, 0.82.1 |
+| Team backups incomplete | Full backup and restore of everything | 0.82.0 |
+| Update check said "latest" on failure | Fixed | 0.81.2 |
+| Release signing | Same key, now named outside the repository and checked before each publish; `RELEASING.md` | 0.82.6 |
+| `MainActivity` too large | 8,717 → about 2,300 lines; 12 classes split out | 0.82.2–0.82.8 |
+| No unit tests | 63 tests, with battle-log fixtures; run on every push | 0.81.2–0.82.8 |
+| History serialization | Off the calling thread | 0.82.1 |
+| UI rebuilding | Measured: 2–21 ms a page on average with 1,051 battles. Left as it is | 0.82.7 |
+| Release workflow | Dirty-tree, version, key and APK checks; versioned releases; checksums; changelog notes; no delete-and-recreate | 0.82.0–0.82.6 |
+| Accessibility | Lint's touch warnings settled; replay sliders named; four labels fit at large text sizes. Not reviewed with TalkBack | 0.82.7, 0.82.9 |
+
+Product ideas (section 8), not built:
+
+- **Training dashboard:** its figures already exist, spread over the Battle tab's focus card, History and Reports. One page for them is a design decision.
+- **Team version comparison:** exists (Reports → versions of a team).
+- **Replay practice mode:** exists (the replay viewer's Train button).
+- **A team per format:** goes against the app's "one team for all formats" design; left out on purpose.
+
 ## 1. Audit results
 
 | Area | Rating | Assessment |
