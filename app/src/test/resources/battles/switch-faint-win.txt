@@ -1,0 +1,83 @@
+|init|battle
+|title|Alder vs. Bianca
+|j|☆Alder
+|j|☆Bianca
+|gametype|doubles
+|player|p1|Alder|102|1454
+|player|p2|Bianca|1|1360
+|teamsize|p1|4
+|teamsize|p2|4
+|gen|9
+|tier|[Gen 9 Champions] VGC 2026 Reg M-D
+|rated|
+|start
+|switch|p1a: Incineroar|Incineroar, L50, M|100/100
+|switch|p1b: Whimsicott|Whimsicott, L50, F|100/100
+|split|p2
+|switch|p2a: Garchomp|Garchomp, L50, M|183/183
+|switch|p2a: Garchomp|Garchomp, L50, M|100/100
+|split|p2
+|switch|p2b: Milotic|Milotic, L50, F|202/202
+|switch|p2b: Milotic|Milotic, L50, F|100/100
+|-ability|p1a: Incineroar|Intimidate|boost
+|-unboost|p2a: Garchomp|atk|1
+|-unboost|p2b: Milotic|atk|1
+|-ability|p2b: Milotic|Competitive|boost
+|-boost|p2b: Milotic|spa|2
+|turn|1
+|
+|move|p1a: Incineroar|Fake Out|p2a: Garchomp
+|split|p2
+|-damage|p2a: Garchomp|160/183
+|-damage|p2a: Garchomp|88/100
+|cant|p2a: Garchomp|flinch
+|move|p1b: Whimsicott|Tailwind|p1b: Whimsicott
+|-sidestart|p1: Alder|move: Tailwind
+|move|p2b: Milotic|Muddy Water|p1a: Incineroar|[spread] p1a,p1b
+|-supereffective|p1a: Incineroar
+|-damage|p1a: Incineroar|22/100
+|-damage|p1b: Whimsicott|61/100
+|-unboost|p1b: Whimsicott|accuracy|1
+|
+|upkeep
+|turn|2
+|
+|switch|p1b: Amoonguss|Amoonguss, L50, F|100/100
+|move|p2a: Garchomp|Earthquake|p1a: Incineroar|[spread] p1a,p1b
+|-supereffective|p1a: Incineroar
+|-damage|p1a: Incineroar|0 fnt
+|-resisted|p1b: Amoonguss
+|-damage|p1b: Amoonguss|90/100
+|faint|p1a: Incineroar
+|move|p2b: Milotic|Scald|p1b: Amoonguss
+|-resisted|p1b: Amoonguss
+|-damage|p1b: Amoonguss|72/100
+|-status|p1b: Amoonguss|brn
+|
+|-damage|p1b: Amoonguss|66/100 brn|[from] brn
+|upkeep
+|
+|switch|p1a: Dragonite|Dragonite, L50, M|100/100
+|turn|3
+|
+|move|p1a: Dragonite|Dragon Tail|p2b: Milotic
+|split|p2
+|-damage|p2b: Milotic|150/202
+|-damage|p2b: Milotic|75/100
+|split|p2
+|drag|p2b: Sylveon|Sylveon, L50, F|170/170
+|drag|p2b: Sylveon|Sylveon, L50, F|100/100
+|move|p2a: Garchomp|Ally Switch|p2a: Garchomp
+|swap|p2a: Garchomp|1|[from] move: Ally Switch
+|move|p1b: Amoonguss|Spore|p2b: Garchomp
+|-status|p2b: Garchomp|slp|[from] move: Spore
+|
+|-damage|p1b: Amoonguss|60/100 brn|[from] brn
+|-weather|RainDance
+|upkeep
+|turn|4
+|
+|-sideend|p1: Alder|move: Tailwind
+|-message|Bianca forfeited.
+|
+|win|Alder
