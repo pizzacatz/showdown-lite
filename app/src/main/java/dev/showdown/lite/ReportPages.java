@@ -1393,7 +1393,7 @@ final class ReportPages {
             row.addView(t, MainActivity.textWeight());
             row.setBackground(Emerald.rowRipple());
             row.setContentDescription("Note on " + sp + ": " + note + ". Tap to change it.");
-            row.setOnClickListener(v -> editMonNote(sp, act::renderControls));
+            row.setOnClickListener(v -> editMonNote(sp, act.battleControls::renderControls));
             w.addView(row);
             shown++;
         }
@@ -1402,7 +1402,7 @@ final class ReportPages {
         add.setMinHeight(dp(28));
         add.setBackground(Emerald.rowRipple());
         add.setOnClickListener(v -> new Sheet(act).setTitle("Note on which Pokémon?")
-                .setItems(foe.toArray(new String[0]), (d, i) -> editMonNote(foe.get(i), act::renderControls)).show());
+                .setItems(foe.toArray(new String[0]), (d, i) -> editMonNote(foe.get(i), act.battleControls::renderControls)).show());
         w.addView(add);
         act.controls.addView(w, Views.full(-1, 6));
     }

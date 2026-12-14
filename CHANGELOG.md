@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.5
+
+- Nothing changes on screen. The battle screen's code moved out of the main file into four of its own: the controls (`BattleControls`), the damage estimates and speed check (`BattleCalc`), the team sheets and the damage tables after a battle (`BattleSheets`), and Study, Train and Event modes (`TrainCalls`). `MainActivity` is down from 8,717 lines to under 3,000.
+- 10 more tests, 51 in all: switching, fainting, forced switches, being dragged out, Ally Switch, exact HP for your own side, and reading a battle again after a reconnect.
+
 ## 0.82.4
 
 - Nothing changes on screen. Three more parts moved out of the main screen's code into their own files: the Battle tab (`HomePage`), History and saved replays (`HistoryPages`), and Reports, game plans, the focus and the battle review (`ReportPages`). `MainActivity` is down from 8,717 lines to about 5,400; what is left is mostly the battle screen and the connection.
