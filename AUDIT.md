@@ -29,7 +29,7 @@ Product ideas (section 8):
 - **Training dashboard:** built in 0.83.0 as the "At a glance" card that opens Reports → Summary.
 - **Team version comparison:** exists (Reports → versions of a team).
 - **Replay practice mode:** exists (the replay viewer's Train button).
-- **A team per format:** goes against the app's "one team for all formats" design; left out on purpose.
+- **A team per format:** out of scope. The app is strictly for Pokémon Champions competitive VGC (owner's decision, 2026-12-14), so other formats get no work.
 
 ## 1. Audit results
 
