@@ -18,7 +18,7 @@ cp "$APK" "$OUT"
 # The APK must be the version just checked and signed with the key every earlier build used: a phone
 # refuses an update signed with any other key.
 BT=$(ls -d "${ANDROID_HOME:-$HOME/Android/Sdk}"/build-tools/* | sort -V | tail -1)
-BADGING=$("$BT/aapt2" dump badging "$OUT" | head -1)
+BADGING=$("$BT/aapt2" dump badging "$OUT" | sed -n 1p)
 case "$BADGING" in *"versionCode='$CODE'"*"versionName='$VER'"*) ;; *) echo "the APK is not $VER ($CODE): $BADGING" >&2; exit 1;; esac
 WANT=$(tr -d ' \n' < tools/signing-cert.sha256)
 GOT=$("$BT/apksigner" verify --print-certs "$OUT" | sed -n 's/^Signer #1 certificate SHA-256 digest: //p')
