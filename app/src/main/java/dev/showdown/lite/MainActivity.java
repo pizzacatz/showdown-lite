@@ -48,30 +48,33 @@ import java.util.function.Supplier;
 
 public final class MainActivity extends Activity implements WebSocket.Listener {
     private static final String DEFAULT_SERVER = "wss://sim3.psim.us/showdown/websocket";
-    private static final int C_BG = 0xFF0F1115, C_PANEL = 0xFF161A21, C_ACCENT = 0xFF3D7BF0, C_TEXT = 0xFFE6E9EE,
+    static final int C_BG = 0xFF0F1115, C_PANEL = 0xFF161A21, C_ACCENT = 0xFF3D7BF0, C_TEXT = 0xFFE6E9EE,
             C_DIM = 0xFF9AA3AE, C_RED = 0xFFD9443F, C_BTN = 0xFF262C36, C_GREEN = 0xFF2E9E5B;
 
     final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sendQ = Executors.newSingleThreadExecutor();
     private final ExecutorService loginQ = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
-    private TeamPages teamPages;
+    TeamPages teamPages;
     private OptionsPage optionsPage;
+    HistoryPages historyPages;
+    ReportPages reportPages;
+    HomePage homePage;
 
     private WebSocket ws;
     boolean connected, named, searching, destroyed;
-    private String challstr, username = "", pendingSearch;
+    String challstr, username = "", pendingSearch;
     private int reconnectDelay = 1000;
     Battle battle;
     private String lastFormat = "";
-    private JSONObject challengesFrom;
+    JSONObject challengesFrom;
     /** Your outgoing challenge (Showdown allows one at a time): the challenged user's name and the format, or null. */
-    private String challengeTo, challengeToFmt;
+    String challengeTo, challengeToFmt;
 
     // per-request choice state (one pick per active slot)
     private int pickRqid = Integer.MIN_VALUE;
     private final ArrayList<String> picks = new ArrayList<>();
-    private final ArrayList<Integer> previewOrder = new ArrayList<>();
+    final ArrayList<Integer> previewOrder = new ArrayList<>();
     private int targetMove = -1; // move index waiting for a target, or -1
     private boolean showSwitch, gimmick;
 
@@ -92,8 +95,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     LinearLayout pinBar;
     LinearLayout footBar; // a page's floating action bar at the bottom (Teams)
     ScrollView homeScroll;
-    private Runnable onHomeScroll; // set by a page that adds to itself as it is scrolled
-    private TextView searchTimer;
+    Runnable onHomeScroll; // set by a page that adds to itself as it is scrolled
+    TextView searchTimer;
     /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
     private TextView timerPill, logToggle;
     private LinearLayout logHead;
@@ -106,7 +109,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private long searchStart;
 
     // views
-    private LinearLayout root, home, battleView, controls, chatRow;
+    LinearLayout root, home, battleView, controls, chatRow;
     private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
     private android.widget.FrameLayout fieldWrap;
     private LinearLayout sheetOver, movesOver;
@@ -321,7 +324,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** STREAMING mode: your name never shows on screen. */
-    private String shownName(String name) {
+    String shownName(String name) {
         return opt("streaming", false) && name != null && !name.isEmpty() && Login.toId(name).equals(Login.toId(username)) ? "Trainer" : name;
     }
 
@@ -430,9 +433,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         super.onResume();
         resumed = true;
         applyMode(); // the replay viewer turns tooltips back on for itself
-        if (replayOf != null) {
-            if (replayOf.stars != replayStars) { builtMode = -1; refresh(); }
-            replayOf = null;
+        if (historyPages.replayOf != null) {
+            if (historyPages.replayOf.stars != historyPages.replayStars) { builtMode = -1; refresh(); }
+            historyPages.replayOf = null;
         }
         Notify.clear(this);
         showSystemBars();
@@ -457,6 +460,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (prefs == null) prefs = getSharedPreferences("sd", MODE_PRIVATE);
         if (teamPages == null) teamPages = new TeamPages(this, prefs);
         if (optionsPage == null) optionsPage = new OptionsPage(this, prefs);
+        if (historyPages == null) historyPages = new HistoryPages(this, prefs);
+        if (reportPages == null) reportPages = new ReportPages(this, prefs);
+        if (homePage == null) homePage = new HomePage(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
         History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
         History.init(this, prefs);
@@ -663,9 +669,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // ---- best-of sets (Bo3 formats): the parent room "game-bestof3-…" holds the set; each game is a battle room ----
     /** The set waiting for "I'm ready" between games: its room, the command Showdown's button sends, the next game. */
-    private String boRoom, boReadyCmd;
-    private int boNextGame;
-    private boolean boReadySent;
+    String boRoom, boReadyCmd;
+    int boNextGame;
+    boolean boReadySent;
     /** Sets that are over (room -> winner's name, "" = tie), e.g. after a player forfeits the whole set. */
     private final java.util.Map<String, String> boEnded = new java.util.HashMap<>();
     private static final java.util.regex.Pattern BO_READY = java.util.regex.Pattern.compile("ready for game (\\d+)"),
@@ -698,7 +704,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Taps Showdown's "I'm ready!" for the next game of the set. */
-    private void confirmReady() {
+    void confirmReady() {
         if (boReadyCmd == null) return;
         send("|" + boReadyCmd);
         boReadySent = true;
@@ -1011,7 +1017,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * The name to show: the signed-in name, or (while the automatic sign-in on startup is still under way)
      * the name from the last session, so home looks loaded at once instead of "-----" then the name.
      */
-    private String homeName() {
+    String homeName() {
         if (named) return username;
         String n = prefs.getString("name", null);
         return rememberedOk && n != null && !n.isEmpty() ? n : null;
@@ -1075,7 +1081,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // ================= actions =================
     /** Sends /utm for a format: the team in use, or none if the format brings its own. */
-    private boolean useTeamFor(String fmt) {
+    boolean useTeamFor(String fmt) {
         if (!Formats.needsTeam(fmt)) { send("|/utm null"); return true; }
         Teams.T t = Teams.current(prefs);
         List<Team.Set> sets = t == null ? new ArrayList<>() : t.sets();
@@ -1088,7 +1094,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return true;
     }
 
-    private void search(String fmt) {
+    void search(String fmt) {
         lastFormat = fmt;
         prefs.edit().putString("lastFormat", fmt).apply(); // Home marks it "Last played"
         if (!named) {
@@ -1124,16 +1130,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private EditText chalIn, friendIn;
 
     /** Opens the Challenge page (challenge by name, and your friends), with this format picked if given. */
-    private void openChallenge(String fmt) {
+    void openChallenge(String fmt) {
         if (fmt != null) challFmt = fmt;
         go(M_CHALLENGE);
         queryFriends();
     }
 
     /** Asks the server whether each friend is online (answers arrive as |queryresponse|userdetails|). */
-    private long friendsAskedAt;
+    long friendsAskedAt;
 
-    private void queryFriends() {
+    void queryFriends() {
         if (!connected) return;
         friendsAskedAt = System.currentTimeMillis();
         List<String> fs = Friends.all(prefs);
@@ -1350,7 +1356,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         } catch (RuntimeException ignored) { }
     }
 
-    private void sendChoice(String choice) {
+    void sendChoice(String choice) {
         if (battle == null) return;
         noteChoice(choice);
         send(battle.room + "|/choose " + choice + "|" + battle.rqid);
@@ -1574,7 +1580,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return super.dispatchTouchEvent(ev);
     }
 
-    private void buzz(long[] pattern) {
+    void buzz(long[] pattern) {
         try {
             android.os.Vibrator v = (android.os.Vibrator) getSystemService(VIBRATOR_SERVICE);
             if (v == null || !v.hasVibrator()) return;
@@ -1583,7 +1589,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         } catch (Exception ignored) { }
     }
 
-    private String elapsed() {
+    String elapsed() {
         long sec = Math.max(0, (System.currentTimeMillis() - searchStart) / 1000);
         return (sec / 60) + ":" + (sec % 60 < 10 ? "0" : "") + (sec % 60);
     }
@@ -1981,7 +1987,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ================= overlays =================
-    private void openFormats() {
+    void openFormats() {
         overlay = OV_FORMATS;
         overlayTitle.setText("Options");
         overlaySearch.setVisibility(View.GONE);
@@ -2412,11 +2418,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return w;
     }
 
-    private int dotColor() {
+    int dotColor() {
         return !connected ? Emerald.DOT_RED : named ? Emerald.DOT_GREEN : Emerald.DOT_GRAY;
     }
 
-    private String statusLine() {
+    String statusLine() {
         if (!connected) return "Offline · reconnecting";
         if (searching) return "Searching" + (searchingFmt == null ? "" : " · " + Formats.name(searchingFmt)) + " · " + elapsed();
         if (!named) return "Connected · not signed in";
@@ -2441,14 +2447,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_SET: teamPages.buildSetEdit(); break;
                 case M_ACCOUNT: buildAccount(); break;
                 case M_CARD: buildCard(); break;
-                case M_REPLAYS: buildReplays(); break;
-                case M_HISTORY: buildHistory(); break;
+                case M_REPLAYS: historyPages.buildReplays(); break;
+                case M_HISTORY: historyPages.buildHistory(); break;
                 case M_CHALLENGE: buildChallenge(); break;
                 case M_MORE: buildMore(); break;
-                case M_REPORTS: buildReports(); break;
-                case M_PLANS: buildPlans(); break;
-                case M_PLAN: buildPlan(); break;
-                default: buildMenu();
+                case M_REPORTS: reportPages.buildReports(); break;
+                case M_PLANS: reportPages.buildPlans(); break;
+                case M_PLAN: reportPages.buildPlan(); break;
+                default: homePage.buildMenu();
             }
             alignTop();
             builtMode = homeMode;
@@ -2496,7 +2502,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A card that holds rows separated by thin lines (addRow). */
-    private LinearLayout groupCard() {
+    LinearLayout groupCard() {
         LinearLayout g = new LinearLayout(this);
         g.setOrientation(LinearLayout.VERTICAL);
         g.setBackground(Emerald.window(Emerald.WIN)); // lists of things to open sit on the darker card, like the team and history cards
@@ -2504,7 +2510,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return g;
     }
 
-    private void addRow(LinearLayout group, View row) {
+    void addRow(LinearLayout group, View row) {
         if (group.getChildCount() > 0) {
             View d = new View(this);
             d.setBackgroundColor(Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
@@ -2516,7 +2522,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A row for a group card: a title, an optional second line, an optional value, and a chevron when it opens something. */
-    private LinearLayout listRow(String title, String sub, String value, View.OnClickListener l) {
+    LinearLayout listRow(String title, String sub, String value, View.OnClickListener l) {
         LinearLayout r = Emerald.hrow(this);
         r.setPadding(dp(16), dp(8), dp(12), dp(8));
         r.setMinimumHeight(dp(52));
@@ -2578,83 +2584,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return w;
     }
 
-    /** Whether a comma-separated species list has this one, allowing for forms ("Urshifu" at preview, "Urshifu-Rapid-Strike" on the field). */
-    private static boolean inCsv(String csv, String sp) {
-        if (csv.isEmpty()) return false;
-        for (String x : csv.split(",")) if (x.equals(sp) || x.startsWith(sp + "-") || sp.startsWith(x + "-")) return true;
-        return false;
-    }
-
-    /**
-     * Both teams in one strip: one side's Pokémon, "vs", the other's. With team preview, the ones that stayed
-     * on the bench are faded and the leads have a line under them (blue for the left side, red for the right).
-     */
-    private View teamsRow(String leftLabel, String leftCsv, String leftBrought, String leftLeads,
-                          String rightLabel, String rightCsv, String rightBrought, String rightLeads) {
-        String[] l = leftCsv.isEmpty() ? new String[0] : leftCsv.split(","), r = rightCsv.isEmpty() ? new String[0] : rightCsv.split(",");
-        int n = Math.max(4, Math.max(l.length, r.length));
-        float wdp = getResources().getDisplayMetrics().widthPixels / getResources().getDisplayMetrics().density;
-        // One row per team, so six icons fit at a size you can recognise (the single strip made them 24dp).
-        boolean two = true;
-        int slot = two ? (int) Math.min(40, (wdp - 28 - 28 - 34) / n) : (int) Math.min(34, (wdp - 28 - 28 - 20) / (2 * n)); // page and card padding, the label
-        LinearLayout row = two ? new LinearLayout(this) : Emerald.hrow(this);
-        if (two) row.setOrientation(LinearLayout.VERTICAL);
-        for (int side = 0; side < 2; side++) {
-            String[] sp = side == 0 ? l : r;
-            String brought = side == 0 ? leftBrought : rightBrought, leads = side == 0 ? leftLeads : rightLeads;
-            LinearLayout g = new LinearLayout(this);
-            g.setGravity(two || side == 0 ? Gravity.START | Gravity.CENTER_VERTICAL : Gravity.END);
-            if (two) {
-                if (sp.length == 0) continue;
-                TextView who = Views.text(this, side == 0 ? leftLabel : rightLabel, 10.5f, side == 0 ? PsLog.ME : PsLog.FOE, true);
-                g.addView(who, new LinearLayout.LayoutParams(dp(34), -2));
-            }
-            for (String x : sp) {
-                // The tile behind an icon says what it did, and the icon itself is never faded: filled in the
-                // side's colour = led, outlined = came in later, no tile = stayed on the bench.
-                LinearLayout cell = new LinearLayout(this);
-                cell.setGravity(Gravity.CENTER);
-                boolean led = inCsv(leads, x), cameIn = !brought.isEmpty() && inCsv(brought, x);
-                if (led) cell.setBackground(Views.round(side == 0 ? (Emerald.dark ? 0xFF27406B : 0xFFC9DAFA) : (Emerald.dark ? 0xFF6B2F2C : 0xFFF8CFCB), 9));
-                else if (cameIn) {
-                    GradientDrawable o = Views.round(0x00000000, 9);
-                    o.setStroke(dp(1.5f), Emerald.dark ? 0xFF4A5466 : 0xFF9AA0B5);
-                    cell.setBackground(o);
-                }
-                ImageView iv = new ImageView(this);
-                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                Icons.load(iv, x);
-                iv.setContentDescription(x + (led ? ", led" : cameIn ? ", came in later" : brought.isEmpty() ? "" : ", stayed on the bench"));
-                cell.addView(iv, new LinearLayout.LayoutParams(dp(slot - 6), dp(Math.round((slot - 6) * 0.9f))));
-                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(dp(slot - 2), dp(Math.round(slot * 0.9f)));
-                cp.rightMargin = dp(2);
-                g.addView(cell, cp);
-            }
-            if (two) { row.addView(g, Views.full(-1, side == 0 ? 0 : 2)); continue; }
-            row.addView(g, new LinearLayout.LayoutParams(0, -2, 1));
-            if (side == 0) {
-                TextView vs = Views.text(this, "vs", 10, Emerald.DIM, false);
-                vs.setGravity(Gravity.CENTER);
-                row.addView(vs, new LinearLayout.LayoutParams(dp(20), -2));
-            }
-        }
-        return row;
-    }
-
-    /** "Dec 4 · 10:47 PM"; the year only when it isn't this one. */
-    /** "Dec 5", with the year when it isn't this one. */
-    private static String dayDate(long t) {
-        java.util.Calendar c = java.util.Calendar.getInstance(), now = java.util.Calendar.getInstance();
-        c.setTimeInMillis(t);
-        return new java.text.SimpleDateFormat(c.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) ? "MMM d" : "MMM d, yyyy", java.util.Locale.getDefault()).format(new java.util.Date(t));
-    }
-
-    private static String shortDate(long t) {
-        java.util.Calendar c = java.util.Calendar.getInstance(), now = java.util.Calendar.getInstance();
-        c.setTimeInMillis(t);
-        String pat = c.get(java.util.Calendar.YEAR) == now.get(java.util.Calendar.YEAR) ? "MMM d · h:mm a" : "MMM d, yyyy · h:mm a";
-        return new java.text.SimpleDateFormat(pat, java.util.Locale.getDefault()).format(new java.util.Date(t));
-    }
 
     /** Six icon slots spread evenly across the window's width. */
     LinearLayout iconRow(List<Team.Set> sets, int count) {
@@ -2670,186 +2599,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return r;
     }
 
-    private void buildMenu() {
-        List<String> fmts = Formats.home(prefs);
-        Teams.T team = Teams.current(prefs);
-        String shown = homeName();
-        String me = shown == null ? "" : Login.toId(shown);
-
-        // ---- title: your name, sized and placed like every other page's title; the connection in words at the right ----
-        // The connection is a dot (green online, red offline, grey not signed in); left of it, vibration on or off.
-        LinearLayout px = Emerald.hrow(this);
-        ImageView vib = new ImageView(this);
-        vib.setImageResource(Views.haptics ? R.drawable.ic_vibe : R.drawable.ic_vibe_off);
-        vib.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
-        vib.setPadding(dp(9), dp(9), dp(9), dp(9));
-        vib.setBackground(Emerald.rowRipple());
-        vib.setContentDescription(Views.haptics ? "Vibration is on. Tap to turn it off." : "Vibration is off. Tap to turn it on.");
-        vib.setOnClickListener(v -> {
-            boolean now = !opt("vibration", true);
-            prefs.edit().putBoolean("vibration", now).apply();
-            Views.haptics = now;
-            main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
-            // Turning it on is felt, turning it off is not: the tap tick is skipped for this icon (Views.quiet) and given here.
-            if (now) {
-                buzz(new long[]{0, 60});
-                v.setHapticFeedbackEnabled(true);
-                if (Views.tapHaptics) v.performHapticFeedback(android.view.HapticFeedbackConstants.VIRTUAL_KEY, android.view.HapticFeedbackConstants.FLAG_IGNORE_GLOBAL_SETTING);
-            }
-            notice(now ? "Vibration on" : "Vibration off");
-            builtMode = -1;
-            refresh();
-        });
-        Views.quiet = new java.lang.ref.WeakReference<>(vib);
-        px.addView(vib, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        View dot = new View(this);
-        dot.setBackground(Views.round(dotColor(), 5));
-        LinearLayout.LayoutParams dl = new LinearLayout.LayoutParams(dp(10), dp(10));
-        dl.leftMargin = dp(4);
-        dl.rightMargin = dp(6);
-        px.addView(dot, dl);
-        pageHeader(shown != null ? shownName(shown) : "Showdown Lite", "", px);
-        View hb = pinBar.getChildAt(0);
-        hb.setBackground(Emerald.rowRipple());
-        hb.setContentDescription(statusLine() + ". Opens Account.");
-        hb.setOnClickListener(v -> go(M_ACCOUNT));
-        if (update != null) addWin(updateWindow(), 0);
-
-        // ---- team in use: the very card the Teams page shows, so it doesn't move when you switch tabs ----
-        teamPages.teamRecords = History.byTeam(prefs);
-        ImageView chev = Views.chevron(this, Emerald.DIM);
-        chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamPages.teamCard(team, true, chev, false, true) : new LinearLayout(this);
-        if (team == null) {
-            tr.setOrientation(LinearLayout.VERTICAL);
-            tr.setBackground(Emerald.button(Emerald.WIN));
-            tr.setPadding(dp(14), dp(14), dp(14), dp(14));
-            tr.addView(Emerald.title(this, "No team yet", 16.5f));
-            tr.addView(Emerald.dim(this, "Tap to add one. Random formats don't need a team.", 12.5f), Views.full(-1, 4));
-        }
-        tr.setClickable(true);
-        tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
-        tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) go(M_TEAMS); else teamPages.chooseTeam(); });
-        addWin(tr, update != null ? 8 : 0);
-        addWin(focusCard(), 8);
-
-        // ---- things waiting on you: challenges, a best-of set's next game ----
-        LinearLayout bw = Emerald.win(this);
-        bw.setPadding(dp(14), dp(2), dp(14), dp(12));
-
-        // incoming challenges
-        if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
-            String who = it.next(), fmt = challengesFrom.optString(who);
-            TextView t = Emerald.title(this, who + " challenges you · " + Formats.name(fmt), 15);
-            bw.addView(t, Views.full(-1, 10));
-            LinearLayout row = Emerald.hrow(this);
-            row.addView(winButton("Accept", v -> { if (useTeamFor(fmt)) send("|/accept " + who); }), Views.weight(1));
-            LinearLayout.LayoutParams rp = Views.weight(1);
-            rp.leftMargin = dp(8);
-            row.addView(winButton("Decline", v -> send("|/reject " + who)), rp);
-            bw.addView(row, Views.full(50, 6));
-        }
-        if (battle == null && boReadyCmd != null) {
-            bw.addView(Emerald.title(this, "Your best-of set: game " + boNextGame + " is about to start", 15), Views.full(-1, 10));
-            if (boReadySent) bw.addView(Emerald.dim(this, "Ready. Waiting for your opponent…", 14), Views.full(-1, 4));
-            else bw.addView(winButton("I'm ready", v -> confirmReady()), Views.full(50, 6));
-        }
-        if (challengeTo != null) {
-            String who = challengeTo;
-            bw.addView(Emerald.title(this, "Waiting for " + who + " to accept · " + Formats.name(challengeToFmt), 15), Views.full(-1, 10));
-            bw.addView(winButton("Cancel challenge", v -> send("|/cancelchallenge " + who)), Views.full(50, 6));
-        }
-
-        if (bw.getChildCount() > 0) addWin(bw, 8);
-
-        TextView fl = Emerald.label(this, "Find a match");
-        if (!Emerald.dark) fl.setTextColor(Emerald.NAVY);
-        fl.setPadding(dp(4), 0, 0, 0);
-        homeCol.addView(fl, Views.full(-1, 16));
-        if (fmts.isEmpty()) addWin(winButton("Choose formats in Options", v -> openFormats()), 8);
-        // The format you played last is the filled one (the first, until you have played).
-        // The blue button never moves: it is the first format that is not a best-of set. "Last played" is said in words.
-        int hl = -1;
-        for (int fi = 0; fi < fmts.size() && hl < 0; fi++) if (!bestOf(fmts.get(fi))) hl = fi;
-        for (int fi = 0; fi < fmts.size(); fi++) addWin(formatButton(fmts.get(fi), team, me, fi == hl), 8);
-
-        int nf = Friends.all(prefs).size(), on = Friends.online(prefs);
-        if (nf > 0 && System.currentTimeMillis() - friendsAskedAt > 60_000) main.post(this::queryFriends); // keep "N online" fresh
-        LinearLayout ch = listRow("Challenge a player", nf == 0 ? "Friends or by name" : on > 0 ? on + " online" : nf + (nf == 1 ? " friend" : " friends"), "", v -> openChallenge(null));
-        ch.setBackground(Emerald.button(Emerald.WIN)); // it opens a page; the lighter buttons above start a search
-        addWin(ch, 12);
-    }
-
-    /** A best-of set (Bo3): its button is green wherever it is in the list. */
-    private static boolean bestOf(String id) {
-        Formats.F ff = Formats.get(id);
-        return id.matches(".*bo\\d+$") || (ff != null && ff.name.matches(".*\\(Bo\\d+\\).*"));
-    }
-
-    /** One format from Options: queues it with exactly what it shows; while searching, cancels. */
-    private View formatButton(String id, Teams.T team, String me, boolean first) {
-        Formats.F ff = Formats.get(id);
-        boolean challengeOnly = ff != null && !ff.searchable();
-        boolean needsTeam = Formats.needsTeam(id);
-        boolean on = searching && id.equals(searchingFmt);
-        Ratings.R r = me.isEmpty() ? null : Ratings.get(me, id);
-
-        LinearLayout b = Emerald.hrow(this);
-        boolean dk = Emerald.dark;
-        boolean bestOf = bestOf(id);
-        b.setBackground(Emerald.button(on ? Emerald.SEARCHING : bestOf ? Emerald.BESTOF : dk ? (first ? Emerald.ACCENT : Emerald.BTN) : Emerald.WIN));
-        if (!dk && first && !on && !bestOf) b.setBackground(Emerald.selected(Emerald.WIN)); // light theme: an outline marks it
-        b.setPadding(dp(16), dp(10), dp(16), dp(10));
-        b.setMinimumHeight(dp(60));
-        LinearLayout left = new LinearLayout(this);
-        left.setOrientation(LinearLayout.VERTICAL);
-        TextView ttl = Emerald.title(this, on ? "Cancel search" : Formats.name(id), 17);
-        if (dk) ttl.setTextColor(Emerald.ON_FILL);
-        left.addView(ttl, Views.full(-1, 0));
-        String sub = on ? Formats.name(id) + " · searching"
-                : challengeOnly ? "Challenge only"
-                : team == null && needsTeam ? "No team yet: tap to add one"
-                : (id.equals(prefs.getString("lastFormat", "")) ? "Last played · " : "") + (needsTeam ? "Ladder" : "Random team");
-        TextView subv = Emerald.dim(this, sub, 13);
-        if (dk) subv.setTextColor(0xC8FFFFFF);
-        left.addView(subv, Views.full(-1, 3));
-        b.addView(left, Views.weight(1));
-
-        LinearLayout right = new LinearLayout(this);
-        right.setOrientation(LinearLayout.VERTICAL);
-        right.setGravity(Gravity.END);
-        // No rating yet: nothing on the right (a row of dashes said nothing).
-        right.setVisibility(on || r != null ? View.VISIBLE : View.GONE);
-        TextView big = Emerald.value(this, on ? elapsed() : r != null ? String.valueOf(r.elo) : "", 21);
-        big.setGravity(Gravity.END);
-        big.setFontFeatureSettings("tnum");
-        if (dk) { big.setTextColor(Emerald.ON_FILL); big.setTypeface(Typeface.DEFAULT_BOLD); }
-        right.addView(big);
-        TextView small = Emerald.label(this, on ? "Waiting" : r != null ? "Elo" : "Unrated");
-        small.setTextSize(10);
-        small.setGravity(Gravity.END);
-        if (dk) small.setTextColor(0xC8FFFFFF);
-        right.addView(small);
-        b.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
-        if (on) searchTimer = big;
-
-        b.setContentDescription((on ? "Cancel search, " : "Find a match, ") + Formats.name(id) + (r != null ? ", Elo " + r.elo : ""));
-        b.setClickable(true);
-        b.setOnClickListener(v -> {
-            if (on) {
-                send("|/cancelsearch");
-                searching = false;
-                searchingFmt = null;
-                refresh();
-            } else if (challengeOnly) openChallenge(id);
-            else if (!connected) notice("Offline. Reconnecting; try again in a moment.");
-            else {
-                if (searching) send("|/cancelsearch");
-                search(id);
-            }
-        });
-        return b;
-    }
 
     /** The page title window, with the search chip while a search is running. */
     void pageHeader(String title, String value) { pageHeader(title, value, null); }
@@ -2995,1875 +2744,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(w, connected ? 4 : 12);
     }
 
-    /** The replays page's filters: the search text and All / Won / Lost (0/1/2). */
-    private String replayQuery = "";
-    private int replayResult = 0;
 
-    private void buildReplays() {
-        pageHeader("Saved replays", "");
-        TextView where = Emerald.dim(this, "Folder: " + ReplayFiles.folderLabel(this, prefs)
-                + (opt("replaySave", false) ? "" : "  ·  saving is off (Options)"), 13);
-        where.setSingleLine(false);
-        homeCol.addView(where, Views.full(-1, 10));
-        EditText q = field("Search: player, Pokémon or format", false);
-        q.setText(replayQuery);
-        if (Emerald.dark) q.setBackground(Views.round(Emerald.BTN, 10)); // on the page, not in a card: needs its own fill
-        homeCol.addView(q, Views.full(46, 10));
-        LinearLayout chips = new LinearLayout(this);
-        homeCol.addView(chips, Views.full(-2, 8));
-        TextView count = Emerald.dim(this, "", 13);
-        homeCol.addView(count, Views.full(-1, 8));
-        LinearLayout list = new LinearLayout(this);
-        list.setOrientation(LinearLayout.VERTICAL);
-        homeCol.addView(list, Views.full(-1, 0));
-        TextView loading = Emerald.dim(this, "Loading…", 14);
-        list.addView(loading, Views.full(-1, 12));
-        new Thread(() -> {
-            List<ReplayFiles.Item> items = ReplayFiles.list(this, prefs);
-            org.json.JSONObject cache;
-            try { cache = new org.json.JSONObject(prefs.getString("replayIdx", "{}")); } catch (Exception e) { cache = new org.json.JSONObject(); }
-            int before = cache.length();
-            List<ReplayFiles.Info> infos = new ArrayList<>();
-            for (ReplayFiles.Item it : items) infos.add(ReplayFiles.info(this, prefs, it, cache));
-            // forget files that are gone, save what was read
-            org.json.JSONObject keep = new org.json.JSONObject();
-            for (ReplayFiles.Item it : items) { org.json.JSONObject o = cache.optJSONObject(it.name); if (o != null) try { keep.put(it.name, o); } catch (Exception ignored) { } }
-            if (keep.length() != before || cache.length() != keep.length()) prefs.edit().putString("replayIdx", keep.toString()).apply();
-            main.post(() -> {
-                if (homeMode != M_REPLAYS) return;
-                list.removeAllViews();
-                if (items.isEmpty()) {
-                    TextView t = Views.text(this, "No replays in this folder yet. Turn on Save replays in Options, then finish a battle.", 15, Emerald.NAVY, false);
-                    list.addView(t, Views.full(-1, 12));
-                    q.setVisibility(View.GONE);
-                    return;
-                }
-                java.text.DateFormat df = java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.MEDIUM, java.text.DateFormat.SHORT);
-                String me = Login.toId(username == null ? "" : username);
-                List<View> rows = new ArrayList<>();
-                for (int k = 0; k < items.size(); k++) {
-                    ReplayFiles.Item it = items.get(k);
-                    ReplayFiles.Info in = infos.get(k);
-                    LinearLayout w = new LinearLayout(this);
-                    w.setOrientation(LinearLayout.VERTICAL);
-                    w.setBackground(Emerald.button(Emerald.WIN));
-                    w.setPadding(dp(16), dp(10), dp(16), dp(10));
-                    String title = it.name.replaceFirst("(?i)\\.html$", "").replaceFirst("^\\d{4}-\\d\\d-\\d\\d \\d\\d-\\d\\d ", "");
-                    boolean mine = !me.isEmpty() && (Login.toId(in.p1).equals(me) || Login.toId(in.p2).equals(me));
-                    String res = in.winner.isEmpty() || !mine ? "" : Login.toId(in.winner).equals(me) ? "Won" : "Lost";
-                    // The same row as History: "Lost vs jinoj", then the format and the date (not the file's name).
-                    int dash = title.indexOf(" - ");
-                    String fmtName = dash > 0 ? title.substring(0, dash) : "";
-                    String p1 = in.p1, p2 = in.p2;
-                    if (p1.isEmpty() && dash > 0) { // a file whose players couldn't be read: its name still says who played
-                        String[] vs = title.substring(dash + 3).split(" vs ", 2);
-                        if (vs.length == 2) { p1 = vs[0]; p2 = vs[1]; mine = !me.isEmpty() && (Login.toId(p1).equals(me) || Login.toId(p2).equals(me)); }
-                    }
-                    String foeName = !mine ? "" : Login.toId(p1).equals(me) ? p2 : p1;
-                    fmtName = fmtName.replaceFirst("^Gen 9 Champions ", "Champions · ").replaceFirst("^Gen 9 ", "");
-                    LinearLayout top = Emerald.hrow(this);
-                    if (!res.isEmpty()) top.addView(Views.text(this, res + "  ", 16, res.equals("Won") ? 0xFF2E9E4F : 0xFFE5484D, true));
-                    TextView tt = Emerald.title(this, mine ? "vs " + foeName : p1.isEmpty() ? title : p1 + " vs " + p2, 16);
-                    tt.setSingleLine();
-                    tt.setEllipsize(TextUtils.TruncateAt.END);
-                    top.addView(tt, textWeight());
-                    w.addView(top);
-                    String sub = (fmtName.isEmpty() ? "" : fmtName + "  ·  ") + (it.time > 0 ? shortDate(it.time) : "")
-                            + (in.turns > 0 ? "  ·  " + in.turns + (in.turns == 1 ? " turn" : " turns") : "")
-                            + (in.winner.isEmpty() ? "  ·  no result saved" : "");
-                    if (!sub.isEmpty()) {
-                        TextView st2 = Emerald.dim(this, sub, 13);
-                        st2.setSingleLine(false); // the date wraps under a long format name instead of being cut off
-                        w.addView(st2, Views.full(-1, 3));
-                    }
-                    // Both teams, as in History: your side at the left when you played, else player 1.
-                    int ls = mine && Login.toId(p2).equals(me) ? 1 : 0;
-                    if (!in.teamCsv(0).isEmpty() || !in.teamCsv(1).isEmpty())
-                        w.addView(teamsRow(mine ? "You" : "P1", in.teamCsv(ls), in.broughtCsv(ls), String.join(",", in.leads[ls]),
-                                mine ? "Foe" : "P2", in.teamCsv(1 - ls), in.broughtCsv(1 - ls), String.join(",", in.leads[1 - ls])), Views.full(-1, 6));
-                    w.setTag(new Object[]{(title + " " + in.search()).toLowerCase(java.util.Locale.ROOT), res});
-                    w.setClickable(true);
-                    w.setOnClickListener(v -> openReplay(it.uri, History.lookup(prefs, null, it.name)));
-                    w.setOnLongClickListener(v -> {
-                        new Sheet(this)
-                                .setMessage("Delete this replay?\n\n" + title)
-                                .setPositiveButton("Delete", (d, x) -> {
-                                    if (!ReplayFiles.delete(this, it.uri)) notice("Couldn't delete it.");
-                                    builtMode = -1;
-                                    refresh();
-                                })
-                                .setNegativeButton("Cancel", null).show();
-                        return true;
-                    });
-                    list.addView(w, Views.full(-1, 12));
-                    rows.add(w);
-                }
-                Runnable filter = () -> {
-                    String[] words = replayQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
-                    int n = 0;
-                    for (View r : rows) {
-                        Object[] tag = (Object[]) r.getTag();
-                        String hay = (String) tag[0], res = (String) tag[1];
-                        boolean ok = replayResult == 0 || (replayResult == 1 ? res.equals("Won") : res.equals("Lost"));
-                        for (String wd : words) if (!wd.isEmpty() && !hay.contains(wd) && !hay.replace("-", " ").contains(wd)) ok = false;
-                        r.setVisibility(ok ? View.VISIBLE : View.GONE);
-                        if (ok) n++;
-                    }
-                    count.setText(n == rows.size() ? rows.size() + (rows.size() == 1 ? " replay" : " replays") : n + " of " + rows.size() + " replays");
-                };
-                Runnable[] drawChips = new Runnable[1];
-                drawChips[0] = () -> {
-                    chips.removeAllViews();
-                    chips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost"), replayResult, i -> {
-                        replayResult = i;
-                        drawChips[0].run();
-                        filter.run();
-                    }));
-                };
-                drawChips[0].run();
-                q.addTextChangedListener(new TextWatcher() {
-                    @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
-                    @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
-                    @Override public void afterTextChanged(Editable e) { replayQuery = e.toString(); filter.run(); }
-                });
-                filter.run();
-            });
-        }, "replay-list").start();
-    }
 
-    /** The match history page's format filter ("" = all formats), its search text and All / Won / Lost (0/1/2). */
-    private String histFmt = "";
-    private String histQuery = "";
-    private int histResult = 0;
-
-    /** A row of filter chips (like the pickers' sort chips); onPick gets the chosen index. */
-    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) { return chipRow(names, sel, onPick, 12, 8); }
-
-    /** padDp and gapDp: the five reasons for a loss are set a little closer so the last one isn't cut off. */
-    private View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick, int padDp, int gapDp) {
-        LinearLayout row = Emerald.hrow(this);
-        for (int i = 0; i < names.size(); i++) {
-            int ix = i;
-            boolean on = i == sel;
-            // A filter is not an action: the chosen chip is tinted and outlined, not filled like a primary button.
-            int acc = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
-            TextView t = Views.text(this, names.get(i), 13, on ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
-            t.setGravity(Gravity.CENTER);
-            t.setPadding(dp(padDp), 0, dp(padDp), 0);
-            GradientDrawable cg = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16);
-            if (on) cg.setStroke(dp(1), acc);
-            t.setBackground(cg);
-            t.setOnClickListener(v -> onPick.accept(ix));
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(32));
-            if (i > 0) p.leftMargin = dp(gapDp);
-            row.addView(t, p);
-        }
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(row);
-        return hs;
-    }
-
-    private static String record(int w, int l, int t) {
-        int n = w + l;
-        return w + "–" + l + (t > 0 ? "–" + t : "") + (n > 0 ? "  ·  " + Math.round(100f * w / n) + "% won" : "");
-    }
-
-    /** Account → Match history: your record per format and team, your Elo over time, and every battle. */
-    private void buildHistory() {
-        List<History.E> all = History.all(prefs);
-        pageHeader("History", all.size() + (all.size() == 1 ? " battle" : " battles"));
-        if (all.isEmpty()) {
-            TextView t = Views.text(this, "No battles yet. Every battle you finish from now on shows up here, with your Elo after it on rated ladders.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            homeCol.addView(t, Views.full(-1, 12));
-            LinearLayout files = groupCard();
-            addRow(files, listRow("Saved replay files", "", "", v -> go(M_REPLAYS)));
-            addWin(files, 16);
-            return;
-        }
-        // Formats, most played first
-        java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
-        java.util.Map<String, String> names = new java.util.HashMap<>();
-        for (History.E e : all) { count.merge(e.format, 1, Integer::sum); if (!names.containsKey(e.format)) names.put(e.format, e.fmtName()); }
-        List<String> fmts = new ArrayList<>(count.keySet());
-        fmts.sort((a, b) -> count.get(b) - count.get(a));
-        if (!histFmt.isEmpty() && !count.containsKey(histFmt)) histFmt = "";
-        if (fmts.size() == 1) histFmt = fmts.get(0);
-        List<String> chipNames = new ArrayList<>();
-        if (fmts.size() > 1) chipNames.add("All formats");
-        for (String f : fmts) chipNames.add(names.get(f));
-        int sel = fmts.size() > 1 ? (histFmt.isEmpty() ? 0 : fmts.indexOf(histFmt) + 1) : 0;
-        homeCol.addView(chipRow(chipNames, sel, i -> {
-            histFmt = fmts.size() > 1 ? (i == 0 ? "" : fmts.get(i - 1)) : fmts.get(0);
-            builtMode = -1;
-            refresh();
-        }), Views.full(-2, 10));
-
-        List<History.E> list = new ArrayList<>();
-        for (History.E e : all) if (histFmt.isEmpty() || e.format.equals(histFmt)) list.add(e);
-        int w = 0, l = 0, t = 0, w10 = 0, l10 = 0;
-        for (int i = 0; i < list.size(); i++) {
-            char r = list.get(i).result;
-            if (r == 'W') w++; else if (r == 'L') l++; else t++;
-            if (i < 10) { if (r == 'W') w10++; else if (r == 'L') l10++; }
-        }
-        LinearLayout sw = Emerald.win(this);
-        sw.addView(Emerald.label(this, "Record"));
-        sw.addView(Emerald.value(this, record(w, l, t), 20), Views.full(-1, 4));
-        if (list.size() > 10) sw.addView(Emerald.dim(this, "Last 10: " + record(w10, l10, 0), 14), Views.full(-1, 4));
-        addWin(sw, 12);
-
-        // Elo over time (rated battles of one format)
-        boolean anyRated = false;
-        for (History.E e : list) if (e.gamesBefore >= 0 || e.elo >= 0) anyRated = true;
-        if (!histFmt.isEmpty() && anyRated) {
-            List<Integer> elo = new ArrayList<>();
-            for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).elo >= 0) elo.add(list.get(i).elo);
-            LinearLayout ew = Emerald.win(this);
-            ew.addView(Emerald.label(this, "Elo"));
-            if (elo.size() >= 2) {
-                int[] a = new int[elo.size()];
-                for (int i = 0; i < a.length; i++) a[i] = elo.get(i);
-                int d = a[a.length - 1] - a[0];
-                ew.addView(Emerald.value(this, a[a.length - 1] + "  (" + (d >= 0 ? "+" : "") + d + " over " + a.length + " rated battles)", 16), Views.full(-1, 4));
-                ew.addView(new EloChart(this, a), Views.full(150, 8));
-            } else {
-                TextView note = Emerald.dim(this, elo.isEmpty() ? "Your Elo shows here once pokemonshowdown.com has the new rating; the chart appears after two rated battles."
-                        : "Elo " + elo.get(0) + ". The chart appears after one more rated battle.", 14);
-                note.setSingleLine(false);
-                ew.addView(note, Views.full(-1, 4));
-            }
-            addWin(ew, 12);
-        }
-
-        // Battles, newest first: a search box and All / Won / Lost above them, as in Saved replay files
-        homeCol.addView(Emerald.label(this, "Battles"), Views.full(-1, 18));
-        EditText hq = field("Search: player, Pokémon, team or format", false);
-        if (Emerald.dark) hq.setBackground(Views.round(Emerald.BTN, 10));
-        hq.setText(histQuery);
-        homeCol.addView(hq, Views.full(46, 8));
-        LinearLayout hChips = new LinearLayout(this);
-        homeCol.addView(hChips, Views.full(-2, 8));
-        TextView hCount = Emerald.dim(this, "", 13);
-        homeCol.addView(hCount, Views.full(-1, 8));
-        boolean anyTeams = false;
-        for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
-        if (anyTeams) {
-            TextView key = Emerald.dim(this, "Behind an icon: a filled tile led, an outlined tile came in later, no tile stayed on the bench. Hold a battle to review it: why you lost, and a note.", 12);
-            key.setSingleLine(false);
-            key.setPadding(dp(4), 0, dp(4), 0);
-            homeCol.addView(key, Views.full(-1, 6));
-        }
-        // A battle's card is only made when it is about to scroll into view: making all of them at once is
-        // what used to hold the page back for half a second.
-        int shown = Math.min(list.size(), 150);
-        LinearLayout rowsBox = new LinearLayout(this);
-        rowsBox.setOrientation(LinearLayout.VERTICAL);
-        homeCol.addView(rowsBox, Views.full(-1, 0));
-        View[] rowView = new View[shown];
-        String[] hay = new String[shown];
-        for (int i = 0; i < shown; i++) {
-            History.E e = list.get(i);
-            hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs + " " + e.note + (e.mode >= 0 && e.mode < 3 ? " " + Train.NAMES[e.mode] : "")).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
-        }
-        java.util.function.IntFunction<View> makeRow = i -> {
-            History.E e = list.get(i);
-            LinearLayout bw = new LinearLayout(this);
-            bw.setOrientation(LinearLayout.VERTICAL);
-            bw.setBackground(Emerald.button(Emerald.WIN));
-            bw.setPadding(dp(14), dp(10), dp(14), dp(8));
-            LinearLayout top = Emerald.hrow(this);
-            TextView res = Views.text(this, e.result == 'W' ? "Won" : e.result == 'L' ? "Lost" : "Tie", 16,
-                    e.result == 'W' ? 0xFF2E9E4F : e.result == 'L' ? 0xFFE5484D : Emerald.DIM, true);
-            top.addView(res, new LinearLayout.LayoutParams(-2, -2));
-            TextView vs = Emerald.title(this, "  vs " + e.opp, 16);
-            vs.setSingleLine(true);
-            vs.setEllipsize(TextUtils.TruncateAt.END);
-            top.addView(vs, textWeight());
-            if (e.elo >= 0) {
-                top.addView(Emerald.value(this, e.elo + " Elo", 14));
-                int dl = History.deltaAt(list, i); // how much this battle moved the rating
-                if (dl != History.NO_DELTA) {
-                    TextView dv = Views.text(this, dl > 0 ? "+" + dl : dl < 0 ? "−" + (-dl) : "±0", 13, dl > 0 ? 0xFF2E9E4F : dl < 0 ? 0xFFE5484D : Emerald.DIM, true);
-                    dv.setPadding(dp(6), 0, 0, 0);
-                    top.addView(dv);
-                }
-            }
-            boolean hasReplay = !e.replay.isEmpty() || (e.uploaded && e.room.startsWith("battle-"));
-            if (hasReplay) { // at the right of the first line: the card opens the replay
-                TextView rp = Views.text(this, "▶ Replay", 12, Emerald.VAL, true);
-                rp.setPadding(dp(10), 0, 0, 0);
-                top.addView(rp);
-            }
-            bw.addView(top);
-            String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
-                    // the date and the turn count stay together when the line wraps (non-breaking spaces)
-                    + (shortDate(e.time) + (e.turns > 0 ? " · " + e.turns + (e.turns == 1 ? " turn" : " turns") : "")).replace(' ', '\u00A0')
-                    + (e.mode >= 0 && e.mode < 3 ? "  ·  " + Train.NAMES[e.mode] : "") + (e.stars > 0 ? "  ·  ★\u00A0" + e.stars : "")
-                    + (e.set.isEmpty() || e.game <= 0 ? "" : "  ·  " + ("Set game " + e.game).replace(' ', '\u00A0'));
-            TextView st = Emerald.dim(this, sub, 13);
-            st.setSingleLine(false);
-            bw.addView(st, Views.full(-1, 2));
-            // Both teams: yours, then theirs. (Older entries only know the opponent's.)
-            if (!e.mine.isEmpty() || !e.theirs.isEmpty())
-                bw.addView(teamsRow("You", e.mine, e.myBrought, e.myLeads, "Foe", e.theirs, e.oppBrought, e.oppLeads), Views.full(-1, 6));
-            if (!e.fix.isEmpty()) bw.addView(Views.text(this, e.fix.toLowerCase(java.util.Locale.ROOT).startsWith("next time") ? e.fix : "Next time: " + e.fix, 13, Emerald.TTL, false), Views.full(-1, 6));
-            if (!e.note.isEmpty()) {
-                TextView nt = Views.text(this, (e.keyTurn > 0 ? "Turn " + e.keyTurn + " · " : "Note: ") + e.note, 13, Emerald.TTL, false);
-                bw.addView(nt, Views.full(-1, 6));
-            }
-            bw.setClickable(true);
-            // A tap opens the replay; holding reviews the battle: why you lost it, and a note of your own.
-            Runnable note = () -> reviewBattle(e);
-            if (e.result == 'L') { // a loss says what it was put down to, or asks
-                TextView wy = Views.text(this, e.why.isEmpty() ? "Why did you lose?" : "Lost to: " + Ledger.whyName(e.why).toLowerCase(java.util.Locale.ROOT),
-                        13, e.why.isEmpty() ? Emerald.VAL : Emerald.DIM, e.why.isEmpty());
-                wy.setPadding(0, dp(6), dp(12), dp(4));
-                wy.setOnClickListener(v -> note.run());
-                bw.addView(wy, new LinearLayout.LayoutParams(-2, -2));
-            }
-            bw.setOnClickListener(v -> { if (hasReplay) openHistoryReplay(e); else note.run(); });
-            bw.setOnLongClickListener(v -> { note.run(); return true; });
-            return bw;
-        };
-        // Search and Won / Lost narrow the battles (the record above stays for the whole format).
-        String[][] words = {new String[0]};
-        java.util.function.IntPredicate match = i -> {
-            char r = list.get(i).result;
-            History.E he = list.get(i);
-            // To review: losses not yet put down to anything, and battles with starred turns whose replay hasn't been opened since
-            if (histResult == 3) { if (!((r == 'L' && he.why.isEmpty()) || (he.stars > 0 && !he.starSeen))) return false; }
-            else if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
-            for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
-            return true;
-        };
-        int[] next = {0}; // the first battle not yet looked at for a card
-        Runnable more = () -> {
-            for (int added = 0; next[0] < shown && added < 6; ) {
-                int i = next[0]++;
-                if (!match.test(i)) continue;
-                if (rowView[i] == null) rowView[i] = makeRow.apply(i);
-                rowsBox.addView(rowView[i], Views.full(-1, 10));
-                added++;
-            }
-        };
-        Runnable filter = () -> {
-            words[0] = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
-            int n = 0;
-            for (int i = 0; i < shown; i++) if (match.test(i)) n++;
-            hCount.setText(n == shown ? shown + (shown == 1 ? " battle" : " battles") : n + " of " + shown + " battles");
-            rowsBox.removeAllViews();
-            next[0] = 0;
-            more.run();
-        };
-        // More cards as the list is scrolled, kept three screens ahead of the bottom edge.
-        onHomeScroll = () -> {
-            if (next[0] < shown && rowsBox.getBottom() - homeScroll.getScrollY() - homeScroll.getHeight() < 3 * homeScroll.getHeight()) more.run();
-        };
-        Runnable[] drawChips = new Runnable[1];
-        drawChips[0] = () -> {
-            hChips.removeAllViews();
-            hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost", "To review"), histResult, ix -> {
-                histResult = ix;
-                drawChips[0].run();
-                filter.run();
-            }));
-        };
-        drawChips[0].run();
-        hq.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
-            @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
-            @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
-        });
-        filter.run();
-        if (list.size() > shown) homeCol.addView(Emerald.dim(this, "Showing the newest " + shown + " of " + list.size() + ".", 13), Views.full(-1, 8));
-        LinearLayout files = groupCard();
-        addRow(files, listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> go(M_REPLAYS)));
-        addWin(files, 16);
-        addWin(winButton("Delete match history", v -> new Sheet(this)
-                .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
-                .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); Ledger.clear(this); builtMode = -1; refresh(); })
-                .setNegativeButton("Cancel", null).show()), 16);
-    }
-
-    // ================= reports and game plans (see Ledger) =================
-    private final Ledger.Filter repFilter = new Ledger.Filter();
-    private final java.util.Set<String> repOpen = new java.util.HashSet<>(); // sections showing every row
-    private boolean repToughest, repMoves, repFoeMoves, backfilling;
-    private boolean repCurrent = true; // reports start on the team in use, as its six Pokémon are now
-    private static long firstTime(List<History.E> newestFirst) { return newestFirst.get(newestFirst.size() - 1).time; }
-
-    private int repTab; // Reports' view: 0 Summary, 1 Your team, 2 Opponents, 3 Sets
-    private boolean repVerFromCur; // the version in view was picked from the current-six view: unpicking it goes back there
-    private String planId = "";
-
-    private static final int GOOD = 0xFF2E9E4F, BAD = 0xFFE5484D;
-
-    private static int pctInk(Ledger.WL wl) {
-        if (wl.n < 3) return Emerald.DIM; // too few battles to call it good or bad
-        int p = wl.pct();
-        return p >= 60 ? GOOD : p < 40 ? BAD : Emerald.dark ? Emerald.TTL : Emerald.NAVY;
-    }
-
-    /** A row of Pokémon icons. */
-    private LinearLayout monIcons(List<String> species, int w, int h) {
-        LinearLayout r = Emerald.hrow(this);
-        for (String sp : species) {
-            ImageView iv = new ImageView(this);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            Icons.load(iv, sp);
-            iv.setContentDescription(sp);
-            r.addView(iv, new LinearLayout.LayoutParams(dp(w), dp(h)));
-        }
-        return r;
-    }
-
-    /** A table cell: the win rate over "won of played", or a dash when there were none. */
-    private View statCell(Ledger.WL wl) {
-        LinearLayout c = new LinearLayout(this);
-        c.setOrientation(LinearLayout.VERTICAL);
-        c.setGravity(Gravity.CENTER_HORIZONTAL);
-        TextView a = Views.text(this, wl.n == 0 ? "–" : wl.pct() + "%", 14, wl.n == 0 ? Emerald.DIM : pctInk(wl), true);
-        a.setGravity(Gravity.CENTER);
-        c.addView(a);
-        if (wl.n > 0) {
-            TextView b = Views.text(this, wl.w + "/" + wl.n, 11, Emerald.DIM, false);
-            b.setGravity(Gravity.CENTER);
-            c.addView(b);
-        }
-        c.setContentDescription(wl.n == 0 ? "none" : "won " + wl.w + " of " + wl.n);
-        return c;
-    }
-
-    private static final int CELL = 62;
-
-    /** The column titles over a table's cells. */
-    private View statHead(String... cols) {
-        LinearLayout r = Emerald.hrow(this);
-        r.addView(new View(this), textWeight());
-        for (String s : cols) {
-            TextView t = Views.text(this, s, 11, Emerald.DIM, true);
-            t.setGravity(Gravity.CENTER);
-            r.addView(t, new LinearLayout.LayoutParams(dp(CELL), -2));
-        }
-        return r;
-    }
-
-    private LinearLayout statRow(List<String> icons, CharSequence name, Ledger.WL... cells) {
-        LinearLayout r = Emerald.hrow(this);
-        r.setMinimumHeight(dp(44));
-        r.addView(monIcons(icons, 36, 32));
-        TextView n = Views.text(this, name, 13.5f, Emerald.TTL, false); // wraps: a long name is never cut off
-        n.setPadding(dp(6), 0, dp(4), 0);
-        r.addView(n, textWeight());
-        for (Ledger.WL wl : cells) r.addView(statCell(wl), new LinearLayout.LayoutParams(dp(CELL), -2));
-        return r;
-    }
-
-    /** A report card: a title, an optional line under it, and rows; past `first` rows a link shows the rest. */
-    private LinearLayout section(String key, String title, String sub) {
-        LinearLayout w = Emerald.win(this);
-        w.setTag(key);
-        w.addView(Emerald.label(this, title));
-        if (sub != null) {
-            TextView s = Emerald.dim(this, sub, 12.5f);
-            s.setSingleLine(false);
-            w.addView(s, Views.full(-1, 2));
-        }
-        return w;
-    }
-
-    private void sectionRows(LinearLayout w, List<View> rows, int first) {
-        String key = (String) w.getTag();
-        boolean open = repOpen.contains(key);
-        int most = 60; // hundreds of rows would make the page slow to draw and no easier to read
-        for (int i = 0; i < rows.size() && i < (open ? most : first); i++) w.addView(rows.get(i), Views.full(-1, 4));
-        if (rows.size() > first) {
-            TextView more = Views.text(this, open ? "Show fewer" : rows.size() > most ? "Show " + most + " of " + rows.size() : "Show all " + rows.size(), 13.5f, Emerald.dark ? Emerald.VAL : Emerald.NAVY, true);
-            more.setGravity(Gravity.CENTER);
-            more.setBackground(Emerald.rowRipple());
-            more.setOnClickListener(v -> { if (!repOpen.remove(key)) repOpen.add(key); builtMode = -1; refresh(); });
-            w.addView(more, Views.full(40, 6));
-        }
-    }
-
-    /** A filter pill: outlined and tinted when it narrows the report. */
-    /**
-     * Two versions of a team side by side: record and win rate, the same for the battles where each changed
-     * Pokémon was brought (where a change to it shows most), and in plain words whether the gap is more than luck.
-     */
-    private void compareVersions(String whenA, List<History.E> a, String whenB, List<History.E> b, List<String> changes) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        for (String c : changes) {
-            TextView ct = Views.text(this, c, 13.5f, Emerald.TTL, false);
-            box.addView(ct, Views.full(-1, 2));
-        }
-        LinearLayout head = Emerald.hrow(this);
-        head.addView(new View(this), textWeight());
-        for (String h : new String[]{"Before", "After"}) {
-            TextView t = Emerald.dim(this, h, 12.5f);
-            t.setGravity(Gravity.CENTER);
-            head.addView(t, new LinearLayout.LayoutParams(dp(100), -2));
-        }
-        box.addView(head, Views.full(-1, 12));
-        Ledger.WL wa = Ledger.record(a), wb = Ledger.record(b);
-        box.addView(cmpRow("Dates", whenA, whenB, 12, 0), Views.full(-1, 4));
-        box.addView(cmpRow("Battles", String.valueOf(a.size()), String.valueOf(b.size()), 0, 0), Views.full(-1, 4));
-        box.addView(cmpRow("Record", wa.w + "–" + (wa.n - wa.w), wb.w + "–" + (wb.n - wb.w), 0, 0), Views.full(-1, 4));
-        box.addView(cmpRow("Win rate", wa.n == 0 ? "–" : wa.pct() + "%", wb.n == 0 ? "–" : wb.pct() + "%", 0, wa.n == 0 || wb.n == 0 ? 0 : Integer.compare(wb.pct(), wa.pct())), Views.full(-1, 4));
-        // The Pokémon the change touched: "Pelipper: …" or "Amoonguss replaced by Rillaboom"
-        java.util.LinkedHashSet<String> touched = new java.util.LinkedHashSet<>();
-        for (String c : changes) {
-            int colon = c.indexOf(": "), rep = c.indexOf(" replaced by ");
-            if (colon > 0) touched.add(c.substring(0, colon));
-            else if (rep > 0) { touched.add(c.substring(0, rep)); touched.add(c.substring(rep + 13)); }
-        }
-        for (String sp : touched) {
-            Ledger.WL ba = new Ledger.WL(), bb = new Ledger.WL();
-            for (int k = 0; k < 2; k++) for (History.E e : k == 0 ? a : b) {
-                if (e.result != 'W' && e.result != 'L') continue;
-                boolean brought = false;
-                for (String x : Ledger.myBrought(e)) if (Ledger.sameMon(x, sp)) brought = true;
-                if (brought) (k == 0 ? ba : bb).add(e.result == 'W');
-            }
-            if (ba.n + bb.n == 0) continue;
-            box.addView(cmpRow("With " + sp + " brought", ba.n == 0 ? "–" : ba.pct() + "%  (" + ba.w + "/" + ba.n + ")", bb.n == 0 ? "–" : bb.pct() + "%  (" + bb.w + "/" + bb.n + ")",
-                    0, ba.n == 0 || bb.n == 0 ? 0 : Integer.compare(bb.pct(), ba.pct())), Views.full(-1, 4));
-        }
-        // Is the gap more than luck? The usual test for two win rates (a difference of proportions).
-        String verdict;
-        if (wa.n < 10 || wb.n < 10) verdict = "Too few battles to say: one side has fewer than 10.";
-        else {
-            double pa = wa.w / (double) wa.n, pb = wb.w / (double) wb.n, p = (wa.w + wb.w) / (double) (wa.n + wb.n);
-            double se = Math.sqrt(p * (1 - p) * (1.0 / wa.n + 1.0 / wb.n)), z = se == 0 ? 0 : (pb - pa) / se;
-            String dir = z > 0 ? "better" : "worse";
-            verdict = Math.abs(z) < 1 ? "Too close to call: with this many battles, a gap this size is ordinary luck."
-                    : Math.abs(z) < 1.96 ? "Leaning " + dir + " after the change, but a gap this size still happens by luck fairly often. More battles will settle it."
-                    : "The team did " + dir + " after the change: a gap this size is unlikely to be luck alone.";
-        }
-        TextView vt = Views.text(this, verdict, 14, Emerald.TTL, true);
-        box.addView(vt, Views.full(-1, 14));
-        TextView note = Emerald.dim(this, "Other things changed between the two as well: who you faced, and how you played.", 12.5f);
-        note.setSingleLine(false);
-        box.addView(note, Views.full(-1, 4));
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        new Sheet(this).setTitle("Did the change help?").setView(sv).setPositiveButton("Close", null).show();
-    }
-
-    /** A row of the comparison: what, before, after. size: the values' text size (0 = the usual). better: 1 paints the second green, -1 red. */
-    private View cmpRow(String label, String a, String b, int size, int better) {
-        LinearLayout row = Emerald.hrow(this);
-        TextView l = Views.text(this, label, 13.5f, Emerald.TTL, false);
-        row.addView(l, textWeight());
-        float ts = size > 0 ? size : 13.5f;
-        TextView ta = Views.text(this, a, ts, Emerald.TTL, size == 0), tb = Views.text(this, b, ts, better > 0 ? GOOD : better < 0 ? BAD : Emerald.TTL, size == 0);
-        ta.setGravity(Gravity.CENTER);
-        tb.setGravity(Gravity.CENTER);
-        row.addView(ta, new LinearLayout.LayoutParams(dp(100), -2));
-        row.addView(tb, new LinearLayout.LayoutParams(dp(100), -2));
-        return row;
-    }
-
-    /** The gold of the focus: its card, its line at preview, the outline on the Pokémon it names. */
-    private static final int C_FOCUS = 0xFFE8C04A;
-
-    /** The Battle tab's card for the one thing you are working on. Tapping it opens the picker. */
-    private View focusCard() {
-        LinearLayout w = Emerald.win(this);
-        if (Emerald.dark) {
-            GradientDrawable g = Views.round(Emerald.WIN, 12);
-            g.setStroke(dp(1.5f), C_FOCUS);
-            w.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), g, null));
-        } else w.setBackground(Emerald.button(Emerald.WIN));
-        TextView k = Emerald.label(this, "Today's focus");
-        k.setTextColor(Emerald.dark ? C_FOCUS : Emerald.NAVY);
-        w.addView(k);
-        String text = Focus.text(prefs), key = Focus.key(prefs), sub;
-        if (text.isEmpty()) {
-            text = "Pick a focus";
-            sub = "One thing to work on, suggested from your missed calls";
-        } else {
-            long today = Focus.dayStart(System.currentTimeMillis());
-            int games = 0, reviewed = 0, held = 0;
-            for (History.E e : History.all(prefs)) {
-                if (e.time < today || !e.focus.equals(text)) continue;
-                games++;
-                if (e.held.isEmpty()) continue;
-                reviewed++;
-                if (e.held.equals("h")) held++;
-            }
-            List<String[]> calls = key.isEmpty() ? new ArrayList<>() : Train.load(this);
-            int[] day = Focus.tally(calls, key, today, ""), span = Focus.tally(calls, key, System.currentTimeMillis() - Focus.DAYS * 86_400_000L, "");
-            List<String> bits = new ArrayList<>();
-            if (games == 0) {
-                if (span[1] > 0) bits.add(span[0] + " of " + span[1] + " right in the last " + Focus.DAYS + " days");
-                bits.add("no games yet today");
-            } else {
-                bits.add(games + (games == 1 ? " game today" : " games today"));
-                bits.add(reviewed == 0 ? "none reviewed" : "held in " + held + " of " + reviewed + " reviewed");
-                if (day[1] > 0) bits.add("calls on it " + day[0] + " of " + day[1]);
-            }
-            sub = TextUtils.join(" · ", bits);
-            sub = Character.toUpperCase(sub.charAt(0)) + sub.substring(1);
-        }
-        TextView t = Views.text(this, text, 16, Emerald.TTL, true);
-        w.addView(t, Views.full(-1, 3));
-        TextView st = Emerald.dim(this, sub, 12.5f);
-        st.setSingleLine(false);
-        w.addView(st, Views.full(-1, 2));
-        w.setClickable(true);
-        w.setContentDescription("Today's focus: " + text + ". " + sub + ". Tap to change.");
-        w.setOnClickListener(v -> pickFocus());
-        return w;
-    }
-
-    /** Choose the focus: your weakest areas from the scorecard, your own words, or none. */
-    private void pickFocus() {
-        List<Focus.Sug> sugs = Focus.suggest(this);
-        String now = Focus.text(prefs), nowKey = Focus.key(prefs);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        int none = sugs.size();
-        int[] sel = {-1};
-        if (now.isEmpty()) sel[0] = none;
-        for (int i = 0; i < sugs.size(); i++) if (sugs.get(i).key.equals(nowKey)) sel[0] = i;
-        EditText own = field("Or write your own", false);
-        own.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        if (!now.isEmpty() && sel[0] < 0) own.setText(now);
-        TextView hd = Emerald.label(this, "From your misses · last " + Focus.DAYS + " days");
-        box.addView(hd);
-        if (sugs.isEmpty()) {
-            TextView nt = Views.text(this, "Nothing to suggest yet. An area is suggested once it has " + Focus.MIN_CALLS + " graded calls in " + Focus.DAYS + " days and you miss more than 1 in 7 of them.", 13, C_DIM, false);
-            box.addView(nt, Views.full(-1, 6));
-        }
-        LinearLayout rows = new LinearLayout(this);
-        rows.setOrientation(LinearLayout.VERTICAL);
-        box.addView(rows, Views.full(-1, 4));
-        Runnable[] draw = new Runnable[1];
-        draw[0] = () -> {
-            rows.removeAllViews();
-            for (int i = 0; i <= none; i++) {
-                int ix = i;
-                boolean on = sel[0] == i && own.getText().toString().trim().isEmpty();
-                LinearLayout r = Emerald.hrow(this);
-                r.setMinimumHeight(dp(46));
-                r.setPadding(dp(10), dp(4), dp(10), dp(4));
-                GradientDrawable g = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : 0, 10);
-                if (on) g.setStroke(dp(1.5f), C_ACCENT);
-                r.setBackground(g);
-                TextView t = Views.text(this, i == none ? "No focus" : sugs.get(i).label, 14.5f, C_TEXT, on);
-                r.addView(t, textWeight());
-                if (i < none) r.addView(Views.text(this, sugs.get(i).right + " of " + sugs.get(i).n, 13, BAD, true));
-                r.setOnClickListener(v -> { sel[0] = ix; own.setText(""); own.clearFocus(); draw[0].run(); });
-                rows.addView(r, Views.full(-1, 2));
-            }
-        };
-        draw[0].run();
-        own.addTextChangedListener(new android.text.TextWatcher() {
-            boolean had = !own.getText().toString().trim().isEmpty();
-            public void beforeTextChanged(CharSequence c, int a1, int b1, int c1) { }
-            public void onTextChanged(CharSequence c, int a1, int b1, int c1) { }
-            public void afterTextChanged(android.text.Editable ed) { boolean has = !ed.toString().trim().isEmpty(); if (has != had) { had = has; draw[0].run(); } }
-        });
-        box.addView(own, Views.full(48, 8));
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        new Sheet(this).setTitle("Today's focus").setView(sv).setPositiveButton("Set focus", (d, x) -> {
-            String mine = own.getText().toString().trim();
-            if (!mine.isEmpty()) Focus.set(prefs, mine, "");
-            else if (sel[0] >= 0 && sel[0] < none) Focus.set(prefs, sugs.get(sel[0]).label, sugs.get(sel[0]).key);
-            else if (sel[0] == none) Focus.set(prefs, "", "");
-            builtMode = -1;
-            refresh();
-        }).setNegativeButton("Cancel", null).show();
-    }
-
-    /** Writes the day's review note beside the replays (off the main thread: the folder may be slow). */
-    private void writeReviewNote(long when) {
-        List<History.E> all = History.all(prefs);
-        new Thread(() -> {
-            try {
-                String note = Focus.note(this, all, when);
-                if (note != null) ReplayFiles.saveText(this, prefs, "review-" + Focus.day(when) + ".md", "text/markdown", note);
-            } catch (Exception ex) {
-                main.post(() -> notice("Couldn't save the review note: " + ex.getMessage()));
-            }
-        }, "review-note").start();
-    }
-
-    /**
-     * Review a battle: whether you held your focus, for a loss what it was down to (one tap, and tapping it again
-     * clears it), the turn that decided it, and the one correction. Saving also writes the day's review note.
-     */
-    private void reviewBattle(History.E e) {
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        String[] why = {e.why}, held = {e.held};
-        if (!e.focus.isEmpty()) {
-            TextView fl = Emerald.dim(this, "Focus: " + e.focus, 13);
-            fl.setSingleLine(false);
-            box.addView(fl);
-            LinearLayout hc = new LinearLayout(this);
-            box.addView(hc, Views.full(-2, 6));
-            Runnable[] drawH = new Runnable[1];
-            drawH[0] = () -> {
-                hc.removeAllViews();
-                int sel = java.util.Arrays.asList(Focus.HELD).indexOf(held[0]);
-                hc.addView(chipRow(java.util.Arrays.asList(Focus.HELD_NAMES), sel, ix -> { held[0] = ix == sel ? "" : Focus.HELD[ix]; drawH[0].run(); }));
-            };
-            drawH[0].run();
-            // the calls that touched the focus in this battle: misses first, four lines at most
-            List<String> lines = new ArrayList<>();
-            int right = 0, n = 0;
-            for (int pass = 0; pass < 2; pass++) for (String[] r : Train.load(this)) {
-                if (r.length < 8 || !r[7].equals(e.room) || !Focus.about(e.focusKey, r)) continue;
-                boolean ok = r[6].equals("right");
-                if (!ok && !r[6].equals("wrong")) continue;
-                if (pass == 0) { n++; if (ok) right++; }
-                if ((pass == 0) != ok && lines.size() < 4) lines.add(Focus.callLine(r));
-            }
-            if (n > 0) {
-                TextView ct = Views.text(this, PsLog.drawn("Calls on it this game: " + right + " of " + n + " right\n" + TextUtils.join("\n", lines)), 12.5f, C_DIM, false);
-                ct.setPadding(dp(10), dp(8), dp(10), dp(8));
-                ct.setBackground(Views.round(Emerald.dark ? 0xFF0F1115 : Emerald.FIELD, 10));
-                box.addView(ct, Views.full(-1, 6));
-            }
-        }
-        if (e.result == 'L') {
-            box.addView(Emerald.dim(this, "Why did you lose?", 13), Views.full(-1, e.focus.isEmpty() ? 0 : 12));
-            LinearLayout chips = new LinearLayout(this);
-            box.addView(chips, Views.full(-2, 6));
-            List<String> names = new ArrayList<>();
-            for (String[] w : Ledger.WHY) names.add(w[1]);
-            Runnable[] draw = new Runnable[1];
-            draw[0] = () -> {
-                chips.removeAllViews();
-                int sel = -1;
-                for (int i = 0; i < Ledger.WHY.length; i++) if (Ledger.WHY[i][0].equals(why[0])) sel = i;
-                int was = sel;
-                chips.addView(chipRow(names, sel, ix -> { why[0] = ix == was ? "" : Ledger.WHY[ix][0]; draw[0].run(); }, 9, 6));
-            };
-            draw[0].run();
-        }
-        // The one turn that decided it: found first, before the rest of the review
-        int[] key = {e.keyTurn};
-        LinearLayout kt = new LinearLayout(this);
-        kt.setGravity(Gravity.CENTER_VERTICAL);
-        TextView kl = Emerald.dim(this, "The turn that decided it", 13);
-        kt.addView(kl, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        TextView kv = Views.text(this, "", 15, Emerald.TTL, true);
-        kv.setGravity(Gravity.CENTER);
-        Runnable showKey = () -> kv.setText(key[0] <= 0 ? "–" : String.valueOf(key[0]));
-        showKey.run();
-        int maxTurn = Math.max(1, e.turns);
-        TextView minus = Views.button(this, "−", C_BTN, v -> { key[0] = Math.max(0, key[0] - 1); showKey.run(); });
-        TextView plus = Views.button(this, "+", C_BTN, v -> { key[0] = Math.min(maxTurn, key[0] + 1); showKey.run(); });
-        minus.setContentDescription("Earlier turn");
-        plus.setContentDescription("Later turn");
-        kt.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(38)));
-        kt.addView(kv, new LinearLayout.LayoutParams(dp(44), LinearLayout.LayoutParams.WRAP_CONTENT));
-        kt.addView(plus, new LinearLayout.LayoutParams(dp(44), dp(38)));
-        box.addView(kt, Views.full(-2, e.result == 'L' || !e.focus.isEmpty() ? 12 : 0));
-        // The one correction, said as what you will do: specific, and about next time
-        box.addView(Emerald.dim(this, "One correction", 13), Views.full(-1, 12));
-        EditText fx = field("Next time I will…", false);
-        fx.setSingleLine(false);
-        fx.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        fx.setPadding(dp(12), dp(10), dp(12), dp(10));
-        fx.setText(e.fix);
-        fx.setSelection(fx.getText().length());
-        box.addView(fx, Views.full(-2, 6));
-        EditText f = field("What happened", false);
-        f.setSingleLine(false);
-        f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        f.setPadding(dp(12), dp(10), dp(12), dp(10));
-        f.setText(e.note);
-        f.setVisibility(e.note.isEmpty() ? View.GONE : View.VISIBLE);
-        TextView more = Views.text(this, "More notes  ▾", 13.5f, Emerald.dark ? 0xFF9DBDFF : Emerald.NAVY, true);
-        more.setPadding(0, dp(12), dp(12), dp(8));
-        more.setVisibility(e.note.isEmpty() ? View.VISIBLE : View.GONE);
-        more.setOnClickListener(v -> { more.setVisibility(View.GONE); f.setVisibility(View.VISIBLE); f.requestFocus(); });
-        box.addView(more);
-        box.addView(f, Views.full(-2, 8));
-        fx.requestFocus(); // ready to type: the keyboard comes up with the sheet
-        fx.postDelayed(() -> { android.view.inputmethod.InputMethodManager im = (android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE); if (im != null) im.showSoftInput(fx, 0); }, 250);
-        ScrollView sv = new ScrollView(this);
-        sv.addView(box);
-        new Sheet(this).setTitle("Review this battle").setView(sv).setPositiveButton("Save", (d, x) -> {
-            e.note = f.getText().toString().trim();
-            e.fix = fx.getText().toString().trim();
-            e.held = held[0];
-            e.keyTurn = key[0];
-            e.why = why[0];
-            History.save(prefs, History.all(prefs));
-            writeReviewNote(e.time);
-            builtMode = -1;
-            refresh();
-        }).setNegativeButton("Cancel", null).show();
-    }
-
-    private TextView filterPill(String label, boolean on, View.OnClickListener l) {
-        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
-        TextView t = Views.text(this, label + "  ▾", 13, on ? ink : Emerald.dark ? Emerald.TTL : Emerald.NAVY, on);
-        t.setGravity(Gravity.CENTER);
-        t.setPadding(dp(12), 0, dp(12), 0);
-        GradientDrawable g = Views.round(on ? (ink & 0x00FFFFFF) | 0x29000000 : Emerald.dark ? Emerald.BTN : Emerald.INNER, 16);
-        if (on) g.setStroke(dp(1.5f), ink);
-        t.setBackground(g);
-        t.setOnClickListener(l);
-        return t;
-    }
-
-    private void repChanged() { builtMode = -1; refresh(); }
-
-    /** History → Reports: usage and win rates, leads, matchups, sets and moves over the battles the filters leave. */
-    private void buildReports() {
-        List<History.E> all = History.all(prefs);
-        // Formats, most played first (the same chips, and the same choice, as History)
-        java.util.LinkedHashMap<String, Integer> count = new java.util.LinkedHashMap<>();
-        java.util.Map<String, String> names = new java.util.HashMap<>();
-        for (History.E e : all) { count.merge(e.format, 1, Integer::sum); if (!names.containsKey(e.format)) names.put(e.format, e.fmtName()); }
-        List<String> fmts = new ArrayList<>(count.keySet());
-        fmts.sort((a, b) -> count.get(b) - count.get(a));
-        if (!histFmt.isEmpty() && !count.containsKey(histFmt)) histFmt = "";
-        if (fmts.size() == 1) histFmt = fmts.get(0);
-        repFilter.format = histFmt;
-        List<History.E> inFmt = new ArrayList<>();
-        for (History.E e : all) if (histFmt.isEmpty() || e.format.equals(histFmt)) inFmt.add(e);
-        // The team in use, by its six Pokémon as they are now: battles played with other Pokémon (an older
-        // version of the team, another team, a random team) are left out unless "Any team" is chosen.
-        Teams.T cur = Teams.current(prefs);
-        List<String> curSix = new ArrayList<>();
-        if (cur != null) for (Team.Set ts : cur.sets()) if (ts.species != null && !ts.species.isEmpty()) curSix.add(ts.species);
-        boolean anyCur = false;
-        if (!curSix.isEmpty()) for (History.E e : all) if (Ledger.sameTeam(Ledger.csv(e.mine), curSix)) { anyCur = true; break; }
-        // An exact version of a team: any change to a Pokémon, move, item or stat makes another (battles from 0.56 on).
-        String[] fp = cur == null ? null : Ledger.fingerprint(cur.text);
-        String curVer = fp == null ? "" : fp[0], curKey = cur == null ? "" : cur.id;
-        // Each battle's team by its permanent id, and a name to show for each: the saved team's name now, or
-        // for a team no longer saved the name it had in its newest battle.
-        java.util.Map<String, String> teamName = new java.util.HashMap<>();
-        for (History.E e : all) { String k = Ledger.teamKey(prefs, e); if (!k.isEmpty() && !teamName.containsKey(k)) teamName.put(k, e.team); }
-        for (Teams.T t : Teams.all(prefs)) if (teamName.containsKey(t.id)) teamName.put(t.id, t.name);
-        boolean anyVer = false, verFound = repFilter.version.isEmpty();
-        for (History.E e : all) {
-            if (e.teamVer.isEmpty()) continue;
-            if (e.teamVer.equals(curVer) && curKey.equals(e.tkey)) anyVer = true;
-            if (e.teamVer.equals(repFilter.version) && repFilter.team.equals(e.tkey)) verFound = true;
-        }
-        if (!verFound) repFilter.version = ""; // a version is always one team's: the team filter stays on that team
-        boolean useCur = repCurrent && anyCur && repFilter.version.isEmpty(); // nothing played with these six yet: every team, as before
-        repFilter.members = useCur ? curSix : null;
-        if (useCur) repFilter.team = "";
-        List<History.E> list = Ledger.filter(all, repFilter);
-        TextView plansBtn = Views.text(this, "Game plans", 13.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
-        plansBtn.setGravity(Gravity.CENTER);
-        plansBtn.setPadding(dp(12), 0, dp(12), 0);
-        plansBtn.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
-        plansBtn.setOnClickListener(v -> go(M_PLANS));
-        pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"), plansBtn);
-        if (all.isEmpty()) {
-            TextView t = Views.text(this, "No battles yet. Reports fill in as you play.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            homeCol.addView(t, Views.full(-1, 12));
-            return;
-        }
-        // One row of filters: format, team, opposing Pokémon, period. (The format used to have a row of its own.)
-        LinearLayout pills = Emerald.hrow(this);
-        if (fmts.size() > 1) {
-            List<String> fmtNames = new ArrayList<>();
-            fmtNames.add("All formats");
-            for (String f : fmts) fmtNames.add(names.get(f));
-            pills.addView(filterPill(histFmt.isEmpty() ? "All formats" : names.get(histFmt), !histFmt.isEmpty(), v -> new Sheet(this).setTitle("Format")
-                    .setItems(fmtNames.toArray(new String[0]), (d, i) -> { histFmt = i == 0 ? "" : fmts.get(i - 1); repChanged(); }).show()),
-                    new LinearLayout.LayoutParams(-2, dp(34)));
-        }
-        java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
-        for (History.E e : inFmt) if (!e.tkey.isEmpty()) teams.add(e.tkey);
-        if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) { repFilter.team = ""; repFilter.version = ""; }
-        boolean hasCur = anyCur, hasVer = anyVer;
-        String verLabel = "";
-        if (!repFilter.version.isEmpty()) {
-            long first = Long.MAX_VALUE;
-            for (History.E e : all) if (e.teamVer.equals(repFilter.version) && repFilter.team.equals(e.tkey)) first = Math.min(first, e.time);
-            verLabel = teamName.get(repFilter.team) + " · " + (repFilter.version.equals(curVer) && repFilter.team.equals(curKey) ? "this exact version" : "version from " + dayDate(first));
-        }
-        LinearLayout.LayoutParams teamLp = new LinearLayout.LayoutParams(-2, dp(34));
-        teamLp.leftMargin = pills.getChildCount() > 0 ? dp(8) : 0;
-        if (!teams.isEmpty() || hasCur) pills.addView(filterPill(!verLabel.isEmpty() ? verLabel : useCur ? cur.name + " · current six" : repFilter.team.isEmpty() ? "Any team" : teamName.get(repFilter.team),
-                useCur || !repFilter.team.isEmpty() || !verLabel.isEmpty(), v -> {
-            List<String> ts = new ArrayList<>(teams);
-            List<String> items = new ArrayList<>();
-            if (hasCur) items.add(cur.name + " · current six Pokémon");
-            if (hasVer) items.add(cur.name + " · this exact version");
-            items.add("Any team");
-            for (String k : ts) items.add(teamName.get(k));
-            int six = hasCur ? 0 : -1, ver = hasVer ? (hasCur ? 1 : 0) : -1, skip = (hasCur ? 1 : 0) + (hasVer ? 1 : 0) + 1;
-            new Sheet(this).setTitle("Team").setItems(items.toArray(new String[0]), (d, i) -> {
-                repCurrent = i == six;
-                repFilter.version = i == ver ? curVer : "";
-                repFilter.team = i == ver ? curKey : i < skip ? "" : ts.get(i - skip);
-                repVerFromCur = false;
-                repChanged();
-            }).show();
-        }), teamLp);
-        TextView vsPill = filterPill(repFilter.vs.isEmpty() ? "Against any" : "Against " + repFilter.vs, !repFilter.vs.isEmpty(), v -> {
-            java.util.Map<String, Integer> seen = new java.util.HashMap<>();
-            for (History.E e : inFmt) for (String sp : Ledger.csv(e.theirs)) seen.merge(sp, 1, Integer::sum);
-            List<Picker.Entry> es = new ArrayList<>();
-            Picker.Entry none = new Picker.Entry("", "Any Pokémon", "No filter");
-            es.add(none);
-            List<String> sps = new ArrayList<>(seen.keySet());
-            sps.sort((a, b) -> seen.get(b) - seen.get(a));
-            for (String sp : sps) {
-                Picker.Entry en = new Picker.Entry(sp, sp, seen.get(sp) + (seen.get(sp) == 1 ? " battle" : " battles"));
-                en.icon = sp;
-                es.add(en);
-            }
-            Picker.mark = repFilter.vs;
-            Picker.show(this, "Against a team with", es, true, id -> { repFilter.vs = id; repChanged(); });
-        });
-        LinearLayout.LayoutParams pp = new LinearLayout.LayoutParams(-2, dp(34));
-        pp.leftMargin = pills.getChildCount() > 0 ? dp(8) : 0;
-        pills.addView(vsPill, pp);
-        String[] periods = {"All time", "Last 7 days", "Last 30 days", "Last 90 days"};
-        int[] days = {0, 7, 30, 90};
-        int pi = repFilter.days == 7 ? 1 : repFilter.days == 30 ? 2 : repFilter.days == 90 ? 3 : 0;
-        LinearLayout.LayoutParams pp2 = new LinearLayout.LayoutParams(-2, dp(34));
-        pp2.leftMargin = dp(8);
-        pills.addView(filterPill(periods[pi], repFilter.days > 0, v -> new Sheet(this).setTitle("Period")
-                .setItems(periods, (d, i) -> { repFilter.days = days[i]; repChanged(); }).show()), pp2);
-        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
-        hs.setHorizontalScrollBarEnabled(false);
-        hs.addView(pills);
-        homeCol.addView(hs, Views.full(-2, 10));
-
-        if (list.isEmpty()) {
-            TextView t = Views.text(this, "No battles match these filters.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            homeCol.addView(t, Views.full(-1, 14));
-            return;
-        }
-        // The sections are split over four views, each a screen or two long.
-        LinearLayout tabs = new LinearLayout(this);
-        String[] tabNames = {"Summary", "Your team", "Opponents", "Sets"};
-        int tabInk = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
-        for (int i = 0; i < tabNames.length; i++) {
-            int ix = i;
-            boolean on = i == repTab;
-            LinearLayout tb = new LinearLayout(this);
-            tb.setOrientation(LinearLayout.VERTICAL);
-            TextView tt = Views.text(this, tabNames[i], 14, on ? tabInk : Emerald.DIM, true);
-            tt.setGravity(Gravity.CENTER);
-            tt.setSingleLine(true);
-            tb.addView(tt, new LinearLayout.LayoutParams(-1, 0, 1));
-            View bar = new View(this);
-            bar.setBackgroundColor(on ? tabInk : Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
-            tb.addView(bar, new LinearLayout.LayoutParams(-1, on ? dp(2) : Math.max(1, dp(1) / 2)));
-            tb.setBackground(Emerald.rowRipple());
-            tb.setContentDescription(tabNames[i] + (on ? ", selected" : ""));
-            tb.setOnClickListener(v -> { if (repTab != ix) { repTab = ix; repChanged(); homeScroll.scrollTo(0, 0); } });
-            tabs.addView(tb, new LinearLayout.LayoutParams(0, dp(42), 1));
-        }
-        homeCol.addView(tabs, Views.full(42, 4));
-        Ledger.Report r = Ledger.report(list);
-
-        if (repTab == 0) {
-        // ---- summary ----
-        LinearLayout sw = Emerald.win(this);
-        sw.addView(Emerald.label(this, "Record"));
-        sw.addView(Emerald.value(this, record(r.all.w, r.losses, r.ties), 20), Views.full(-1, 4));
-        List<String> facts = new ArrayList<>();
-        if (r.turnsWin >= 0 || r.turnsLoss >= 0)
-            facts.add("Average length: " + (r.turnsWin >= 0 ? "wins " + String.format(java.util.Locale.US, "%.1f", r.turnsWin) + " turns" : "")
-                    + (r.turnsWin >= 0 && r.turnsLoss >= 0 ? ", " : "") + (r.turnsLoss >= 0 ? "losses " + String.format(java.util.Locale.US, "%.1f", r.turnsLoss) + " turns" : ""));
-        if (r.setsWon + r.setsLost > 0) facts.add("Best-of sets: " + r.setsWon + "–" + r.setsLost);
-        if (r.megaGames.n > 0)
-            facts.add("With a Mega: " + r.megaGames.w + "–" + (r.megaGames.n - r.megaGames.w) + " (" + r.megaGames.pct() + "%)"
-                    + (r.noMega.n > 0 ? ". Without: " + r.noMega.w + "–" + (r.noMega.n - r.noMega.w) + " (" + r.noMega.pct() + "%)" : ""));
-        if (r.anyOts && r.cts.n > 0)
-            facts.add("Open team sheets: " + r.ots.w + "–" + (r.ots.n - r.ots.w) + ". Closed: " + r.cts.w + "–" + (r.cts.n - r.cts.w));
-        for (String f : facts) {
-            TextView t = Emerald.dim(this, f, 13.5f);
-            t.setSingleLine(false);
-            sw.addView(t, Views.full(-1, 4));
-        }
-        addWin(sw, 12);
-        }
-
-        if (repTab == 0) {
-        // ---- win rate over time ----
-        // Each point averages a stretch of battles; the stretch grows with the history so the line stays readable.
-        int win = Math.max(10, list.size() / 12);
-        if (list.size() >= 12) {
-            // the newest stretch is always a point
-            int step = Math.max(1, (list.size() - win) / 60);
-            List<Integer> pts = new ArrayList<>();
-            for (int end = list.size() - win; ; end -= step) {
-                if (end < 0) end = 0;
-                int wins = 0, played = 0; // ties are left out
-                for (int k = end; k < end + win; k++) { char rs = list.get(k).result; if (rs == 'W') wins++; if (rs == 'W' || rs == 'L') played++; }
-                if (played > 0) pts.add(Math.round(wins * 100f / played));
-                if (end == 0) break;
-            }
-            if (pts.size() >= 2) {
-                int[] a = new int[pts.size()];
-                for (int i = 0; i < a.length; i++) a[i] = pts.get(i);
-                LinearLayout cw = section("chart", "Win rate over time", "Each point is the last " + win + " battles.");
-                cw.addView(new EloChart(this, a, "%", "Win rate over time, from " + a[0] + "% to " + a[a.length - 1] + "%", true), Views.full(130, 6));
-                addWin(cw, 12);
-            }
-        }
-        }
-
-        if (repTab == 0) {
-        // ---- why you lost: your own reviews of the losses in view ----
-        {
-            int losses = 0, done = 0;
-            java.util.Map<String, Integer> by = new java.util.HashMap<>();
-            for (History.E e : list) {
-                if (e.result != 'L') continue;
-                losses++;
-                if (!e.why.isEmpty() && !Ledger.whyName(e.why).isEmpty()) { done++; by.merge(e.why, 1, Integer::sum); }
-            }
-            if (losses > 0) {
-                LinearLayout w = section("why", "Why you lost", done == 0 ? null : "From your own reviews of " + done + (done == 1 ? " loss." : " losses."));
-                List<String> keys = new ArrayList<>(by.keySet());
-                keys.sort((x, y) -> by.get(y) - by.get(x));
-                for (String k : keys) {
-                    LinearLayout row = Emerald.hrow(this);
-                    row.setMinimumHeight(dp(32));
-                    row.addView(Views.text(this, Ledger.whyName(k), 14.5f, Emerald.TTL, true), textWeight());
-                    int n = by.get(k);
-                    row.addView(Emerald.value(this, n + "  ·  " + Math.round(100f * n / done) + "%", 14));
-                    w.addView(row, Views.full(-1, 2));
-                }
-                int left = losses - done;
-                if (left > 0) {
-                    TextView go = Views.text(this, (done == 0 ? "None of these " + losses + (losses == 1 ? " loss is" : " losses are") + " reviewed yet. " : left + (left == 1 ? " loss" : " losses") + " not reviewed. ")
-                            + "Review them in History  ›", 13, Emerald.VAL, false);
-                    go.setSingleLine(false);
-                    go.setPadding(0, dp(6), 0, dp(4));
-                    go.setOnClickListener(v -> { histResult = 3; builtMode = -1; go(M_HISTORY); });
-                    w.addView(go, Views.full(-1, 2));
-                }
-                addWin(w, 12);
-            }
-        }
-        }
-
-        if (repTab == 0 && r.all.n >= 5) {
-        // ---- where you lose: the worst of each list in the other views, pulled onto the first one ----
-            int overall = r.all.pct(), base = overall - 4; // a point or two under the average is noise
-            List<View> rows = new ArrayList<>();
-            List<Ledger.Mon> fs = new ArrayList<>(r.foes);
-            fs.removeIf(m -> m.brought.n < 3 || m.brought.pct() >= base);
-            fs.sort((x, y) -> x.brought.pct() != y.brought.pct() ? x.brought.pct() - y.brought.pct() : y.brought.n - x.brought.n);
-            for (int i = 0; i < fs.size() && i < 3; i++) {
-                Ledger.Mon m = fs.get(i);
-                LinearLayout row = statRow(java.util.Collections.singletonList(m.name), capped(m.name, "when they bring it"), m.brought);
-                row.setBackground(Emerald.rowRipple());
-                row.setOnClickListener(v -> { repFilter.vs = m.name; repChanged(); homeScroll.scrollTo(0, 0); });
-                rows.add(row);
-            }
-            Ledger.Pair fl = worst(r.foeLeads, 2, base), ml = worst(r.leads, 3, base), mb = worst(r.backs, 3, base);
-            if (fl != null) rows.add(loseRow(java.util.Arrays.asList(fl.a, fl.b), capped(fl.a + " + " + fl.b, "when they lead it"), fl.wl, 2));
-            if (ml != null) rows.add(loseRow(java.util.Arrays.asList(ml.a, ml.b), capped(ml.a + " + " + ml.b, "when you lead it"), ml.wl, 1));
-            if (mb != null) rows.add(loseRow(java.util.Arrays.asList(mb.a, mb.b), capped(mb.a + " + " + mb.b, "when it is your back pair"), mb.wl, 1));
-            Ledger.Mon wm = null;
-            for (Ledger.Mon m : r.mine) if (m.brought.n >= 3 && m.brought.pct() < base && (wm == null || m.brought.pct() < wm.brought.pct())) wm = m;
-            if (wm != null) rows.add(loseRow(java.util.Collections.singletonList(wm.name), capped(wm.name, "when you bring it"), wm.brought, 1));
-            if (!rows.isEmpty()) {
-                LinearLayout w = section("lose", "Where you lose", "Each of these is at least 5 points under your overall " + overall + "%. Tap a row for the full list.");
-                w.addView(statHead("Won"), Views.full(-1, 8));
-                for (View v : rows) w.addView(v, Views.full(-1, 4));
-                addWin(w, 12);
-            }
-        }
-
-        if (repTab == 0) {
-        // ---- by team ----
-        if (repFilter.team.isEmpty() && !useCur && repFilter.version.isEmpty()) {
-            java.util.LinkedHashMap<String, int[]> byTeam = new java.util.LinkedHashMap<>();
-            for (History.E e : list) if (!e.tkey.isEmpty()) byTeam.computeIfAbsent(e.tkey, k -> new int[3])[e.result == 'W' ? 0 : e.result == 'L' ? 1 : 2]++;
-            if (byTeam.size() > 1) {
-                LinearLayout tw = section("teams", "By team", null);
-                for (java.util.Map.Entry<String, int[]> en : byTeam.entrySet()) {
-                    LinearLayout row = Emerald.hrow(this);
-                    row.setMinimumHeight(dp(36));
-                    TextView n = Views.text(this, teamName.get(en.getKey()), 14.5f, Emerald.TTL, true);
-                    n.setPadding(0, 0, dp(8), 0);
-                    row.addView(n, textWeight());
-                    int[] c = en.getValue();
-                    row.addView(Emerald.value(this, record(c[0], c[1], c[2]), 14));
-                    row.setBackground(Emerald.rowRipple());
-                    row.setOnClickListener(v -> { repCurrent = false; repFilter.team = en.getKey(); repChanged(); });
-                    tw.addView(row, Views.full(-1, 4));
-                }
-                addWin(tw, 12);
-            }
-        }
-        }
-
-        if (repTab == 0) {
-        // ---- team versions: one team's versions, newest first, each with what changed from the one before ----
-        String verTeam = useCur ? curKey : repFilter.team; // "Any team" has no one team: By team leads to each
-        if (!verTeam.isEmpty()) {
-            String keep = repFilter.version;
-            repFilter.version = "";
-            if (repVerFromCur && !keep.isEmpty() && anyCur) repFilter.members = curSix; // picked from the current six: the list stays as it was
-            List<History.E> base = Ledger.filter(all, repFilter); // the same filters, every version
-            repFilter.version = keep;
-            repFilter.members = useCur ? curSix : null;
-            java.util.Map<String, List<History.E>> byVer = new java.util.HashMap<>();
-            Ledger.WL before = new Ledger.WL();
-            for (History.E e : base) {
-                if (!verTeam.equals(e.tkey)) continue;
-                if (!e.teamVer.isEmpty()) byVer.computeIfAbsent(e.teamVer, k -> new ArrayList<>()).add(e);
-                else if (e.result == 'W' || e.result == 'L') before.add(e.result == 'W');
-            }
-            if (byVer.size() >= 2 || (!byVer.isEmpty() && !keep.isEmpty())) {
-                String tn = teamName.get(verTeam);
-                LinearLayout w = section("versions", "Versions of " + tn,
-                        "Any change to a Pokémon, move, item or stat starts a new version. Tap one to see only its battles.");
-                // In the order the versions were first played, newest first: a version gone back to keeps its place.
-                List<String> order = new ArrayList<>(byVer.keySet());
-                order.sort((x, y) -> Long.compare(firstTime(byVer.get(y)), firstTime(byVer.get(x))));
-                List<View> rows = new ArrayList<>();
-                for (int i = 0; i < order.size(); i++) {
-                    String v = order.get(i);
-                    List<History.E> games = byVer.get(v);
-                    Ledger.Ver me = Ledger.version(this, prefs, verTeam, v);
-                    // The version this one was made from: the one it wrote down, or (before 0.58) the one played before it.
-                    Ledger.Ver older = me == null ? null : Ledger.versionAt(this, prefs, me.parent);
-                    for (int k = i + 1; k < order.size() && older == null && me != null; k++) older = Ledger.version(this, prefs, verTeam, order.get(k));
-                    long first = firstTime(games), last = games.get(0).time;
-                    String when = dayDate(first).equals(dayDate(last)) ? dayDate(first) : dayDate(first) + " – " + dayDate(last);
-                    LinearLayout row = new LinearLayout(this);
-                    row.setOrientation(LinearLayout.VERTICAL);
-                    row.setPadding(dp(8), dp(6), dp(8), dp(6));
-                    LinearLayout l1 = Emerald.hrow(this);
-                    boolean isCur = v.equals(curVer) && verTeam.equals(curKey);
-                    TextView nm = Views.text(this, when + (isCur ? "  ·  current" : ""), 14.5f, Emerald.TTL, true);
-                    l1.addView(nm, textWeight());
-                    Ledger.WL wl = Ledger.record(games);
-                    l1.addView(Views.text(this, wl.n == 0 ? "–" : wl.w + "–" + (wl.n - wl.w) + "  ·  " + wl.pct() + "%", 14, pctInk(wl), true));
-                    row.addView(l1);
-                    TextView cnt = Emerald.dim(this, games.size() + (games.size() == 1 ? " battle" : " battles")
-                            + (me != null && !me.name.isEmpty() && !me.name.equals(tn) ? "  ·  named “" + me.name + "” then" : ""), 12.5f);
-                    cnt.setSingleLine(false);
-                    row.addView(cnt, Views.full(-1, 1));
-                    List<String> ch = new ArrayList<>();
-                    if (me != null && older == null) ch.add("First version recorded");
-                    else if (me != null) {
-                        if (!older.team.equals(me.team)) ch.add("Copied from " + (teamName.containsKey(older.team) ? teamName.get(older.team) : older.name));
-                        ch.addAll(Ledger.changes(older.text, me.text));
-                        if (ch.isEmpty()) ch.add("Small change");
-                    }
-                    for (String c : ch) {
-                        TextView ct = Views.text(this, c, 13, Emerald.TTL, false); // wraps: a long change is never cut off
-                        row.addView(ct, Views.full(-1, 2));
-                    }
-                    // Did the change help? This version against the one it was made from, when both have battles in view.
-                    List<History.E> before0 = older == null || !older.team.equals(verTeam) ? null : byVer.get(older.v);
-                    if (before0 != null && me != null) {
-                        List<String> chg = Ledger.changes(older.text, me.text);
-                        long bFirst = firstTime(before0), bLast = before0.get(0).time;
-                        String bWhen = dayDate(bFirst).equals(dayDate(bLast)) ? dayDate(bFirst) : dayDate(bFirst) + " – " + dayDate(bLast);
-                        TextView cmp = Views.text(this, "Compare with the version before  ›", 13, Emerald.dark ? Emerald.VAL : Emerald.NAVY, true);
-                        cmp.setPadding(0, dp(6), dp(12), dp(4));
-                        cmp.setOnClickListener(x -> compareVersions(bWhen, before0, when, games, chg));
-                        row.addView(cmp, new LinearLayout.LayoutParams(-2, -2));
-                    }
-                    boolean on = v.equals(keep);
-                    if (on) {
-                        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
-                        GradientDrawable g = Views.round((ink & 0x00FFFFFF) | 0x1F000000, 10);
-                        g.setStroke(dp(1.5f), ink);
-                        row.setBackground(g);
-                    } else row.setBackground(Emerald.rowRipple());
-                    boolean fromCur = useCur;
-                    row.setOnClickListener(x -> {
-                        if (on) { // back to the view the version was picked from
-                            repFilter.version = "";
-                            if (repVerFromCur) { repFilter.team = ""; repCurrent = true; }
-                        } else {
-                            if (keep.isEmpty()) repVerFromCur = fromCur;
-                            repFilter.version = v;
-                            repFilter.team = verTeam;
-                            repCurrent = false;
-                        }
-                        repChanged();
-                    });
-                    rows.add(row);
-                }
-                if (before.n > 0) {
-                    TextView bt = Emerald.dim(this, "Before versions were kept (0.56): " + before.w + "–" + (before.n - before.w) + ". Those battles can't be told apart by version.", 12.5f);
-                    bt.setSingleLine(false);
-                    bt.setPadding(dp(8), dp(4), dp(8), 0);
-                    rows.add(bt);
-                }
-                sectionRows(w, rows, 4);
-                addWin(w, 12);
-            }
-        }
-        }
-
-        if (repTab == 1) {
-        // ---- your Pokémon ----
-        boolean megas = false;
-        for (Ledger.Mon m : r.mine) if (m.mega.n > 0) megas = true;
-        if (!r.mine.isEmpty()) {
-            LinearLayout w = section("mine", "Your Pokémon", "Win rate when brought, when leading" + (megas ? " and when Mega Evolved." : "."));
-            w.addView(megas ? statHead("Brought", "Led", "Mega") : statHead("Brought", "Led"), Views.full(-1, 8));
-            List<View> rows = new ArrayList<>();
-            for (Ledger.Mon m : r.mine) {
-                if (m.brought.n == 0 && m.team.n == 0) continue;
-                rows.add(megas ? statRow(java.util.Collections.singletonList(m.name), m.name, m.brought, m.led, m.mega)
-                        : statRow(java.util.Collections.singletonList(m.name), m.name, m.brought, m.led));
-            }
-            sectionRows(w, rows, 6);
-            addWin(w, 12);
-        }
-        pairSection("leads", "Your leads", r.leads);
-        pairSection("backs", "Your back pairs", r.backs);
-        }
-
-        if (repTab == 2) {
-        // ---- opposing Pokémon ----
-        if (!r.foes.isEmpty()) {
-            LinearLayout w = section("foes", "Opposing Pokémon",
-                    "Your win rate when it was on their team, when they brought it and when it led. Tap one to see only those battles. Hold one to write a note that shows at team preview.");
-            w.addView(chipRow(java.util.Arrays.asList("Most seen", "Toughest"), repToughest ? 1 : 0, i -> { repToughest = i == 1; repChanged(); }), Views.full(-2, 8));
-            w.addView(statHead("On team", "Brought", "Led"), Views.full(-1, 8));
-            List<Ledger.Mon> fs = new ArrayList<>(r.foes);
-            if (repToughest) {
-                fs.removeIf(m -> m.team.n < 3);
-                fs.sort((x, y) -> x.team.pct() != y.team.pct() ? x.team.pct() - y.team.pct() : y.team.n - x.team.n);
-            }
-            List<View> rows = new ArrayList<>();
-            for (Ledger.Mon m : fs) {
-                String note = monNote(m.name);
-                LinearLayout row = statRow(java.util.Collections.singletonList(m.name), note.isEmpty() ? m.name : capped(m.name, note), m.team, m.brought, m.led);
-                row.setBackground(Emerald.rowRipple());
-                row.setOnLongClickListener(v -> { editMonNote(m.name, this::repChanged); return true; });
-                row.setOnClickListener(v -> { repFilter.vs = m.name; repChanged(); homeScroll.scrollTo(0, 0); });
-                rows.add(row);
-            }
-            if (rows.isEmpty()) w.addView(Emerald.dim(this, "Nothing faced three times yet.", 13), Views.full(-1, 6));
-            sectionRows(w, rows, 8);
-            addWin(w, 12);
-        }
-        pairSection("foeLeads", "Opposing leads", r.foeLeads);
-        }
-
-        if (repTab == 3) {
-        // ---- best-of sets ----
-        if (!r.sets.isEmpty()) {
-            LinearLayout w = section("sets", "Best-of sets", r.setsWon + " won, " + r.setsLost + " lost");
-            List<View> rows = new ArrayList<>();
-            for (Ledger.SetRec s : r.sets) {
-                LinearLayout row = new LinearLayout(this);
-                row.setOrientation(LinearLayout.VERTICAL);
-                LinearLayout l1 = Emerald.hrow(this);
-                TextView res = Views.text(this, !s.complete() ? "Unfinished" : s.tied() ? "Tied " + s.w + "–" + s.l : s.won() ? "Won " + s.w + "–" + s.l : "Lost " + s.w + "–" + s.l, 14,
-                        !s.complete() || s.tied() ? Emerald.DIM : s.won() ? GOOD : BAD, true);
-                l1.addView(res);
-                TextView who = Views.text(this, "  vs " + s.opp, 14, Emerald.TTL, false);
-                l1.addView(who, textWeight());
-                row.addView(l1);
-                StringBuilder g = new StringBuilder();
-                for (History.E e : s.games) g.append(g.length() > 0 ? " " : "").append(e.result == 'W' ? "W" : e.result == 'L' ? "L" : "T");
-                row.addView(Emerald.dim(this, g + "  ·  " + shortDate(s.time), 12.5f), Views.full(-1, 1));
-                row.setPadding(0, dp(4), 0, dp(4));
-                rows.add(row);
-            }
-            sectionRows(w, rows, 5);
-            addWin(w, 12);
-        } else {
-            TextView t = Views.text(this, "No best-of sets among these battles.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            homeCol.addView(t, Views.full(-1, 12));
-        }
-        }
-
-        // ---- moves: read from their own file, and only when asked for ----
-        if (repTab == 1) moveSection(list, false);
-        if (repTab == 2) moveSection(list, true);
-
-        // Battles saved before moves were kept: their replay files are read once, in the background.
-        boolean todo = false;
-        for (History.E e : all) if (!e.scanned && !e.replay.isEmpty()) { todo = true; break; }
-        if (todo && !backfilling) {
-            backfilling = true;
-            new Thread(() -> {
-                int n = Ledger.backfill(this, prefs);
-                main.post(() -> { backfilling = false; if (n > 0 && homeMode == M_REPORTS) repChanged(); });
-            }, "ledger-backfill").start();
-        }
-        if (backfilling) {
-            TextView t = Emerald.dim(this, "Reading saved replays for moves, Megas and team sheets…", 12.5f);
-            t.setSingleLine(false);
-            t.setPadding(dp(4), 0, dp(4), 0);
-            homeCol.addView(t, Views.full(-1, 10));
-        }
-    }
-
-    /** The pair with the lowest win rate among those played at least `min` times and under `below` percent. */
-    private static Ledger.Pair worst(List<Ledger.Pair> pairs, int min, int below) {
-        Ledger.Pair w = null;
-        for (Ledger.Pair p : pairs)
-            if (p.wl.n >= min && p.wl.pct() < below && (w == null || p.wl.pct() < w.wl.pct() || (p.wl.pct() == w.wl.pct() && p.wl.n > w.wl.n))) w = p;
-        return w;
-    }
-
-    /** A name with a smaller, dimmer line under it saying what the number beside it counts. */
-    private static CharSequence capped(String name, String caption) {
-        SpannableStringBuilder sb = new SpannableStringBuilder(name).append('\n');
-        int st = sb.length();
-        sb.append(caption);
-        sb.setSpan(new ForegroundColorSpan(Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        sb.setSpan(new android.text.style.RelativeSizeSpan(0.88f), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        return sb;
-    }
-
-    /** A row of "Where you lose" that opens the Reports view holding its full list. */
-    private LinearLayout loseRow(List<String> icons, CharSequence name, Ledger.WL wl, int tab) {
-        LinearLayout row = statRow(icons, name, wl);
-        row.setBackground(Emerald.rowRipple());
-        row.setOnClickListener(v -> { repTab = tab; repChanged(); homeScroll.scrollTo(0, 0); });
-        return row;
-    }
-
-    private void pairSection(String key, String title, List<Ledger.Pair> pairs) {
-        if (pairs.isEmpty()) return;
-        LinearLayout w = section(key, title, null);
-        w.addView(statHead("Won"), Views.full(-1, 8));
-        List<View> rows = new ArrayList<>();
-        for (Ledger.Pair p : pairs) rows.add(statRow(java.util.Arrays.asList(p.a, p.b), p.a + " + " + p.b, p.wl));
-        sectionRows(w, rows, 5);
-        addWin(w, 12);
-    }
-
-    private void moveSection(List<History.E> list, boolean foe) {
-        boolean open = foe ? repFoeMoves : repMoves;
-        LinearLayout w = section(foe ? "foeMoves" : "moves", foe ? "Opposing moves" : "Your moves",
-                open ? "How often each move was chosen, and in how many of the Pokémon's battles." : null);
-        addWin(w, 12);
-        if (!open) {
-            TextView show = Views.text(this, "Show", 13.5f, Emerald.dark ? Emerald.VAL : Emerald.NAVY, true);
-            show.setGravity(Gravity.CENTER);
-            show.setBackground(Emerald.rowRipple());
-            show.setOnClickListener(v -> { if (foe) repFoeMoves = true; else repMoves = true; repChanged(); });
-            w.addView(show, Views.full(40, 2));
-            return;
-        }
-        TextView wait = Emerald.dim(this, "Reading…", 13);
-        w.addView(wait, Views.full(-1, 6));
-        new Thread(() -> {
-            Ledger.pruneMoves(this, History.all(prefs));
-            List<Ledger.MoveUse> use = Ledger.moveUse(this, list, foe);
-            main.post(() -> {
-                if (w.getParent() == null) return; // the page was rebuilt meanwhile
-                w.removeView(wait);
-                if (use.isEmpty()) {
-                    TextView none = Emerald.dim(this, "No moves recorded for these battles. They are kept from this version on, and read from saved replay files for older battles.", 13);
-                    none.setSingleLine(false);
-                    w.addView(none, Views.full(-1, 6));
-                    return;
-                }
-                List<View> rows = new ArrayList<>();
-                for (Ledger.MoveUse u : use) {
-                    LinearLayout box = new LinearLayout(this);
-                    box.setOrientation(LinearLayout.VERTICAL);
-                    LinearLayout head = Emerald.hrow(this);
-                    head.addView(monIcons(java.util.Collections.singletonList(u.species), 36, 32));
-                    TextView n = Views.text(this, u.species, 14, Emerald.TTL, true);
-                    n.setPadding(dp(6), 0, dp(6), 0);
-                    head.addView(n, textWeight());
-                    head.addView(Emerald.dim(this, u.games + (u.games == 1 ? " battle" : " battles"), 12.5f));
-                    box.addView(head);
-                    for (java.util.Map.Entry<String, int[]> mv : u.moves.entrySet()) {
-                        LinearLayout row = Emerald.hrow(this);
-                        row.setPadding(dp(42), 0, 0, 0);
-                        TextView mn = Views.text(this, mv.getKey(), 13.5f, Emerald.TTL, false);
-                        row.addView(mn, textWeight());
-                        int[] c = mv.getValue();
-                        row.addView(Emerald.dim(this, c[0] + "×  ·  " + Math.round(100f * c[1] / u.games) + "% of battles", 12.5f));
-                        box.addView(row, Views.full(-1, 3));
-                    }
-                    rows.add(box);
-                }
-                sectionRows(w, rows, 6);
-            });
-        }, "ledger-moves").start();
-    }
-
-    // ---------------- game plans ----------------
-
-    private static String recText(Ledger.WL wl) {
-        return wl.n == 0 ? "No battles yet" : wl.w + "–" + (wl.n - wl.w) + "  ·  " + wl.pct() + "% won";
-    }
-
-    /** History → Game plans: the opposing teams you have plans for, each with your record against it. */
-    private void buildPlans() {
-        List<Ledger.Arch> archs = Ledger.archs(prefs);
-        List<History.E> all = History.all(prefs);
-        pageHeader("Game plans", archs.size() + (archs.size() == 1 ? " team" : " teams"));
-        TextView intro = Emerald.dim(this, archs.isEmpty()
-                ? "Save a team you keep running into, then write down how you want to play it: your leads, your back two and notes. When that team shows up at team preview, the plan appears above your picks."
-                : "When one of these teams shows up at team preview, its plans appear above your picks.", 13.5f);
-        intro.setSingleLine(false);
-        intro.setPadding(dp(4), 0, dp(4), 0);
-        homeCol.addView(intro, Views.full(-1, 4));
-        for (Ledger.Arch a : archs) {
-            LinearLayout w = new LinearLayout(this);
-            w.setOrientation(LinearLayout.VERTICAL);
-            w.setBackground(Emerald.button(Emerald.WIN));
-            w.setPadding(dp(14), dp(10), dp(10), dp(10));
-            LinearLayout top = Emerald.hrow(this);
-            TextView nm = Views.text(this, a.name, 16.5f, Emerald.TTL, true);
-            top.addView(nm, textWeight());
-            top.addView(Views.chevron(this, Emerald.DIM), new LinearLayout.LayoutParams(dp(20), dp(20)));
-            w.addView(top);
-            w.addView(monIcons(a.team, 46, 42), Views.full(-1, 4));
-            int plans = 0;
-            for (Ledger.Plan pl : a.plans) if (!pl.empty()) plans++;
-            w.addView(Emerald.dim(this, recText(Ledger.record(Ledger.archGames(prefs, all, a))) + "  ·  " + plans + (plans == 1 ? " plan" : " plans"), 12.5f), Views.full(-1, 4));
-            w.setClickable(true);
-            w.setOnClickListener(v -> { planId = a.id; go(M_PLAN); });
-            addWin(w, 12);
-        }
-        int need = Math.max(3, Math.min(6, prefs.getInt("archMatch", 5)));
-        LinearLayout g = groupCard();
-        addRow(g, listRow("A team counts when it shares", "", need + " of 6 Pokémon", v -> new Sheet(this).setTitle("A team counts when it shares at least")
-                .setItems(new String[]{"3 of 6 Pokémon", "4 of 6 Pokémon", "5 of 6 Pokémon", "6 of 6 Pokémon"}, (d, i) -> {
-                    prefs.edit().putInt("archMatch", i + 3).apply();
-                    builtMode = -1;
-                    refresh();
-                }).show()));
-        addWin(g, 16);
-        footBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        footBar.setPadding(dp(14), dp(6), dp(14), dp(8));
-        footBar.addView(primaryButton("+  New team to plan for", v -> new Sheet(this).setTitle("New team to plan for")
-                .setItems(new String[]{"A team you have faced", "Paste from the clipboard (Showdown text or pokepast.es link)"},
-                        (d, i) -> { if (i == 0) pickFacedTeam(); else teamPages.pasteTeam(t -> {
-                            List<String> sp = new ArrayList<>();
-                            for (Team.Set s : Team.parse(t[1])) if (s.species != null && !s.species.isEmpty()) sp.add(s.species.replaceFirst("-Mega(-[XYZ])?$", ""));
-                            if (sp.isEmpty()) { notice("No team on the clipboard."); return; }
-                            newArch(t[0], sp);
-                        }); }).show()), new LinearLayout.LayoutParams(dp(230), dp(46)));
-        footBar.setVisibility(View.VISIBLE);
-    }
-
-    /** The opposing teams in the history, most faced first, to turn one into a team to plan for. */
-    private void pickFacedTeam() {
-        java.util.LinkedHashMap<String, Object[]> seen = new java.util.LinkedHashMap<>(); // sorted species → {team, count, last opponent}
-        for (History.E e : History.all(prefs)) {
-            List<String> t = Ledger.csv(e.theirs);
-            if (t.size() < 4 || e.oppBrought.isEmpty()) continue; // needs a team preview
-            List<String> k = new ArrayList<>(t);
-            java.util.Collections.sort(k);
-            Object[] o = seen.computeIfAbsent(String.join("|", k), x -> new Object[]{t, new int[1], e.opp});
-            ((int[]) o[1])[0]++;
-        }
-        if (seen.isEmpty()) { notice("No battles with a team preview in the history yet."); return; }
-        List<Object[]> list = new ArrayList<>(seen.values());
-        list.sort((a, b) -> ((int[]) b[1])[0] - ((int[]) a[1])[0]);
-        android.app.Dialog[] dlg = new android.app.Dialog[1];
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < list.size() && i < 40; i++) {
-            Object[] o = list.get(i);
-            @SuppressWarnings("unchecked") List<String> t = (List<String>) o[0];
-            int n = ((int[]) o[1])[0];
-            LinearLayout row = new LinearLayout(this);
-            row.setOrientation(LinearLayout.VERTICAL);
-            row.setPadding(dp(6), dp(6), dp(6), dp(6));
-            row.setBackground(Emerald.rowRipple());
-            row.addView(monIcons(t, 44, 40));
-            row.addView(Emerald.dim(this, n + (n == 1 ? " battle" : " battles") + "  ·  last vs " + o[2], 12.5f), Views.full(-1, 2));
-            row.setClickable(true);
-            row.setOnClickListener(v -> { if (dlg[0] != null) dlg[0].dismiss(); newArch("", t); });
-            col.addView(row, Views.full(-1, i == 0 ? 0 : 2));
-        }
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
-        LinearLayout box = new LinearLayout(this);
-        box.addView(sv, new LinearLayout.LayoutParams(-1, list.size() * dp(70) > getResources().getDisplayMetrics().heightPixels * 6 / 10
-                ? getResources().getDisplayMetrics().heightPixels * 6 / 10 : -2));
-        dlg[0] = new Sheet(this).setTitle("Teams you have faced").setView(box).show();
-    }
-
-    private void newArch(String name, List<String> team) {
-        Ledger.Arch a = new Ledger.Arch();
-        a.id = "a" + Long.toString(System.currentTimeMillis(), 36);
-        a.name = name != null && !name.trim().isEmpty() ? name.trim() : team.get(0) + (team.size() > 1 ? " / " + team.get(1) : "");
-        a.team.addAll(team.size() > 6 ? team.subList(0, 6) : team);
-        a.plans.add(new Ledger.Plan());
-        List<Ledger.Arch> l = Ledger.archs(prefs);
-        l.add(a);
-        Ledger.saveArchs(prefs, l);
-        planId = a.id;
-        go(M_PLAN);
-    }
-
-    /** One team to plan for: its record, your plans against it, and what you have actually brought. */
-    private void buildPlan() {
-        List<Ledger.Arch> archs = Ledger.archs(prefs);
-        Ledger.Arch found = null;
-        for (Ledger.Arch x : archs) if (x.id.equals(planId)) found = x;
-        if (found == null) { homeMode = M_PLANS; buildPlans(); return; }
-        Ledger.Arch a = found;
-        Runnable save = () -> Ledger.saveArchs(prefs, archs);
-        Runnable redo = () -> { save.run(); builtMode = -1; refresh(); };
-        List<History.E> games = Ledger.archGames(prefs, History.all(prefs), a);
-
-        ImageView more = new ImageView(this);
-        more.setImageResource(R.drawable.ic_dots);
-        more.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
-        more.setPadding(dp(8), dp(8), dp(8), dp(8));
-        more.setBackground(Emerald.rowRipple());
-        more.setContentDescription("Rename or delete");
-        more.setOnClickListener(v -> new Sheet(this).setItems(new String[]{"Rename", "Delete this team and its plans"}, (d, i) -> {
-            if (i == 0) {
-                EditText f = field("Name", false);
-                f.setText(a.name);
-                f.setSelectAllOnFocus(true);
-                new Sheet(this).setTitle("Name").setView(f).setPositiveButton("Set", (d2, x) -> {
-                    String t = f.getText().toString().trim();
-                    if (!t.isEmpty()) a.name = t;
-                    redo.run();
-                }).setNegativeButton("Cancel", null).show();
-            } else new Sheet(this).setMessage("Delete \"" + a.name + "\" and its plans?")
-                    .setPositiveButton("Delete", (d2, x) -> { archs.remove(a); save.run(); go(M_PLANS); })
-                    .setNegativeButton("Cancel", null).show();
-        }).show());
-        LinearLayout hx = Emerald.hrow(this);
-        hx.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        pageHeader(a.name, "", hx);
-
-        LinearLayout tw = Emerald.win(this);
-        tw.addView(monIcons(a.team, 50, 46));
-        tw.addView(Emerald.value(this, recText(Ledger.record(games)), 17), Views.full(-1, 6));
-        int need = Ledger.need(prefs, a);
-        TextView nt = Emerald.dim(this, games.size() + (games.size() == 1 ? " battle" : " battles") + " against teams sharing at least " + need + " of these Pokémon", 12.5f);
-        nt.setSingleLine(false);
-        tw.addView(nt, Views.full(-1, 2));
-        addWin(tw, 4);
-
-        // Your Pokémon to choose from: the team in use, then anything else you brought against this team.
-        java.util.LinkedHashSet<String> mine = new java.util.LinkedHashSet<>();
-        Teams.T cur = Teams.current(prefs);
-        if (cur != null) for (Team.Set s : cur.sets()) if (s.species != null && !s.species.isEmpty()) mine.add(s.species.replaceFirst("-Mega(-[XYZ])?$", ""));
-        for (History.E e : games) mine.addAll(Ledger.csv(e.mine));
-
-        for (int pi = 0; pi < a.plans.size(); pi++) {
-            Ledger.Plan pl = a.plans.get(pi);
-            LinearLayout w = Emerald.win(this);
-            LinearLayout head = Emerald.hrow(this);
-            head.addView(Emerald.label(this, "Plan " + (pi + 1)), textWeight());
-            TextView del = Views.text(this, "✕", 15, Emerald.DIM, true);
-            del.setGravity(Gravity.CENTER);
-            del.setBackground(Emerald.rowRipple());
-            del.setContentDescription("Delete plan " + (pi + 1));
-            del.setOnClickListener(v -> {
-                if (pl.empty()) { a.plans.remove(pl); redo.run(); return; }
-                new Sheet(this).setMessage("Delete this plan?").setPositiveButton("Delete", (d, x) -> { a.plans.remove(pl); redo.run(); })
-                        .setNegativeButton("Cancel", null).show();
-            });
-            head.addView(del, new LinearLayout.LayoutParams(dp(36), dp(32)));
-            w.addView(head);
-            w.addView(planSlots("Lead", pl.lead, mine, redo), Views.full(-1, 4));
-            w.addView(planSlots("Back", pl.back, mine, redo), Views.full(-1, 8));
-            List<History.E> pg = Ledger.planGames(games, pl);
-            if (!pl.leads().isEmpty() || !pl.backs().isEmpty()) {
-                StringBuilder marks = new StringBuilder();
-                for (int k = pg.size() - 1; k >= 0 && marks.length() < 40; k--) marks.append(pg.get(k).result == 'W' ? " W" : pg.get(k).result == 'L' ? " L" : " T");
-                TextView rec = Emerald.dim(this, "Played this way: " + recText(Ledger.record(pg)) + (marks.length() > 0 ? "  ·" + marks : ""), 12.5f);
-                rec.setSingleLine(false);
-                w.addView(rec, Views.full(-1, 8));
-            }
-            EditText notes = field("Notes: turn 1, what to watch for…", false);
-            notes.setSingleLine(false);
-            notes.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-            notes.setMinLines(2);
-            notes.setGravity(Gravity.TOP);
-            notes.setPadding(dp(12), dp(10), dp(12), dp(10));
-            notes.setText(pl.notes);
-            notes.addTextChangedListener(new TextWatcher() {
-                @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
-                @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
-                @Override public void afterTextChanged(Editable ed) { pl.notes = ed.toString(); save.run(); }
-            });
-            w.addView(notes, Views.full(-2, 8));
-            addWin(w, 12);
-        }
-        addWin(winButton("+  Add a plan", v -> { a.plans.add(new Ledger.Plan()); redo.run(); }), 12);
-
-        // What you actually did against it: each lead and back you brought, with its record.
-        java.util.LinkedHashMap<String, Object[]> combos = new java.util.LinkedHashMap<>();
-        for (History.E e : games) {
-            List<String> l = Ledger.myLeads(e), b = Ledger.back(e);
-            if (l.isEmpty()) continue;
-            java.util.Collections.sort(l);
-            java.util.Collections.sort(b);
-            Object[] o = combos.computeIfAbsent(String.join("+", l) + "/" + String.join("+", b), k -> new Object[]{l, b, new Ledger.WL()});
-            if (e.result == 'W' || e.result == 'L') ((Ledger.WL) o[2]).add(e.result == 'W');
-        }
-        if (!combos.isEmpty()) {
-            LinearLayout w = section("combos", "What you have brought against it", "Tap one to make it a plan.");
-            List<Object[]> cl = new ArrayList<>(combos.values());
-            cl.sort((x, y) -> ((Ledger.WL) y[2]).n - ((Ledger.WL) x[2]).n);
-            List<View> rows = new ArrayList<>();
-            for (Object[] o : cl) {
-                @SuppressWarnings("unchecked") List<String> l = (List<String>) o[0], b = (List<String>) o[1];
-                LinearLayout row = Emerald.hrow(this);
-                row.setMinimumHeight(dp(44));
-                row.setBackground(Emerald.rowRipple());
-                row.addView(monIcons(l, 36, 32));
-                TextView sep = Views.text(this, "then", 11.5f, Emerald.DIM, false);
-                sep.setPadding(dp(6), 0, dp(6), 0);
-                row.addView(sep);
-                row.addView(monIcons(b, 36, 32));
-                row.addView(new View(this), textWeight());
-                row.addView(statCell((Ledger.WL) o[2]), new LinearLayout.LayoutParams(dp(CELL), -2));
-                row.setContentDescription("Led " + String.join(" and ", l) + ", back " + String.join(" and ", b) + ". Tap to make it a plan.");
-                row.setOnClickListener(v -> {
-                    Ledger.Plan np = new Ledger.Plan();
-                    for (int k = 0; k < 2; k++) { if (k < l.size()) np.lead[k] = l.get(k); if (k < b.size()) np.back[k] = b.get(k); }
-                    // an untouched first plan is filled in place of adding a second
-                    if (a.plans.size() == 1 && a.plans.get(0).empty()) a.plans.set(0, np); else a.plans.add(np);
-                    redo.run();
-                });
-                rows.add(row);
-            }
-            sectionRows(w, rows, 5);
-            addWin(w, 16);
-        }
-    }
-
-    /** "Lead" or "Back": two slots, each one of your Pokémon or empty; a tap chooses. */
-    private View planSlots(String label, String[] slots, java.util.Collection<String> mine, Runnable changed) {
-        LinearLayout r = Emerald.hrow(this);
-        TextView lb = Views.text(this, label, 13, Emerald.DIM, true);
-        r.addView(lb, new LinearLayout.LayoutParams(dp(44), -2));
-        for (int i = 0; i < 2; i++) {
-            int ix = i;
-            String sp = slots[i];
-            LinearLayout b = Emerald.hrow(this);
-            b.setMinimumHeight(dp(44));
-            b.setPadding(dp(6), dp(2), dp(8), dp(2));
-            b.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
-            if (sp.isEmpty()) {
-                TextView t = Views.text(this, "Choose", 13.5f, Emerald.DIM, false);
-                t.setPadding(dp(6), 0, 0, 0);
-                b.addView(t, textWeight());
-            } else {
-                b.addView(monIcons(java.util.Collections.singletonList(sp), 36, 32));
-                TextView t = Views.text(this, sp, 13, Emerald.TTL, false);
-                t.setPadding(dp(4), 0, 0, 0);
-                b.addView(t, textWeight());
-            }
-            b.setContentDescription(label + " " + (i + 1) + ": " + (sp.isEmpty() ? "not chosen" : sp));
-            b.setClickable(true);
-            b.setOnClickListener(v -> {
-                List<Picker.Entry> es = new ArrayList<>();
-                es.add(new Picker.Entry("", "Nobody", "Leave this slot empty"));
-                for (String m : mine) {
-                    Picker.Entry en = new Picker.Entry(m, m, "");
-                    en.icon = m;
-                    es.add(en);
-                }
-                if (mine.isEmpty()) { notice("Put a team in use first, so there are Pokémon to choose from."); return; }
-                Picker.mark = sp;
-                Picker.show(this, label + " " + (ix + 1), es, false, id -> { slots[ix] = id; changed.run(); });
-            });
-            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, -2, 1);
-            if (i > 0) p.leftMargin = dp(8);
-            r.addView(b, p);
-        }
-        return r;
-    }
-
-    /** At team preview: when the opponent's team is one you have plans for, they show above your picks. */
-    // ---- notes on one opposing Pokémon: shown at team preview whenever it is across from you ----
-
-    private static String noteKey(String species) {
-        return Login.toId(species.replaceFirst("-\\*$", "").replaceFirst("-Mega(-[XYZ])?$", ""));
-    }
-
-    private String monNote(String species) {
-        try { return new JSONObject(prefs.getString("monNotes", "{}")).optString(noteKey(species)); } catch (org.json.JSONException e) { return ""; }
-    }
-
-    private void editMonNote(String species, Runnable after) {
-        String name = species.replaceFirst("-\\*$", "");
-        EditText f = field("How to play against it", false);
-        f.setSingleLine(false);
-        f.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        f.setPadding(dp(12), dp(10), dp(12), dp(10));
-        f.setText(monNote(species));
-        f.setSelection(f.getText().length());
-        android.widget.FrameLayout box = new android.widget.FrameLayout(this);
-        box.addView(f, new android.widget.FrameLayout.LayoutParams(-1, -2));
-        new Sheet(this).setTitle("Note on " + name).setView(box).setPositiveButton("Save", (d, x) -> {
-            try {
-                JSONObject o = new JSONObject(prefs.getString("monNotes", "{}"));
-                String text = f.getText().toString().trim();
-                if (text.isEmpty()) o.remove(noteKey(species)); else o.put(noteKey(species), text);
-                prefs.edit().putString("monNotes", o.toString()).apply();
-            } catch (org.json.JSONException ignored) { }
-            if (after != null) after.run();
-        }).setNegativeButton("Cancel", null).show();
-    }
-
-    /** At team preview: your notes on the Pokémon across from you, under any game plan, and a link to write one. */
-    private void renderMonNotes() {
-        List<String> foe = new ArrayList<>();
-        for (String sp : battle.foe().preview) foe.add(sp.replaceFirst("-\\*$", ""));
-        if (foe.isEmpty()) return;
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(dp(12), dp(4), dp(12), dp(4));
-        w.setBackground(Views.round(C_PANEL, 12));
-        int shown = 0;
-        for (String sp : foe) {
-            String note = monNote(sp);
-            if (note.isEmpty()) continue;
-            LinearLayout row = Emerald.hrow(this);
-            row.setMinimumHeight(dp(34));
-            row.addView(monIcons(java.util.Collections.singletonList(sp), 32, 28));
-            SpannableStringBuilder sb = new SpannableStringBuilder(sp);
-            sb.setSpan(new ForegroundColorSpan(PsLog.FOE), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.setSpan(new StyleSpan(Typeface.BOLD), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-            sb.append("  ").append(note);
-            TextView t = Views.text(this, "", 13, C_TEXT, false);
-            t.setText(sb);
-            t.setSingleLine(false); // a note is never cut off
-            t.setPadding(dp(6), dp(3), 0, dp(3));
-            row.addView(t, textWeight());
-            row.setBackground(Emerald.rowRipple());
-            row.setContentDescription("Note on " + sp + ": " + note + ". Tap to change it.");
-            row.setOnClickListener(v -> editMonNote(sp, this::renderControls));
-            w.addView(row);
-            shown++;
-        }
-        TextView add = Views.text(this, shown == 0 ? "+  Note on one of their Pokémon" : "+  Another note", 12.5f, C_DIM, false);
-        add.setGravity(Gravity.CENTER_VERTICAL);
-        add.setMinHeight(dp(28));
-        add.setBackground(Emerald.rowRipple());
-        add.setOnClickListener(v -> new Sheet(this).setTitle("Note on which Pokémon?")
-                .setItems(foe.toArray(new String[0]), (d, i) -> editMonNote(foe.get(i), this::renderControls)).show());
-        w.addView(add);
-        controls.addView(w, Views.full(-1, 6));
-    }
-
-    private void renderPlanAtPreview(JSONObject req, JSONArray mons, int pick) {
-        List<String> foe = new ArrayList<>();
-        for (String sp : battle.foe().preview) foe.add(sp.replaceFirst("-\\*$", ""));
-        Ledger.Arch a = foe.isEmpty() ? null : Ledger.match(prefs, foe);
-        if (a == null) return;
-        List<History.E> games = Ledger.archGames(prefs, History.all(prefs), a);
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setPadding(dp(12), dp(8), dp(12), dp(10));
-        GradientDrawable bg = Views.round(C_PANEL, 12);
-        bg.setStroke(dp(1.5f), C_ACCENT);
-        w.setBackground(bg);
-        LinearLayout head = Emerald.hrow(this);
-        TextView nm = Views.text(this, "Plan: " + a.name, 14.5f, C_TEXT, true);
-        head.addView(nm, textWeight());
-        Ledger.WL rec = Ledger.record(games);
-        head.addView(Views.text(this, rec.n == 0 ? "First time" : rec.w + "–" + (rec.n - rec.w), 13, C_DIM, true));
-        w.addView(head);
-        int shown = 0;
-        for (Ledger.Plan pl : a.plans) {
-            if (pl.empty()) continue;
-            shown++;
-            List<String> l = pl.leads(), b = pl.backs();
-            LinearLayout row = Emerald.hrow(this);
-            row.setMinimumHeight(dp(40));
-            if (!l.isEmpty()) row.addView(monIcons(l, 36, 32));
-            if (!l.isEmpty() && !b.isEmpty()) {
-                TextView sep = Views.text(this, "then", 11.5f, C_DIM, false);
-                sep.setPadding(dp(6), 0, dp(6), 0);
-                row.addView(sep);
-            }
-            if (!b.isEmpty()) row.addView(monIcons(b, 36, 32));
-            row.addView(new View(this), textWeight());
-            Ledger.WL pr = Ledger.record(Ledger.planGames(games, pl));
-            if (pr.n > 0) {
-                TextView rc = Views.text(this, pr.w + "–" + (pr.n - pr.w), 13, C_DIM, true);
-                rc.setPadding(0, 0, dp(8), 0);
-                row.addView(rc);
-            }
-            // "Use" picks the plan's Pokémon in order, when all of them are on the team you brought.
-            List<Integer> order = new ArrayList<>();
-            List<String> want = new ArrayList<>(l);
-            want.addAll(b);
-            for (String sp : want) for (int i = 0; mons != null && i < mons.length(); i++) {
-                String have = mons.optJSONObject(i).optString("details").split(",")[0].replaceFirst("-Mega(-[XYZ])?$", "");
-                if (have.equals(sp) && !order.contains(i + 1)) { order.add(i + 1); break; }
-            }
-            if (pick > 0 && order.size() == want.size() && !want.isEmpty() && want.size() <= pick) {
-                TextView use = Views.button(this, "Use", C_ACCENT, v -> {
-                    previewOrder.clear();
-                    previewOrder.addAll(order);
-                    if (previewOrder.size() == pick) {
-                        StringBuilder s = new StringBuilder();
-                        for (int k : previewOrder) s.append(k);
-                        for (int k = 1; k <= mons.length(); k++) if (!previewOrder.contains(k)) s.append(k);
-                        sendChoice("team " + s);
-                    } else refresh();
-                });
-                use.setContentDescription("Use this plan: pick " + String.join(", ", want));
-                row.addView(use, new LinearLayout.LayoutParams(dp(64), dp(36)));
-            }
-            w.addView(row, Views.full(-1, 4));
-            if (!pl.notes.trim().isEmpty()) {
-                TextView nt = Views.text(this, pl.notes.trim(), 13, C_TEXT, false);
-                nt.setLineSpacing(dp(2), 1f);
-                w.addView(nt, Views.full(-1, 2));
-            }
-        }
-        if (shown == 0) w.addView(Views.text(this, "No plan written for this team yet.", 13, C_DIM, false), Views.full(-1, 4));
-        controls.addView(w, Views.full(-1, 6));
-    }
-
-    /** A history row's replay: the saved file if there is one, else the uploaded one on replay.pokemonshowdown.com. */
-    /** Opens a saved replay. A battle from History brings its room along, so the viewer finds its stars, notes and calls. */
-    private History.E replayOf; // the battle whose replay is open, and its star count then: History's card is redrawn if it changed there
-    private int replayStars;
-
-    private void openReplay(android.net.Uri uri, History.E e) {
-        android.content.Intent in = new android.content.Intent(this, ReplayActivity.class).setData(uri).putExtra("me", username);
-        replayOf = e;
-        replayStars = e == null ? 0 : e.stars;
-        if (e != null) {
-            in.putExtra("room", e.room).putExtra("keyTurn", e.keyTurn);
-            if (e.stars > 0 && !e.starSeen) { e.starSeen = true; History.save(prefs, History.all(prefs)); builtMode = -1; }
-        }
-        startActivity(in);
-    }
-
-    private void openHistoryReplay(History.E e) {
-        String online = e.uploaded && e.room.startsWith("battle-") ? "https://replay.pokemonshowdown.com/" + e.room.substring(7) : null;
-        if (e.replay.isEmpty()) {
-            if (online != null) openUrl(online);
-            else notice("No replay of this battle (turn on Save replays or Upload replays in Options).");
-            return;
-        }
-        new Thread(() -> {
-            ReplayFiles.Item found = null;
-            for (ReplayFiles.Item it : ReplayFiles.list(this, prefs)) if (it.name.equals(e.replay)) { found = it; break; }
-            ReplayFiles.Item f = found;
-            main.post(() -> {
-                if (f != null) openReplay(f.uri, e);
-                else if (online != null) openUrl(online);
-                else notice("The saved replay isn't in the replay folder any more.");
-            });
-        }, "history-replay").start();
-    }
 
     void openUrl(String url) {
         try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
@@ -4959,7 +2841,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             cell.setGravity(Gravity.CENTER_HORIZONTAL);
             GradientDrawable cellBg = Views.round(0xCC161A21, 10);
             String ff = mode() == Train.EVENT ? "" : Login.toId(Focus.foe(Focus.key(prefs)));
-            if (!ff.isEmpty() && Login.toId(sp.replaceFirst("-\\*$", "")).equals(ff)) cellBg.setStroke(dp(1.5f), C_FOCUS); // the Pokémon your focus names
+            if (!ff.isEmpty() && Login.toId(sp.replaceFirst("-\\*$", "")).equals(ff)) cellBg.setStroke(dp(1.5f), ReportPages.C_FOCUS); // the Pokémon your focus names
             cell.setBackground(cellBg);
             cell.setPadding(dp(4), dp(4), dp(4), dp(6));
             ImageView img = sprite();
@@ -5063,7 +2945,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    private void renderControls() {
+    void renderControls() {
         controls.removeAllViews();
         JSONObject req = battle.request;
         if (opt("turnSummary", false) && mode() != Train.EVENT) turnSummary();
@@ -5087,7 +2969,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         nb.setPadding(dp(12), dp(10), dp(12), dp(10));
                         nb.setMinHeight(dp(44));
                         nb.setGravity(Gravity.CENTER_VERTICAL);
-                        nb.setOnClickListener(v -> reviewBattle(played));
+                        nb.setOnClickListener(v -> reportPages.reviewBattle(played));
                         controls.addView(nb, Views.full(-2, 8));
                     }
                     controls.addView(Views.button(this, "Back to menu (the next game still opens)", C_BTN, v -> leaveBattle()), Views.full(50, 8));
@@ -5193,7 +3075,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 int sel = -1;
                 for (int i = 0; i < Ledger.WHY.length; i++) { names.add(Ledger.WHY[i][1]); if (Ledger.WHY[i][0].equals(lost.why)) sel = i; }
                 int was = sel;
-                controls.addView(chipRow(names, sel, ix -> {
+                controls.addView(historyPages.chipRow(names, sel, ix -> {
                     lost.why = ix == was ? "" : Ledger.WHY[ix][0];
                     History.save(prefs, History.all(prefs));
                     refresh();
@@ -5206,7 +3088,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 nb.setMinHeight(dp(44));
                 nb.setGravity(Gravity.CENTER_VERTICAL);
                 nb.setContentDescription(lost.note.isEmpty() ? "Write why you lost" : "Your note: " + lost.note + ". Tap to change it.");
-                nb.setOnClickListener(v -> reviewBattle(lost));
+                nb.setOnClickListener(v -> reportPages.reviewBattle(lost));
                 controls.addView(nb, Views.full(-2, 8));
             }
             // Two rows of two: Play again and Rematch, then Back to menu and Add friend.
@@ -6362,7 +4244,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (pick <= 0 || pick > total) pick = 0;
         if (mode() != Train.EVENT && !Focus.text(prefs).isEmpty()) {
             LinearLayout fr = Emerald.hrow(this);
-            TextView fk = Views.text(this, "FOCUS", 11, C_FOCUS, true);
+            TextView fk = Views.text(this, "FOCUS", 11, ReportPages.C_FOCUS, true);
             fk.setLetterSpacing(0.09f);
             fr.addView(fk);
             TextView ft = Views.text(this, Focus.text(prefs), 13, C_TEXT, false);
@@ -6372,7 +4254,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             fr.addView(ft, textWeight());
             controls.addView(fr, Views.full(-1, 4));
         }
-        if (mode() != Train.EVENT) { renderPlanAtPreview(req, mons, pick); renderMonNotes(); }
+        if (mode() != Train.EVENT) { reportPages.renderPlanAtPreview(req, mons, pick); reportPages.renderMonNotes(); }
         if ((mode() == Train.TRAIN && opt("trLead", true)) || (mode() == Train.STUDY && opt("stLead", false))) renderLeadCall();
         if (pick == 0) {
             prompt("Choose your lead");
@@ -6520,10 +4402,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         draw[0] = () -> {
             box.removeAllViews();
             box.addView(Emerald.label(this, "Your Pokémon"));
-            box.addView(chipRow(myNames, sel[0], ix -> { sel[0] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
+            box.addView(historyPages.chipRow(myNames, sel[0], ix -> { sel[0] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
             box.addView(Emerald.label(this, "Their Pokémon"), Views.full(-2, 10));
-            box.addView(chipRow(foeNames, sel[1], ix -> { sel[1] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
-            box.addView(chipRow(java.util.Arrays.asList("Normal hits", "Critical hits"), crit[0] ? 1 : 0, ix -> { crit[0] = ix == 1; draw[0].run(); }, 10, 6), Views.full(-2, 10));
+            box.addView(historyPages.chipRow(foeNames, sel[1], ix -> { sel[1] = ix; draw[0].run(); }, 10, 6), Views.full(-2, 4));
+            box.addView(historyPages.chipRow(java.util.Arrays.asList("Normal hits", "Critical hits"), crit[0] ? 1 : 0, ix -> { crit[0] = ix == 1; draw[0].run(); }, 10, 6), Views.full(-2, 10));
             Battle.Mon me = myMons.get(sel[0]), fm = foes.get(sel[1]);
             for (Battle.Mon m : new Battle.Mon[]{me, fm}) if (!stages.containsKey(m)) {
                 int[] st = new int[5];
@@ -6540,7 +4422,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             LinearLayout fr = Emerald.hrow(this);
             TextView ft = Views.text(this, "Field and effects: " + (act.isEmpty() ? "nothing active" : String.join(", ", act)), 13, Emerald.TTL, false);
             fr.addView(ft, new LinearLayout.LayoutParams(0, -2, 1));
-            View chg = chipRow(java.util.Collections.singletonList(open[0] ? "Done" : "Change"), -1, ix -> { open[0] = !open[0]; draw[0].run(); }, 10, 6);
+            View chg = historyPages.chipRow(java.util.Collections.singletonList(open[0] ? "Done" : "Change"), -1, ix -> { open[0] = !open[0]; draw[0].run(); }, 10, 6);
             LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(-2, -2);
             cp.leftMargin = dp(8);
             fr.addView(chg, cp);
@@ -6548,8 +4430,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (open[0]) {
                 int wi = java.util.Arrays.asList(WX).indexOf(fld[0]), ti = java.util.Arrays.asList(TR).indexOf(fld[1]);
                 // a second tap on the weather or terrain that is on turns it off
-                box.addView(chipRow(java.util.Arrays.asList("Sun", "Rain", "Sand", "Snow"), wi - 1, ix -> { fld[0] = ix == wi - 1 ? "" : WX[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
-                box.addView(chipRow(java.util.Arrays.asList("Electric", "Grassy", "Psychic", "Misty"), ti - 1, ix -> { fld[1] = ix == ti - 1 ? "" : TR[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
+                box.addView(historyPages.chipRow(java.util.Arrays.asList("Sun", "Rain", "Sand", "Snow"), wi - 1, ix -> { fld[0] = ix == wi - 1 ? "" : WX[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
+                box.addView(historyPages.chipRow(java.util.Arrays.asList("Electric", "Grassy", "Psychic", "Misty"), ti - 1, ix -> { fld[1] = ix == ti - 1 ? "" : TR[ix + 1]; draw[0].run(); }, 10, 6), Views.full(-2, 6));
                 String[][] rows = {{"Trick Room"}, {"Yours:", "Tailwind", "Reflect", "Light Screen"}, {":", "Helping Hand"},
                         {"Theirs:", "Tailwind", "Reflect", "Light Screen"}, {":", "Helping Hand"}};
                 int[] first = {0, 1, 7, 4, 8};
@@ -6561,7 +4443,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         int ix = k++;
                         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, -2);
                         if (row.getChildCount() > 0 && ix != first[r]) lp.leftMargin = dp(6);
-                        row.addView(chipRow(java.util.Collections.singletonList(name), on[ix] ? 0 : -1, z -> { on[ix] = !on[ix]; draw[0].run(); }, 10, 6), lp);
+                        row.addView(historyPages.chipRow(java.util.Collections.singletonList(name), on[ix] ? 0 : -1, z -> { on[ix] = !on[ix]; draw[0].run(); }, 10, 6), lp);
                     }
                     box.addView(row, Views.full(-2, 6));
                 }

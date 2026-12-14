@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.4
+
+- Nothing changes on screen. Three more parts moved out of the main screen's code into their own files: the Battle tab (`HomePage`), History and saved replays (`HistoryPages`), and Reports, game plans, the focus and the battle review (`ReportPages`). `MainActivity` is down from 8,717 lines to about 5,400; what is left is mostly the battle screen and the connection.
+
 ## 0.82.3
 
 - Nothing changes on screen. The Options page, the full backup and restore, and the version and update rows moved out of the main screen's code into their own file (`OptionsPage`), the second step of the split. `MainActivity` is down from 8,717 lines to about 7,530.
