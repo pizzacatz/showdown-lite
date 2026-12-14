@@ -56,12 +56,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private final ExecutorService loginQ = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
     private TeamPages teamPages;
+    private OptionsPage optionsPage;
 
     private WebSocket ws;
     boolean connected, named, searching, destroyed;
     private String challstr, username = "", pendingSearch;
     private int reconnectDelay = 1000;
-    private Battle battle;
+    Battle battle;
     private String lastFormat = "";
     private JSONObject challengesFrom;
     /** Your outgoing challenge (Showdown allows one at a time): the challenged user's name and the format, or null. */
@@ -75,9 +76,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean showSwitch, gimmick;
 
     // overlays
-    private static final int OV_NONE = 0, OV_FORMATS = 1, OV_PICK = 2; // Options, and its Formats page
+    static final int OV_NONE = 0, OV_FORMATS = 1, OV_PICK = 2; // Options, and its Formats page
     private final java.util.Set<String> openSections = new java.util.HashSet<>(); // expanded format categories
-    private int overlay = OV_NONE;
+    int overlay = OV_NONE;
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
@@ -131,7 +132,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private CompactLog compact;
     private RichLog richLog; // the full log's notes for the battle on screen (targets, HP left, odds…)
     private boolean logStick = true, logTouching, resumed;
-    private final java.util.Set<String> timerRooms = new java.util.HashSet<>();
+    final java.util.Set<String> timerRooms = new java.util.HashSet<>();
     private int lastNotifiedRqid = -1;
 
     @Override
@@ -181,8 +182,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Looper.myQueue().addIdleHandler(() -> { main.postDelayed(this::warmScene, 250); return false; });
     }
 
-    private boolean animOn() { return prefs.getBoolean("anim", true); }
-    private boolean opt(String key, boolean def) { return prefs.getBoolean(key, def); }
+    boolean animOn() { return prefs.getBoolean("anim", true); }
+    boolean opt(String key, boolean def) { return prefs.getBoolean(key, def); }
 
     // ---- Study / Train / Event (Options → Mode) ----
     private int mode() {
@@ -214,7 +215,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean callsOpen;
 
     /** Re-colour the long-lived menu views after the theme changes; screens rebuild on refresh. */
-    private void applyTheme(boolean dark) {
+    void applyTheme(boolean dark) {
         Emerald.apply(dark);
         home.setBackgroundColor(Emerald.BG);
         pinBar.setBackgroundColor(Emerald.BG);
@@ -243,12 +244,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ---- updates (Updater: the GitHub "latest" release) ----
-    private Updater.Info update;
-    private String updateStatus;
+    Updater.Info update;
+    String updateStatus;
     private long lastUpdateCheck;
     private boolean updating;
 
-    private void checkForUpdate(boolean manual) {
+    void checkForUpdate(boolean manual) {
         lastUpdateCheck = System.currentTimeMillis();
         if (manual) { updateStatus = "Checking…"; builtMode = -1; refresh(); if (overlay != OV_NONE) renderFormatList(); }
         Updater.check(this, res -> {
@@ -275,7 +276,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** The update window (home and Options): version, progress, tap to install. */
-    private View updateWindow() {
+    View updateWindow() {
         LinearLayout w = Emerald.hrow(this);
         w.setBackground(Emerald.button(Emerald.ACCENT));
         w.setPadding(dp(16), dp(10), dp(16), dp(10));
@@ -292,14 +293,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return w;
     }
 
-    private String appVersion() {
+    String appVersion() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
             return pi.versionName + " (" + Updater.versionCode(pi) + ")";
         } catch (Exception e) { return "?"; }
     }
 
-    private void sendSceneOpts() {
+    void sendSceneOpts() {
         Battle.hideOwnNicks = opt("ignoreNicks", false);
         Battle.hideFoeNicks = opt("ignoreNicks", false) || opt("ignoreOpp", false);
         if (battle != null) refresh();
@@ -325,7 +326,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Create the WebView scene after first paint so it never delays startup. */
-    private void warmScene() {
+    void warmScene() {
         // The page also hosts Showdown's battle text parser, so it is created even with animations off.
         if (destroyed || scene != null) return;
         try {
@@ -340,7 +341,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Rebuild the scene from the whole battle so far; jumps straight to the current turn if it's under way. */
-    private void replayScene() {
+    void replayScene() {
         if (scene == null || battle == null || !animOn()) return;
         scene.start(battle.room);
         scene.view(battle.me);
@@ -415,7 +416,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Options → Background battles: run BattleService while searching or in a battle of yours. */
-    private void syncService() {
+    void syncService() {
         if (destroyed) return;
         Battle b = battle;
         boolean inBattle = b != null && !b.ended && b.request != null;
@@ -455,6 +456,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void connect() {
         if (prefs == null) prefs = getSharedPreferences("sd", MODE_PRIVATE);
         if (teamPages == null) teamPages = new TeamPages(this, prefs);
+        if (optionsPage == null) optionsPage = new OptionsPage(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
         History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
         History.init(this, prefs);
@@ -1424,7 +1426,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }, "replay-save").start();
     }
 
-    private void pickReplayFolder() {
+    void pickReplayFolder() {
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION
                 | android.content.Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
@@ -1439,7 +1441,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             return;
         }
         if ((req == REQ_FULL_BACKUP || req == REQ_FULL_RESTORE) && res == RESULT_OK && data != null && data.getData() != null) {
-            if (req == REQ_FULL_BACKUP) writeFullBackup(data.getData()); else readFullBackup(data.getData());
+            if (req == REQ_FULL_BACKUP) optionsPage.writeFullBackup(data.getData()); else optionsPage.readFullBackup(data.getData());
             return;
         }
         if (req == REQ_DECK) {
@@ -2006,7 +2008,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    private void renderFormatList() {
+    void renderFormatList() {
         overlayList.removeAllViews();
         optGroup = null;
         List<String> sel = Formats.home(prefs);
@@ -2015,8 +2017,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             renderModeOptions();
             sectionHeader("Home screen");
             addOpt(optionRow("Formats", sel.size() + " on home ›", null, v -> openFormatPicker()));
-            renderOptions();
-            versionFooter();
+            optionsPage.renderOptions();
+            optionsPage.versionFooter();
             return;
         }
 
@@ -2114,208 +2116,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    /**
-     * The options, in short groups. Anything with two states is a switch (also the ones Showdown words as
-     * Show / Hide); a row that opens something ends in a chevron; the two volumes are sliders.
-     */
-    private void renderOptions() {
-        sectionHeader("Display");
-        switchRow("Dark theme", "dark", true, false, () -> applyTheme(opt("dark", true)));
-        switchRow("Vibration (the buzz on a long press, and the timer warnings)", "vibration", true, false, () -> {
-            Views.haptics = opt("vibration", true);
-            main.post(() -> Views.applyHaptics(getWindow().getDecorView()));
-        });
-        if (Views.haptics) switchRow("Tap feedback (a light tick when you tap a button)", "tapHaptic", false, false, () -> Views.tapHaptics = opt("tapHaptic", false));
-
-        sectionHeader("Scene and sound");
-        switchRow("Battle scene (the animated battle; off shows compact cards)", "anim", true, false, () -> { if (animOn()) { warmScene(); replayScene(); } });
-        switchRow("Fast animations (shorter moves and messages)", "fastAnim", false, false, this::sendSceneOpts);
-        sliderRow("Music volume", "musicVol");
-        sliderRow("Sound effects", "seVol");
-
-        sectionHeader("Timer");
-        switchRow("Start the timer (turns it on at the start of every battle)", "timer", false, false, () -> {
-            if (opt("timer", false) && battle != null && !battle.ended && battle.request != null && timerRooms.add(battle.room))
-                send(battle.room + "|/timer on");
-        });
-        if (Views.haptics) switchRow("Timer warning (vibrate at 30 s and 10 s left)", "timerBuzz", true, false, null);
-
-        sectionHeader("Helpers above the moves");
-        switchRow("Turn summary (what changed last turn)", "turnSummary", false, false, null);
-        switchRow("Damage estimates (on the moves; hold a move for details)", "calc", true, false, null);
-        switchRow("Speed check (who moves first)", "speedCheck", true, false, null);
-
-        sectionHeader("When a battle ends");
-        switchRow("Rematch button (offer and answer rematches)", "rematch", true, false, null);
-        switchRow("Add friend button", "addFriend", true, false, null);
-        switchRow("Search again (finds another battle in the same format by itself)", "findAgain", false, false, null);
-
-        sectionHeader("Log and chat");
-        switchRow("Compact battle log (one line per action during a turn; Full log keeps Showdown's wording)", "compactLog", false, false, null);
-        switchRow("Detailed battle log (targets, HP left, odds, field and more beside Showdown's wording in the full log)", "richLog", true, false, null);
-        switchRow("Chat box (the text field and Send under the battle log)", "chatBox", true, false, null);
-        switchRow("Nicknames (off shows species names)", "ignoreNicks", false, true, this::sendSceneOpts);
-        switchRow("Opponent's name and chat", "ignoreOpp", false, true, this::sendSceneOpts);
-        switchRow("Spectators' chat", "ignoreSpects", false, true, this::sendSceneOpts);
-        switchRow("Battle chat (off hides all chat in the log)", "hideChat", false, true, this::sendSceneOpts);
-        switchRow("Streaming (hides your name on screen)", "streaming", false, false, this::sendSceneOpts);
-        switchRow("Messages from bots (ladder bots may message or challenge you)", "allowBots", true, false, () -> { if (named) send("|/noreply " + (opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
-
-        sectionHeader("Replays");
-        switchRow("Save replays (a file after each battle)", "replaySave", false, false, null);
-        addOpt(optionRow("Replay folder", ReplayFiles.folderLabel(this, prefs) + " ›", null, v -> pickReplayFolder()));
-        if (ReplayFiles.tree(prefs) != null)
-            addOpt(optionRow("Use the app folder instead", null, null, v -> {
-                prefs.edit().remove("replayTree").apply();
-                renderFormatList();
-            }));
-        switchRow("Upload replays (to replay.pokemonshowdown.com)", "replayUpload", false, false, null);
-
-        sectionHeader("Alerts");
-        switchRow("Notifications (your move and battle over, while the app is in the background)", "notify", false, false, () -> {
-            if (opt("notify", false)) Notify.askPermission(this);
-        });
-        switchRow("Alert sound (when a battle starts)", "alertSound", false, false, null);
-        if (Views.haptics) switchRow("Battle start vibration (two short pulses when a battle starts)", "startBuzz", true, false, null);
-        switchRow("Background battles (stay connected in other apps; shows a quiet notification)", "bgBattles", true, false, this::syncService);
-
-        sectionHeader("Account");
-        switchRow("Stay signed in", "staySignedIn", true, false, () -> { if (!opt("staySignedIn", true)) prefs.edit().remove("sid").apply(); });
-    }
-
-    // ---- full backup (Backup: one zip of the settings and data files) ----
-
-    private void fullBackup() {
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/zip")
-                .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite backup " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip");
-        try { startActivityForResult(i, REQ_FULL_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
-    }
-
-    private void fullRestore() {
-        if (battle != null && !battle.ended) { notice("Finish your battle first."); return; }
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
-        try { startActivityForResult(i, REQ_FULL_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
-    }
-
-    private static String plural(int n, String one) { return n + " " + one + (n == 1 ? "" : "s"); }
-
-    private void writeFullBackup(android.net.Uri uri) {
-        java.util.Map<String, ?> all = new java.util.HashMap<>(prefs.getAll());
-        int teams = Teams.all(prefs).size(), battles = History.all(prefs).size();
-        String ver = appVersion();
-        String made = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date());
-        java.io.File dir = getFilesDir();
-        new Thread(() -> {
-            String m;
-            History.flush(); // a change made a moment ago is in the file before it is copied
-            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
-                if (o == null) throw new java.io.IOException("can't write there");
-                Backup.write(o, all, dir, ver, made);
-                m = "Backed up " + plural(teams, "team") + " and " + plural(battles, "battle") + ".";
-            } catch (Exception e) { m = "Couldn't save the backup: " + e.getMessage(); }
-            String mm = m;
-            main.post(() -> notice(mm));
-        }, "full-backup").start();
-    }
-
-    private void readFullBackup(android.net.Uri uri) {
-        new Thread(() -> {
-            Backup.Data data = null;
-            String err = null;
-            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new java.io.IOException("it can't be opened");
-                data = Backup.read(in);
-            } catch (Exception e) { err = e.getMessage(); }
-            Backup.Data d = data;
-            String e2 = err;
-            main.post(() -> {
-                if (destroyed) return;
-                if (d == null) { notice("Couldn't use that file: " + e2 + "."); return; }
-                new Sheet(this)
-                        .setTitle("Restore this backup?")
-                        .setMessage("Backup" + (d.made.isEmpty() ? "" : " from " + d.made) + (d.app.isEmpty() ? "" : ", version " + d.app) + ":\n"
-                                + plural(d.teams(), "team") + " and " + plural(d.battles(), "battle") + ".\n\n"
-                                + "On this phone now:\n" + plural(Teams.all(prefs).size(), "team") + " and " + plural(History.all(prefs).size(), "battle") + ".\n\n"
-                                + "Everything on this phone is replaced by the backup: teams, notes, history, game plans and options. "
-                                + "Your sign-in and saved replay files stay. The app then restarts.")
-                        .setPositiveButton("Restore", (dl, x) -> applyFullBackup(d))
-                        .setNegativeButton("Cancel", null).show();
-            });
-        }, "full-restore").start();
-    }
-
-    /** Replaces the data files and settings with the backup's, then restarts the app so nothing held in memory is written back over them. */
-    private void applyFullBackup(Backup.Data d) {
-        if (battle != null && !battle.ended) { notice("Finish your battle first."); return; }
-        java.io.File dir = getFilesDir();
-        android.content.Context app = getApplicationContext();
-        new Thread(() -> {
-            try {
-                Backup.restoreFiles(d, dir);
-            } catch (Exception e) {
-                String m = "Couldn't restore: " + e.getMessage() + ". Nothing was changed.";
-                main.post(() -> notice(m));
-                return;
-            }
-            android.content.SharedPreferences.Editor e = prefs.edit();
-            for (String k : prefs.getAll().keySet()) if (!Backup.SKIP.contains(k)) e.remove(k);
-            for (java.util.Map.Entry<String, Object> en : d.prefs.entrySet()) {
-                Object v = en.getValue();
-                if (v instanceof String) e.putString(en.getKey(), (String) v);
-                else if (v instanceof Boolean) e.putBoolean(en.getKey(), (Boolean) v);
-                else if (v instanceof Integer) e.putInt(en.getKey(), (Integer) v);
-                else if (v instanceof Long) e.putLong(en.getKey(), (Long) v);
-                else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
-                else if (v instanceof java.util.Set) { @SuppressWarnings("unchecked") java.util.Set<String> s = (java.util.Set<String>) v; e.putStringSet(en.getKey(), s); }
-            }
-            e.commit(); // on disk before the restart
-            android.content.Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
-            if (i != null) {
-                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                app.startActivity(i);
-            }
-            System.exit(0);
-        }, "full-restore-apply").start();
-    }
-
-    /** The app's version, what changed, updates, and the usage data behind the "Most used" lists. */
-    private void versionFooter() {
-        sectionHeader("Your data");
-        addOpt(optionRow("Back up everything to a file (teams, notes, history, game plans and options)", "›", null, v -> fullBackup()));
-        addOpt(optionRow("Restore everything from a backup file", "›", null, v -> fullRestore()));
-        sectionHeader("About");
-        View about = optionRow("Showdown Lite", appVersion(), null, null);
-        about.setClickable(false);
-        addOpt(about);
-        addOpt(optionRow("What's new (the list of changes, version by version)", "›", null,
-                v -> openUrl("https://github.com/pizzacatz/showdown-lite/blob/main/CHANGELOG.md")));
-        if (update != null) addOpt(updateWindow());
-        else addOpt(optionRow("Check for updates", updateStatus != null ? updateStatus : "›", null,
-                v -> checkForUpdate(true)));
-        switchRow("Check for updates on start (once an hour at most)", "autoUpdate", true, false, null);
-        String um = Dex.usageMonth();
-        String when = um;
-        try {
-            java.util.Date d = new java.text.SimpleDateFormat("yyyy-MM", java.util.Locale.US).parse(um);
-            if (d != null) when = new java.text.SimpleDateFormat("MMMM yyyy", java.util.Locale.US).format(d);
-        } catch (Exception ignored) { }
-        addOpt(optionRow("Usage data (" + (when.isEmpty() ? "what" : when + ": what") + " the Most used lists and default sets come from)",
-                usageStatus != null ? usageStatus : "Update", null, v -> {
-                    usageStatus = "Checking…";
-                    renderFormatList();
-                    Dex.refreshUsage(this, m -> main.post(() -> {
-                        usageStatus = m;
-                        prefs.edit().putLong("usageCheckedAt", System.currentTimeMillis()).apply();
-                        if (overlay != OV_NONE) renderFormatList();
-                    }));
-                }));
-    }
-
     /** A switch for a yes/no setting. invert: the stored flag means the opposite (Showdown's "ignore…" options). */
-    private void switchRow(String label, String key, boolean def, boolean invert, Runnable after) {
+    void switchRow(String label, String key, boolean def, boolean invert, Runnable after) {
         addOpt(optionRow(label, null, opt(key, def) ^ invert, x -> {
             prefs.edit().putBoolean(key, !opt(key, def)).apply();
             if (after != null) after.run();
@@ -2323,43 +2125,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             refresh();
         }));
     }
-
-    /** A volume: label, a slider from off to 100% in steps of 5, and the figure. */
-    private void sliderRow(String label, String key) {
-        LinearLayout r = Emerald.hrow(this);
-        r.setPadding(dp(16), dp(4), dp(14), dp(4));
-        r.setMinimumHeight(dp(52));
-        TextView t = Views.text(this, label, 15, Emerald.TTL, false);
-        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        r.addView(t, new LinearLayout.LayoutParams(dp(112), -2));
-        android.widget.SeekBar bar = new android.widget.SeekBar(this);
-        bar.setMax(20);
-        bar.setProgress(Math.min(100, prefs.getInt(key, 0)) / 5);
-        int accent = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
-        bar.setProgressTintList(android.content.res.ColorStateList.valueOf(accent));
-        bar.setThumbTintList(android.content.res.ColorStateList.valueOf(accent));
-        bar.setProgressBackgroundTintList(android.content.res.ColorStateList.valueOf(Emerald.dark ? 0xFF596273 : 0xFF8E95AD));
-        bar.setProgressBackgroundTintMode(android.graphics.PorterDuff.Mode.SRC_IN);
-        bar.setContentDescription(label);
-        r.addView(bar, new LinearLayout.LayoutParams(0, dp(40), 1));
-        int v0 = prefs.getInt(key, 0);
-        TextView val = Views.text(this, v0 == 0 ? "Off" : v0 + "%", 14, Emerald.DIM, false);
-        val.setGravity(Gravity.END);
-        r.addView(val, new LinearLayout.LayoutParams(dp(44), -2));
-        bar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
-            @Override public void onProgressChanged(android.widget.SeekBar sb, int p2, boolean user) {
-                if (!user) return;
-                prefs.edit().putInt(key, p2 * 5).apply();
-                val.setText(p2 == 0 ? "Off" : p2 * 5 + "%");
-                sendSceneOpts();
-            }
-            @Override public void onStartTrackingTouch(android.widget.SeekBar sb) { }
-            @Override public void onStopTrackingTouch(android.widget.SeekBar sb) { }
-        });
-        addOpt(r);
-    }
-
-    private String usageStatus;
 
     /**
      * Showdown's usage stats come out monthly: check for a newer usage.tsv every 3 days, quietly (the team
@@ -2373,7 +2138,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Adds a settings row to the current section's card (rows share one card, split by thin lines). */
-    private void addOpt(View row) {
+    void addOpt(View row) {
         if (optGroup == null) { overlayList.addView(row, Views.full(-1, 6)); return; }
         addRow(optGroup, row);
     }
@@ -2382,7 +2147,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      * A settings row: label on the left; a value (or a switch, when on != null) on the right. A label
      * written "Title (explanation)" shows the explanation as a smaller second line.
      */
-    private View optionRow(String label, String value, Boolean on, View.OnClickListener l) {
+    View optionRow(String label, String value, Boolean on, View.OnClickListener l) {
         String sub = "";
         java.util.regex.Matcher pm = java.util.regex.Pattern.compile("^(.*?) \\((.*)\\)$").matcher(label);
         if (pm.find()) { label = pm.group(1); sub = pm.group(2); sub = Character.toUpperCase(sub.charAt(0)) + sub.substring(1); }
@@ -2430,7 +2195,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return r;
     }
 
-    private void sectionHeader(String s) {
+    void sectionHeader(String s) {
         TextView t = Views.text(this, s.toUpperCase(), 11.5f, Emerald.NAVY, true);
         t.setLetterSpacing(0.09f);
         t.setPadding(dp(4), dp(16), 0, dp(4));
@@ -5100,7 +4865,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }, "history-replay").start();
     }
 
-    private void openUrl(String url) {
+    void openUrl(String url) {
         try { startActivity(new android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))); }
         catch (Exception ex) { notice("No browser to open " + url); }
     }
