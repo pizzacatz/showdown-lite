@@ -380,6 +380,31 @@ final class Calc {
         for (String[] x : rb) RESIST_BERRY.put(x[0], x[1]);
     }
 
+    /**
+     * The type a move really has when this Pokémon uses it now: Tera Blast, Weather Ball and Terrain Pulse
+     * change with the battle; Pixilate and its kind turn Normal moves into their own type, Normalize turns
+     * everything Normal, and Liquid Voice turns sound moves Water. Also what the move button shows.
+     */
+    static String moveType(Poke a, String moveId, Dex.Move m, Field f) { return moveType(a, moveId, m, f, new boolean[1]); }
+
+    /** ate[0] is set when an ability like Pixilate changed the type (those also raise the power). */
+    private static String moveType(Poke a, String moveId, Dex.Move m, Field f, boolean[] ate) {
+        String type = m.type, aAb = a.ability;
+        if ((moveId.equals("terablast") || moveId.equals("terastarstorm")) && a.tera != null && !a.tera.equals("Stellar")) type = a.tera;
+        if (moveId.equals("weatherball") && !f.weather.isEmpty())
+            type = f.weather.equals("sun") ? "Fire" : f.weather.equals("rain") ? "Water" : f.weather.equals("sand") ? "Rock" : "Ice";
+        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f))
+            type = f.terrain.equals("electric") ? "Electric" : f.terrain.equals("grassy") ? "Grass" : f.terrain.equals("psychic") ? "Psychic" : "Fairy";
+        if (type.equals("Normal")) {
+            String t = aAb.equals("pixilate") ? "Fairy" : aAb.equals("aerilate") ? "Flying" : aAb.equals("refrigerate") ? "Ice"
+                    : aAb.equals("galvanize") ? "Electric" : aAb.equals("dragonize") ? "Dragon" : null;
+            if (t != null) { type = t; ate[0] = true; }
+        }
+        if (aAb.equals("normalize")) type = "Normal";
+        if (aAb.equals("liquidvoice") && m.flags.contains("d")) type = "Water"; // sound moves become Water (no power bonus)
+        return type;
+    }
+
     private static float effectiveness(String type, Poke d, String moveId, String atkAbility) {
         float e = 1f;
         for (String t : d.effTypes()) {
@@ -407,27 +432,14 @@ final class Calc {
         List<String> notes = new ArrayList<>();
 
         // type and category changes
-        if ((moveId.equals("terablast") || moveId.equals("terastarstorm")) && a.tera != null) {
-            if (!a.tera.equals("Stellar")) type = a.tera;
-            if (boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
-        }
+        if ((moveId.equals("terablast") || moveId.equals("terastarstorm")) && a.tera != null
+                && boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
         if (moveId.equals("photongeyser") && boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
-        if (moveId.equals("weatherball") && !f.weather.isEmpty()) {
-            type = f.weather.equals("sun") ? "Fire" : f.weather.equals("rain") ? "Water" : f.weather.equals("sand") ? "Rock" : "Ice";
-            bp = 100;
-        }
-        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f)) {
-            type = f.terrain.equals("electric") ? "Electric" : f.terrain.equals("grassy") ? "Grass" : f.terrain.equals("psychic") ? "Psychic" : "Fairy";
-            bp = 100;
-        }
-        boolean ate = false;
-        if (type.equals("Normal")) {
-            String t = aAb.equals("pixilate") ? "Fairy" : aAb.equals("aerilate") ? "Flying" : aAb.equals("refrigerate") ? "Ice"
-                    : aAb.equals("galvanize") ? "Electric" : aAb.equals("dragonize") ? "Dragon" : null;
-            if (t != null) { type = t; ate = true; }
-        }
-        if (aAb.equals("normalize")) type = "Normal";
-        if (aAb.equals("liquidvoice") && m.flags.contains("d")) type = "Water"; // sound moves become Water (no power bonus)
+        if (moveId.equals("weatherball") && !f.weather.isEmpty()) bp = 100;
+        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f)) bp = 100;
+        boolean[] ateOut = new boolean[1];
+        type = moveType(a, moveId, m, f, ateOut);
+        boolean ate = ateOut[0];
         r.type = type;
 
         // variable power

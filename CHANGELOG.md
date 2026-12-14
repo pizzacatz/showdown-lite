@@ -18,6 +18,16 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.81.1
+
+- **Moves whose type an ability changes.** With estimates hidden (Train and Event, or the estimate option
+  off), a move button showed the move's printed type and worked out effectiveness from it: Primarina's
+  Hyper Voice with Liquid Voice read "Normal" and 1× where it is Water. The button's type, colour and
+  effectiveness, and the target picker, now use the type the move really has: Liquid Voice, Pixilate,
+  Aerilate, Refrigerate, Galvanize, Dragonize and Normalize, and also Weather Ball, Terrain Pulse and Tera
+  Blast. A Mega's ability counts once Mega Evolve is switched on for the turn. The damage numbers in Study
+  already did this.
+
 ## 0.81.0
 
 - **Notes in the team builder.** A team's page has a Notes section between its Pokémon and Type coverage:

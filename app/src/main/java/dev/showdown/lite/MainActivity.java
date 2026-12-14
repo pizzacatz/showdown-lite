@@ -7368,7 +7368,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             int lineCol = C_DIM;
             if (!gone) { String[] ty = m.types(); if (ty != null) line = TextUtils.join(" / ", ty); }
             if (t != null && t.foe && d != null && d.cat != '-') {
-                float e = moveEff(mv.optString("id"), d.type, m == null ? null : m.types());
+                float e = moveEff(mv.optString("id"), shownType(mv.optString("id"), d), m == null ? null : m.types());
                 Calc.Result r = calcOn() ? estimate(mv, k) : null;
                 String txt = null;
                 if (r != null) {
@@ -8130,7 +8130,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private View moveButton(JSONObject mv, View.OnClickListener l) {
         String id = mv.optString("id"), name = mv.optString("move");
         Dex.Move d = Dex.move(id, battle != null && battle.formatId().contains("champions"));
-        String type = d == null ? null : d.type;
+        String type = d == null ? null : shownType(id, d);
         int base = type == null ? C_BTN : Views.darken(Dex.typeColor(type), 0.62f);
         boolean dbl = battle.activeCount > 1;
 
@@ -8225,6 +8225,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private Calc.Poke[] calcFoes = new Calc.Poke[0];
     private int calcSlot;
     private Calc.Poke calcAlly; private String calcAllyName = "";
+
+    /**
+     * A move's type as the Pokémon being chosen for would use it now: Liquid Voice, Pixilate and its kind,
+     * Weather Ball and so on (Calc.moveType). The button, its colour and the effectiveness all use this,
+     * in every mode: it is the move's real type, not an estimate.
+     */
+    private String shownType(String moveId, Dex.Move d) {
+        if (calcAtk == null || battle == null || d.cat == '-') return d.type;
+        try { return Calc.moveType(calcAtk, Login.toId(moveId), d, Calc.field(battle, battle.foe())); } catch (RuntimeException e) { return d.type; }
+    }
 
     private void prepareCalc(int slot, JSONObject self, String gimmickCmd, String teraType) {
         calcAtk = null;
