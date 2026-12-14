@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.86.2
+
+- Reports: a long Pokémon name in a three-column row ("Amoonguss" in Opponents) is no longer broken across two lines in the middle of the word. The name is drawn a little smaller so the word fits; two names still wrap between words.
+
 ## 0.86.1
 
 Fixes from the third audit.

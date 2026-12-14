@@ -164,6 +164,25 @@ final class Views {
         if (lp != null && heightDp > 0) { lp.height = dp(heightDp); t.setLayoutParams(lp); }
     }
 
+    /**
+     * For a label that may wrap between words but must never break inside one ("Amoongus / s"): once it has
+     * its width, the text is made smaller, down to 10sp, until its longest word fits on a line.
+     */
+    static void fitWords(TextView t) {
+        float min = 10 * t.getResources().getDisplayMetrics().scaledDensity;
+        t.addOnLayoutChangeListener((v, l, tp, r, b, ol, ot, or, ob) -> {
+            android.text.Layout lay = t.getLayout();
+            if (lay == null || t.getTextSize() <= min) return;
+            CharSequence s = lay.getText();
+            boolean broken = false; // a line that ends inside a word
+            for (int i = 0; i < lay.getLineCount() - 1 && !broken; i++) {
+                int e = lay.getLineEnd(i);
+                broken = e > 0 && e < s.length() && !Character.isWhitespace(s.charAt(e - 1)) && !Character.isWhitespace(s.charAt(e));
+            }
+            if (broken) t.post(() -> t.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, t.getTextSize() - 1)); // laid out again, and looked at again
+        });
+    }
+
     static TextView button(Context c, CharSequence label, int color, View.OnClickListener l) {
         TextView b = text(c, label, 17, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);

@@ -102,9 +102,10 @@ final class ReportPages {
         LinearLayout r = Emerald.hrow(act);
         r.setMinimumHeight(dp(44));
         r.addView(monIcons(icons, 36, 32));
-        TextView n = Views.text(act, name, 13.5f, Emerald.TTL, false); // wraps: a long name is never cut off
+        TextView n = Views.text(act, name, 13.5f, Emerald.TTL, false); // wraps between words: a long name is never cut off
         n.setPadding(dp(6), 0, dp(4), 0);
         r.addView(n, MainActivity.textWeight());
+        Views.fitWords(n); // "Amoonguss" in a three-column row: smaller, not broken across two lines
         for (Ledger.WL wl : cells) r.addView(statCell(wl), new LinearLayout.LayoutParams(dp(CELL), -2));
         return r;
     }
