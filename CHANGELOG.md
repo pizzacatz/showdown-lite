@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.6
+
+- Nothing changes in the app. Publishing is safer:
+  - Every version now also gets its own release (`v0.82.6` and so on) that is never replaced, so older builds stay downloadable. Each has the file's SHA-256 and that version's changes as its notes.
+  - The rolling "latest" release the updater reads is edited in place instead of being deleted and made again, so the app is never without an update source.
+  - A build is published only if it is signed with the same key as every build before it, and is the version it claims to be. The key is unchanged; it is now named in a file outside the repository. `RELEASING.md` describes the steps and what to do if the key is ever lost.
+- Build settings that the next major Gradle version removes are gone.
+
 ## 0.82.5
 
 - Nothing changes on screen. The battle screen's code moved out of the main file into four of its own: the controls (`BattleControls`), the damage estimates and speed check (`BattleCalc`), the team sheets and the damage tables after a battle (`BattleSheets`), and Study, Train and Event modes (`TrainCalls`). `MainActivity` is down from 8,717 lines to under 3,000.
