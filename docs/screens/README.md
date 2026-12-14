@@ -1,6 +1,6 @@
 # Screens
 
-What Showdown Lite 0.85.0 looks like, screen by screen, for anyone (or any agent) who needs to see the app without running it. Each screenshot has a note on how you reach it, what it shows and which source files draw it. The same notes are in [`screens.json`](screens.json) for tools.
+What Showdown Lite 0.86.1 looks like, screen by screen, for anyone (or any agent) who needs to see the app without running it. Each screenshot has a note on how you reach it, what it shows and which source files draw it. The same notes are in [`screens.json`](screens.json) for tools.
 
 The data is invented: the player "Alder", the opponents, the teams, the 127 battles and the calls come from a seeded generator, and the battle is one recording replayed by a stand-in server. None of it is anyone's real play.
 

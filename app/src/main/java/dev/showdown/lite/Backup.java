@@ -87,7 +87,7 @@ final class Backup {
             File[] marks = new File(filesDir, MARKS).listFiles();
             if (marks != null) {
                 java.util.Arrays.sort(marks);
-                for (File m : marks) if (m.isFile() && okName(m.getName()) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(STAGED)) put(z, "files/" + MARKS + "/" + m.getName(), read(m));
+                for (File m : marks) if (m.isFile() && okName(m.getName()) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(STAGED) && !m.getName().endsWith(NEW)) put(z, "files/" + MARKS + "/" + m.getName(), read(m));
             }
         }
     }
@@ -219,7 +219,7 @@ final class Backup {
 
         /** The restore stands: the kept old files go. */
         void finish() {
-            for (File[] m : moved) if (m[1] != null) m[1].delete();
+            for (File[] m : moved) { if (m[1] != null) m[1].delete(); new File(m[0].getPath() + NEW).delete(); }
             token.delete();
         }
 
@@ -229,12 +229,15 @@ final class Backup {
                 File dst = moved.get(i)[0], old = moved.get(i)[1];
                 dst.delete();
                 if (old != null) old.renameTo(dst);
+                new File(dst.getPath() + NEW).delete();
             }
             token.delete();
         }
     }
 
     static final String UNDO = ".undo", STAGED = ".restore", TOKEN = "restore.token";
+    /** An empty file beside one the restore put where there was none: it tells recover to take that file away again. */
+    static final String NEW = ".new";
     /** The setting that carries a finished restore's token (see recover). */
     static final String TOKEN_PREF = "restoreToken";
 
@@ -275,7 +278,7 @@ final class Backup {
             for (String f : FILES) if (!d.files.containsKey(f)) gone.add(new File(filesDir, f));
             File[] old = marks.listFiles();
             if (old != null) for (File m : old)
-                if (m.isFile() && !m.getName().endsWith(STAGED) && !m.getName().endsWith(UNDO) && !d.files.containsKey(MARKS + "/" + m.getName())) gone.add(m);
+                if (m.isFile() && !m.getName().endsWith(STAGED) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(NEW) && !d.files.containsKey(MARKS + "/" + m.getName())) gone.add(m);
             for (File g : gone) {
                 if (!g.exists()) continue;
                 File keep = new File(g.getPath() + UNDO);
@@ -290,6 +293,9 @@ final class Backup {
                     keep = new File(s[1].getPath() + UNDO);
                     keep.delete();
                     if (!s[1].renameTo(keep)) throw new IOException("couldn't set aside " + s[1].getName());
+                } else {
+                    File mark = new File(s[1].getPath() + NEW);
+                    if (!mark.exists() && !mark.createNewFile()) throw new IOException("couldn't mark " + s[1].getName());
                 }
                 swap.moved.add(new File[]{s[1], keep});
                 if (!s[0].renameTo(s[1])) throw new IOException("couldn't replace " + s[1].getName());
@@ -326,13 +332,15 @@ final class Backup {
         for (File f : all) {
             String n = f.getPath();
             if (n.endsWith(STAGED)) f.delete();
-            else if (n.endsWith(UNDO)) {
+            else if (n.endsWith(NEW)) {
+                // put where there was no file before: an unfinished restore takes it away again
+                if (!done) new File(n.substring(0, n.length() - NEW.length())).delete();
+                f.delete();
+            } else if (n.endsWith(UNDO)) {
                 if (done) f.delete();
                 else { File dst = new File(n.substring(0, n.length() - UNDO.length())); dst.delete(); f.renameTo(dst); }
             }
         }
-        // a file the unfinished restore put where there was none before has no ".undo" to say so; the settings
-        // it belonged with were never saved, and the next full backup or restore replaces it
         tf.delete();
         return done ? 1 : -1;
     }

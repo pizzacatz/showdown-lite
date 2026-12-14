@@ -248,6 +248,39 @@ public class BackupTest {
         assertEquals("NEW-H\n", get(phone, "history.jsonl"));
     }
 
+    /** The same, onto a phone that had no such files: the ones the restore brought go again, not only the replaced ones. */
+    @Test public void recoverRemovesFilesTheUnfinishedRestoreCreated() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n", "calls.tsv", "NEW-C\n", "marks/new.tsv", "NEW-M\n");
+        File empty = tmp.newFolder("empty");
+        Backup.swapFiles(d, empty, "tok");
+        assertEquals(-1, Backup.recover(empty, ""));
+        assertEquals(Arrays.asList(), names(empty));
+
+        File mixed = tmp.newFolder("mixed"); // one file replaced, two created, one removed
+        put(mixed, "history.jsonl", "OLD-H\n");
+        put(mixed, "marks/old.tsv", "OLD-M\n");
+        Backup.swapFiles(d, mixed, "tok");
+        assertEquals(-1, Backup.recover(mixed, ""));
+        assertEquals(Arrays.asList("history.jsonl", "marks/old.tsv"), names(mixed));
+        assertEquals("OLD-H\n", get(mixed, "history.jsonl"));
+        assertEquals("OLD-M\n", get(mixed, "marks/old.tsv"));
+    }
+
+    /** A restore that went through, by either road, leaves none of its markers behind. */
+    @Test public void aFinishedRestoreOntoAnEmptyPhoneLeavesOnlyItsFiles() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n", "marks/new.tsv", "NEW-M\n");
+        File a = tmp.newFolder("a");
+        Backup.swapFiles(d, a, "tok").finish();
+        assertEquals(Arrays.asList("history.jsonl", "marks/new.tsv"), names(a));
+        File b = tmp.newFolder("b");
+        Backup.swapFiles(d, b, "tok");
+        assertEquals(1, Backup.recover(b, "tok"));
+        assertEquals(Arrays.asList("history.jsonl", "marks/new.tsv"), names(b));
+        File c = tmp.newFolder("c");
+        Backup.swapFiles(d, c, "tok").rollback();
+        assertEquals(Arrays.asList(), names(c));
+    }
+
     @Test public void aBackupNeverCarriesARestoresLeftovers() throws Exception {
         File a = tmp.newFolder("left");
         put(a, "history.jsonl", "H\n");

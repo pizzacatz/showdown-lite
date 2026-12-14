@@ -250,12 +250,13 @@ final class BattleControls {
                 }, 9, 6), Views.full(-2, 4));
                 // …and explained in your own words. The box opens the review sheet, so nothing typed is lost
                 // when this screen redraws (a chat line, the opponent leaving).
-                TextView nb = Views.text(host, lost.note.isEmpty() ? "What happened, what to change" : lost.note, 15, lost.note.isEmpty() ? Emerald.HINT : Emerald.TTL, false);
+                String said = !lost.fix.isEmpty() ? lost.fix : lost.note; // the review's "one correction", or the longer note
+                TextView nb = Views.text(host, said.isEmpty() ? "What happened, what to change" : said, 15, said.isEmpty() ? Emerald.HINT : Emerald.TTL, false);
                 nb.setBackground(Emerald.field());
                 nb.setPadding(dp(12), dp(10), dp(12), dp(10));
                 nb.setMinHeight(dp(44));
                 nb.setGravity(Gravity.CENTER_VERTICAL);
-                nb.setContentDescription(lost.note.isEmpty() ? "Write why you lost" : "Your note: " + lost.note + ". Tap to change it.");
+                nb.setContentDescription(said.isEmpty() ? "Write why you lost" : "Your note: " + said + ". Tap to change it.");
                 nb.setOnClickListener(v -> host.reportPages.reviewBattle(lost));
                 host.controls.addView(nb, Views.full(-2, 8));
             }
@@ -986,7 +987,8 @@ final class BattleControls {
         b.addView(head);
         if (d != null) {
             String cat = d.cat == 'P' ? "Physical" : d.cat == 'S' ? "Special" : "Status";
-            String sub = type + " · " + cat + (d.bp > 0 ? " · " + d.bp : "") + (d.acc.equals("-") ? "" : " · " + d.acc + "%");
+            int bp = host.battleCalc.shownPower(id, d);
+            String sub = type + " · " + cat + (bp > 0 ? " · " + bp : "") + (d.acc.equals("-") ? "" : " · " + d.acc + "%");
             if (dbl && BattleCalc.isSpread(mv.optString("target"))) sub += " · spread";
             TextView s = Views.text(host, sub, 11, 0xD9FFFFFF, false);
             s.setMaxLines(1); // "· spread" at the end must not be cut: the text shrinks to fit

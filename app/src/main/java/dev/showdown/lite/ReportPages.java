@@ -668,6 +668,10 @@ final class ReportPages {
         java.util.Map<String, String> teamName = new java.util.HashMap<>();
         for (History.E e : all) { String k = Ledger.teamKey(prefs, e); if (!k.isEmpty() && !teamName.containsKey(k)) teamName.put(k, e.team); }
         for (Teams.T t : Teams.all(prefs)) if (teamName.containsKey(t.id)) teamName.put(t.id, t.name);
+        // every filter is checked against the battles there are before any of them is used
+        java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
+        for (History.E e : inFmt) if (!e.tkey.isEmpty()) teams.add(e.tkey);
+        if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) { repFilter.team = ""; repFilter.version = ""; }
         boolean anyVer = false, verFound = repFilter.version.isEmpty();
         for (History.E e : all) {
             if (e.teamVer.isEmpty()) continue;
@@ -700,9 +704,6 @@ final class ReportPages {
                     .setItems(fmtNames.toArray(new String[0]), (d, i) -> { act.historyPages.histFmt = i == 0 ? "" : fmts.get(i - 1); repChanged(); }).show()),
                     new LinearLayout.LayoutParams(-2, dp(34)));
         }
-        java.util.LinkedHashSet<String> teams = new java.util.LinkedHashSet<>();
-        for (History.E e : inFmt) if (!e.tkey.isEmpty()) teams.add(e.tkey);
-        if (!repFilter.team.isEmpty() && !teams.contains(repFilter.team)) { repFilter.team = ""; repFilter.version = ""; }
         boolean hasCur = anyCur, hasVer = anyVer;
         String verLabel = "";
         if (!repFilter.version.isEmpty()) {
@@ -1063,12 +1064,9 @@ final class ReportPages {
             LinearLayout w = section("foes", "Opposing Pokémon",
                     "Your win rate when it was on their team, when they brought it and when it led. Tap one to see only those battles. Hold one to write a note that shows at team preview.");
             w.addView(act.historyPages.chipRow(java.util.Arrays.asList("Most seen", "Toughest"), repToughest ? 1 : 0, i -> { repToughest = i == 1; repChanged(); }), Views.full(-2, 8));
+            List<Ledger.Mon> fs = repToughest ? Glance.toughestOrder(r.foes) : new ArrayList<>(r.foes);
+            if (repToughest) w.addView(Emerald.dim(act, fs.isEmpty() ? "Nothing has been brought against you " + Glance.MIN + " times yet." : "Lowest win rate when they brought it, from " + Glance.MIN + " battles up.", 12), Views.full(-1, 6));
             w.addView(statHead("On team", "Brought", "Led"), Views.full(-1, 8));
-            List<Ledger.Mon> fs = new ArrayList<>(r.foes);
-            if (repToughest) {
-                fs.removeIf(m -> m.team.n < 3);
-                fs.sort((x, y) -> x.team.pct() != y.team.pct() ? x.team.pct() - y.team.pct() : y.team.n - x.team.n);
-            }
             List<View> rows = new ArrayList<>();
             for (Ledger.Mon m : fs) {
                 String note = monNote(m.name);

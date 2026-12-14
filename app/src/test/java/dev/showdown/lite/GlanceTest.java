@@ -3,6 +3,7 @@ package dev.showdown.lite;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -65,6 +66,23 @@ public class GlanceTest {
         List<History.E> even = new ArrayList<>();
         for (int i = 0; i < 9; i++) even.add(led(i < 6 ? 'W' : 'L', "A,B", "Common"));
         assertNull(Glance.toughest(Ledger.report(even)));
+    }
+
+    /** Reports' "Toughest" list opens with the Pokémon the summary names, whatever its rate when merely on their team. */
+    @Test public void toughestListStartsWithTheToughestNamed() {
+        List<History.E> l = new ArrayList<>();
+        // Bench: on their team in 16 battles (9 won), brought to 5 of them (1 won)
+        for (int i = 0; i < 5; i++) l.add(led(i < 1 ? 'W' : 'L', "A,B", "Bench,Filler"));
+        for (int i = 0; i < 11; i++) { History.E x = led(i < 8 ? 'W' : 'L', "A,B", "Bench,Filler"); x.oppBrought = "Filler"; l.add(x); }
+        // Steady: always brought, 3 of 8 won: worse than Bench "on team", better when brought
+        for (int i = 0; i < 8; i++) l.add(led(i < 3 ? 'W' : 'L', "A,B", "Steady"));
+        for (int i = 0; i < 3; i++) l.add(led('L', "A,B", "Rare")); // too few
+        Ledger.Report r = Ledger.report(l);
+        List<Ledger.Mon> order = Glance.toughestOrder(r.foes);
+        assertEquals("Bench", Glance.toughest(r).name);
+        assertEquals("Bench", order.get(0).name);
+        for (Ledger.Mon m : order) assertTrue(m.name, m.brought.n >= Glance.MIN);
+        for (int i = 1; i < order.size(); i++) assertTrue(order.get(i - 1).brought.pct() <= order.get(i).brought.pct());
     }
 
     @Test public void callsCountGradedOnesOfTheWeekOutsideStudy() {

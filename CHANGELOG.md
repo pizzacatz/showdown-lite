@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.86.1
+
+Fixes from the third audit.
+
+- Restore: a restore the app did not live to finish is now undone completely. Files it had put where there were none before (a first history file on a fresh install, say) used to stay behind; they are now taken away again on the next start.
+- Reports: tapping "Toughest brought" opens the Opponents list in the same order. "Toughest" there now ranks by win rate when the Pokémon was brought, from 5 battles up, so the list starts with the Pokémon the summary named. It used to rank by "on their team", from 3 battles.
+- History: search and Won / Lost / To review look through every battle, not only the newest 150. At most 150 cards are drawn at a time; a line under the list says so when more match.
+- Battle: a move button shows Weather Ball's power as 100 in weather, and Terrain Pulse's as 100 on terrain for a grounded user, as the damage estimate already counted it.
+- After a loss: the box under "Why did you lose?" shows the review's "one correction" when that is what you wrote, as the between-games box does.
+- Reports: a team filter left over from another format is cleared before the battles are counted, not after.
+- Options: the backup row says what it leaves out (saved replays and the sign-in).
+
 ## 0.86.0
 
 - Study and Train: a priority move that can't reach a foe says so on its chip. The chip for that foe reads "blocked", in the grey of "immune". The move is not disabled and can still be picked. Event shows nothing, as the game itself shows nothing.

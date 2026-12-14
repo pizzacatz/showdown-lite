@@ -201,7 +201,7 @@ final class OptionsPage {
     /** The app's version, what changed, updates, and the usage data behind the "Most used" lists. */
     void versionFooter() {
         act.sectionHeader("Your data");
-        act.addOpt(act.optionRow("Back up everything to a file (teams, notes, history, game plans and options)", "›", null, v -> fullBackup()));
+        act.addOpt(act.optionRow("Back up app data to a file (teams, notes, history, game plans and options; not saved replays or the sign-in)", "›", null, v -> fullBackup()));
         act.addOpt(act.optionRow("Restore everything from a backup file", "›", null, v -> fullRestore()));
         act.sectionHeader("About");
         View about = act.optionRow("Showdown Lite", act.appVersion(), null, null);

@@ -44,6 +44,12 @@ final class BattleCalc {
         try { return Calc.moveType(calcAtk, Login.toId(moveId), d, Calc.field(host.battle, host.battle.foe())); } catch (RuntimeException e) { return d.type; }
     }
 
+    /** A move's power as it is now, whatever the target (Calc.power): the button shows this, as the estimate uses it. */
+    int shownPower(String moveId, Dex.Move d) {
+        if (calcAtk == null || host.battle == null || d.cat == '-') return d.bp;
+        try { return Calc.power(calcAtk, Login.toId(moveId), d, Calc.field(host.battle, host.battle.foe())); } catch (RuntimeException e) { return d.bp; }
+    }
+
     void prepareCalc(int slot, JSONObject self, String gimmickCmd, String teraType) {
         calcAtk = null;
         calcFoes = new Calc.Poke[0];

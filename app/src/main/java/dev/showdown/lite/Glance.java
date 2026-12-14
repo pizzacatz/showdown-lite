@@ -48,6 +48,17 @@ final class Glance {
         return worst;
     }
 
+    /**
+     * Reports' "Toughest" order: the same measure as toughest(), so the list opens with the Pokémon the
+     * summary named. Lowest win rate when brought first, among those brought at least MIN times.
+     */
+    static List<Ledger.Mon> toughestOrder(List<Ledger.Mon> foes) {
+        List<Ledger.Mon> out = new java.util.ArrayList<>();
+        for (Ledger.Mon m : foes) if (m.brought.n >= MIN) out.add(m);
+        out.sort((x, y) -> x.brought.pct() != y.brought.pct() ? x.brought.pct() - y.brought.pct() : y.brought.n - x.brought.n);
+        return out;
+    }
+
     /** Your graded calls since a time, Study's left out as on the scorecard: {right, graded}. */
     static int[] calls(List<String[]> rows, long since) {
         int right = 0, n = 0;

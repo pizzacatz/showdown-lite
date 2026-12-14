@@ -414,6 +414,16 @@ final class Calc {
     }
 
     /**
+     * A move's power as this Pokémon uses it now, where that doesn't depend on the target: Weather Ball in
+     * weather and Terrain Pulse on terrain are 100. The move button and the estimate both read it from here.
+     */
+    static int power(Poke a, String moveId, Dex.Move m, Field f) {
+        if (moveId.equals("weatherball") && !f.weather.isEmpty()) return 100;
+        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f)) return 100;
+        return m.bp;
+    }
+
+    /**
      * The type a move really has when this Pokémon uses it now: Tera Blast, Weather Ball and Terrain Pulse
      * change with the battle; Pixilate and its kind turn Normal moves into their own type, Normalize turns
      * everything Normal, and Liquid Voice turns sound moves Water. Also what the move button shows.
@@ -468,8 +478,7 @@ final class Calc {
         if ((moveId.equals("terablast") || moveId.equals("terastarstorm")) && a.tera != null
                 && boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
         if (moveId.equals("photongeyser") && boosted(a.stats[1], a.boost("atk")) > boosted(a.stats[3], a.boost("spa"))) cat = 'P';
-        if (moveId.equals("weatherball") && !f.weather.isEmpty()) bp = 100;
-        if (moveId.equals("terrainpulse") && !f.terrain.isEmpty() && grounded(a, f)) bp = 100;
+        bp = power(a, moveId, m, f);
         boolean[] ateOut = new boolean[1];
         type = moveType(a, moveId, m, f, ateOut);
         boolean ate = ateOut[0];

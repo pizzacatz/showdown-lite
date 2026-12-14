@@ -375,7 +375,7 @@ final class HistoryPages {
         }
         final List<History.E> rowList = rows;
         final int[] origAt = orig;
-        int shown = Math.min(rowList.size(), Glance.LISTED);
+        int shown = rowList.size(); // search looks through every battle; only the cards drawn are limited (Glance.LISTED)
         LinearLayout rowsBox = new LinearLayout(act);
         rowsBox.setOrientation(LinearLayout.VERTICAL);
         act.homeCol.addView(rowsBox, Views.full(-1, 0));
@@ -457,15 +457,19 @@ final class HistoryPages {
             return true;
         };
         int[] next = {0}; // the first battle not yet looked at for a card
+        int[] drawn = {0};
         Runnable more = () -> {
-            for (int added = 0; next[0] < shown && added < 6; ) {
+            for (int added = 0; next[0] < shown && added < 6 && drawn[0] < Glance.LISTED; ) {
                 int i = next[0]++;
                 if (!match.test(i)) continue;
                 if (rowView[i] == null) rowView[i] = makeRow.apply(i);
                 rowsBox.addView(rowView[i], Views.full(-1, 10));
                 added++;
+                drawn[0]++;
             }
         };
+        TextView capNote = Emerald.dim(act, "", 13);
+        capNote.setSingleLine(false);
         Runnable filter = () -> {
             words[0] = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
             int n = 0;
@@ -473,11 +477,14 @@ final class HistoryPages {
             hCount.setText(n == shown ? shown + (shown == 1 ? " battle" : " battles") : n + " of " + shown + " battles");
             rowsBox.removeAllViews();
             next[0] = 0;
+            drawn[0] = 0;
             more.run();
+            capNote.setVisibility(n > Glance.LISTED ? View.VISIBLE : View.GONE);
+            capNote.setText("Showing the newest " + Glance.LISTED + " of " + n + ". Search to find older battles.");
         };
         // More cards as the list is scrolled, kept three screens ahead of the bottom edge.
         act.onHomeScroll = () -> {
-            if (next[0] < shown && rowsBox.getBottom() - act.homeScroll.getScrollY() - act.homeScroll.getHeight() < 3 * act.homeScroll.getHeight()) more.run();
+            if (next[0] < shown && drawn[0] < Glance.LISTED && rowsBox.getBottom() - act.homeScroll.getScrollY() - act.homeScroll.getHeight() < 3 * act.homeScroll.getHeight()) more.run();
         };
         Runnable[] drawChips = new Runnable[1];
         drawChips[0] = () -> {
@@ -497,7 +504,7 @@ final class HistoryPages {
             @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
         });
         filter.run();
-        if (rowList.size() > shown) act.homeCol.addView(Emerald.dim(act, "Showing the newest " + shown + " of " + rowList.size() + (reviewing ? " to review." : "."), 13), Views.full(-1, 8));
+        act.homeCol.addView(capNote, Views.full(-1, 8));
         LinearLayout files = act.groupCard();
         act.addRow(files, act.listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> act.go(MainActivity.M_REPLAYS)));
         act.addWin(files, 16);

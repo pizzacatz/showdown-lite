@@ -66,4 +66,17 @@ public class CalcPriorityTest {
         assertEquals(0, Calc.priority(poke("", "Grass", "Flying"), "grassyglide", GLIDE, field("grassy"))); // not grounded
         assertEquals(0, Calc.priority(poke("", "Grass"), "grassyglide", GLIDE, none));
     }
+
+    /** The power the move button shows is the power the estimate uses. */
+    @Test public void weatherBallAndTerrainPulseDoubleWhereTheyShould() {
+        Dex.Move ball = move("Normal", 'S', 0), pulse = move("Normal", 'S', 0);
+        ball.bp = 50; pulse.bp = 50;
+        Calc.Field sun = field(""), clear = field(""), grassy = field("grassy");
+        sun.weather = "sun";
+        assertEquals(100, Calc.power(GROUNDED, "weatherball", ball, sun));
+        assertEquals(50, Calc.power(GROUNDED, "weatherball", ball, clear));
+        assertEquals(100, Calc.power(GROUNDED, "terrainpulse", pulse, grassy));
+        assertEquals(50, Calc.power(FLYER, "terrainpulse", pulse, grassy)); // not on the ground: the terrain does nothing for it
+        assertEquals(40, Calc.power(GROUNDED, "surf", SURF, sun));
+    }
 }

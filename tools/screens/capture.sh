@@ -76,7 +76,11 @@ nodes() {  # one line per text on screen: text|left|top|right|bottom
 }
 tap_line() { IFS='|' read -r _ a b c d <<<"$1"; adb shell input tap $(((a + c) / 2)) $(((b + d) / 2)); sleep "${PAUSE:-1.3}"; }
 tap() {      # tap "Exact text" [which]   which: first (default) or last match on screen
-  local l; l=$(nodes | awk -F'|' -v t="$1" '$1==t' | { [ "${2:-first}" = last ] && tail -1 || head -1; })
+  local l=""   # reading the screen fails now and then while the scene is moving: look again before giving up
+  for _ in 1 2 3 4; do
+    l=$(nodes | awk -F'|' -v t="$1" '$1==t' | { [ "${2:-first}" = last ] && tail -1 || head -1; })
+    [ -n "$l" ] && break; sleep 1
+  done
   [ -n "$l" ] || { echo "capture: no \"$1\" on screen" >&2; return 1; }
   tap_line "$l"
 }

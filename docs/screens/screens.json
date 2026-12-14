@@ -1,5 +1,5 @@
 {
- "app_version": "0.85.0",
+ "app_version": "0.86.1",
  "device": "Android emulator, 945 x 1943 px, default text size, dark theme unless a screen says light",
  "data": "tools/screens/gen_fixtures.py (seeded, invented) and tools/screens/fixtures/battle.json (one recorded battle)",
  "regenerate": "tools/screens/capture.sh",
