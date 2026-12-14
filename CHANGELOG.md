@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.9
+
+- With the phone's text size turned up, four labels were cut off or ran into each other. They now shrink to fit instead: the Reports tabs, the format names on the Battle tab, the move names on the move buttons and the matchup chips under them. Nothing changes at the normal text size.
+
 ## 0.82.8
 
 - Fixed: a battle that ended while the app was reconnecting could say "You lost" on a battle you won (the history had it right). The result screen went by the name the app was signed in under at that instant, which is a guest name for a moment after a reconnect; it now goes by your side of the battle.

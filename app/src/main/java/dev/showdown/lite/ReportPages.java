@@ -606,6 +606,8 @@ final class ReportPages {
             tt.setGravity(Gravity.CENTER);
             tt.setSingleLine(true);
             tb.addView(tt, new LinearLayout.LayoutParams(-1, 0, 1));
+            if (act.getResources().getConfiguration().fontScale > 1.01f) tt.setPadding(dp(5), 0, dp(5), 0); // large text: the shrunk names keep a gap between them
+            Views.fitLine(tt, 0);
             View bar = new View(act);
             bar.setBackgroundColor(on ? tabInk : Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
             tb.addView(bar, new LinearLayout.LayoutParams(-1, on ? dp(2) : Math.max(1, dp(1) / 2)));

@@ -884,6 +884,7 @@ final class BattleControls {
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
+        Views.fitLine(n, 18); // the button keeps its size, so with large text the name shrinks instead of being cut
         if (mv.has("maxpp")) {
             TextView pp = Views.text(host, mv.optInt("pp") + "/" + mv.optInt("maxpp"), 11, 0xCCFFFFFF, false);
             pp.setContentDescription(mv.optInt("pp") + " of " + mv.optInt("maxpp") + " PP");
@@ -913,6 +914,7 @@ final class BattleControls {
                 LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                 cl.topMargin = dp(1.5f);
                 b.addView(ev, cl);
+                Views.fitLine(ev, 16);
             }
         }
 

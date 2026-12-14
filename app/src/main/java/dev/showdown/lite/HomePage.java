@@ -158,6 +158,7 @@ final class HomePage {
         TextView ttl = Emerald.title(act, on ? "Cancel search" : Formats.name(id), 17);
         if (dk) ttl.setTextColor(Emerald.ON_FILL);
         left.addView(ttl, Views.full(-1, 0));
+        Views.fitLine(ttl, 20);
         String sub = on ? Formats.name(id) + " · searching"
                 : challengeOnly ? "Challenge only"
                 : team == null && needsTeam ? "No team yet: tap to add one"

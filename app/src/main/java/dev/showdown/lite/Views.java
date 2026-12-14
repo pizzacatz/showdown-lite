@@ -144,6 +144,23 @@ final class Views {
         return t;
     }
 
+    /**
+     * For a one-line label in a box that does not grow, when the phone's text size is turned up: the text
+     * shrinks until it fits, so it is neither cut off nor ended with "…". At the normal text size this does
+     * nothing. heightDp is the label's height at the normal size (0 = leave its height alone). Call it after
+     * the label has been added to its parent.
+     */
+    static void fitLine(TextView t, int heightDp) {
+        android.content.res.Resources r = t.getResources();
+        if (r.getConfiguration().fontScale <= 1.01f) return;
+        int max = Math.max(9, Math.round(t.getTextSize() / r.getDisplayMetrics().density));
+        t.setSingleLine(false);
+        t.setMaxLines(1);
+        t.setAutoSizeTextTypeUniformWithConfiguration(8, max, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+        android.view.ViewGroup.LayoutParams lp = t.getLayoutParams();
+        if (lp != null && heightDp > 0) { lp.height = dp(heightDp); t.setLayoutParams(lp); }
+    }
+
     static TextView button(Context c, CharSequence label, int color, View.OnClickListener l) {
         TextView b = text(c, label, 17, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);
