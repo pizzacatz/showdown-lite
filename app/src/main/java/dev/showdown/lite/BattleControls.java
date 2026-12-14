@@ -102,20 +102,29 @@ final class BattleControls {
         host.refresh();
     }
 
+    /**
+     * Your name as this battle has it. The name the app is signed in under can differ for a moment (a guest
+     * name straight after a reconnect), and a result judged by that one called a win a loss.
+     */
+    private String myName() {
+        Battle b = host.battle;
+        return b != null && b.me != null && !b.mine().name.isEmpty() ? b.mine().name : host.username;
+    }
+
     void renderControls() {
         host.controls.removeAllViews();
         JSONObject req = host.battle.request;
         if (host.opt("turnSummary", false) && host.mode() != Train.EVENT) turnSummary();
         host.trainCalls.callResults();
         if (host.battle.ended) {
-            String w = host.battle.winner == null ? "Tie!" : (host.battle.winner.equals(host.username) ? "You won!" : host.battle.winner + " won.");
+            String w = host.battle.winner == null ? "Tie!" : (host.battle.winner.equals(myName()) ? "You won!" : host.battle.winner + " won.");
             if (host.battle.isBestOf()) {
                 int[] wins = host.battle.wins();
                 boolean p1me = host.battle.mine() == host.battle.p1;
                 int mine = wins[p1me ? 0 : 1], theirs = wins[p1me ? 1 : 0];
                 String score = (host.battle.request != null ? "You " : host.battle.mine().name + " ") + mine + "–" + theirs + " " + host.battle.foe().name;
-                if (host.midSet(host.battle)) {
-                    prompt((host.battle.winner == null ? "Game " + host.battle.game + " was a tie." : host.battle.winner.equals(host.username) ? "You won game " + host.battle.game + "!" : host.battle.winner + " won game " + host.battle.game + ".")
+                if (host.serverMessages.midSet(host.battle)) {
+                    prompt((host.battle.winner == null ? "Game " + host.battle.game + " was a tie." : host.battle.winner.equals(myName()) ? "You won game " + host.battle.game + "!" : host.battle.winner + " won game " + host.battle.game + ".")
                             + "\nBest-of-" + host.battle.bestOf + " · " + score);
                     if (host.battle.request != null) renderSetControls();
                     History.E played = host.battle.request != null && host.mode() != Train.EVENT ? History.find(prefs, host.battle.room) : null;
@@ -132,18 +141,18 @@ final class BattleControls {
                     host.controls.addView(Views.button(host, "Back to menu (the next game still opens)", host.C_BTN, v -> host.leaveBattle()), Views.full(50, 8));
                     return;
                 }
-                String setWinner = host.battle.bestOfRoom != null && host.boEnded.containsKey(host.battle.bestOfRoom) ? host.boEnded.get(host.battle.bestOfRoom)
+                String setWinner = host.battle.bestOfRoom != null && host.serverMessages.boEnded.containsKey(host.battle.bestOfRoom) ? host.serverMessages.boEnded.get(host.battle.bestOfRoom)
                         : host.battle.winner == null ? "" : host.battle.winner;
                 boolean forfeited = !host.battle.seriesOver(); // decided by a forfeit, not by the games
-                w = (setWinner.isEmpty() ? "The set is tied" : Login.toId(setWinner).equals(Login.toId(host.username)) ? "You won the set" : setWinner + " won the set")
+                w = (setWinner.isEmpty() ? "The set is tied" : Login.toId(setWinner).equals(Login.toId(myName())) ? "You won the set" : setWinner + " won the set")
                         + (forfeited ? " by forfeit (" + mine + "–" + theirs + ")." : " " + Math.max(mine, theirs) + "–" + Math.min(mine, theirs) + "!");
             }
             {
                 // The result as a banner: green for a win, red for a loss, plain when watching or tied. Under it
                 // the rating change (when the server has sent it) and what was played.
                 boolean mePlaying = host.battle.request != null;
-                String won = host.battle.isBestOf() ? (host.battle.bestOfRoom != null && host.boEnded.containsKey(host.battle.bestOfRoom) ? host.boEnded.get(host.battle.bestOfRoom) : host.battle.winner) : host.battle.winner;
-                int res = won == null || won.isEmpty() || !mePlaying ? 0 : Login.toId(won).equals(Login.toId(host.username)) ? 1 : -1;
+                String won = host.battle.isBestOf() ? (host.battle.bestOfRoom != null && host.serverMessages.boEnded.containsKey(host.battle.bestOfRoom) ? host.serverMessages.boEnded.get(host.battle.bestOfRoom) : host.battle.winner) : host.battle.winner;
+                int res = won == null || won.isEmpty() || !mePlaying ? 0 : Login.toId(won).equals(Login.toId(myName())) ? 1 : -1;
                 if (!host.battle.isBestOf() && res != 0) w = res > 0 ? "You won" : "You lost";
                 LinearLayout bn = new LinearLayout(host);
                 bn.setOrientation(LinearLayout.VERTICAL);
@@ -153,7 +162,7 @@ final class BattleControls {
                 TextView bt = Views.text(host, w, 19, res > 0 ? 0xFF3FCF7A : res < 0 ? 0xFFF0655C : MainActivity.C_TEXT, true);
                 bt.setGravity(Gravity.CENTER);
                 bn.addView(bt);
-                int[] rc = mePlaying ? host.battle.ratingChange.get(Login.toId(host.username)) : null;
+                int[] rc = mePlaying ? host.battle.ratingChange.get(Login.toId(myName())) : null;
                 if (rc != null) {
                     int dlt = rc[1] - rc[0];
                     // Old rating, a drawn arrow, new rating, the change. The arrow is an icon centred on the
@@ -208,7 +217,7 @@ final class BattleControls {
                 // They asked for a rematch: answer it right here.
                 prompt(opp + " wants a rematch · " + Formats.name(theirFmt));
                 LinearLayout row = new LinearLayout(host);
-                row.addView(Views.button(host, "Accept", MainActivity.C_ACCENT, v -> { if (host.useTeamFor(theirFmt)) host.send("|/accept " + opp); }), Views.weight(1));
+                row.addView(Views.button(host, "Accept", MainActivity.C_ACCENT, v -> { if (host.matchmaking.useTeamFor(theirFmt)) host.send("|/accept " + opp); }), Views.weight(1));
                 LinearLayout.LayoutParams rp = Views.weight(1);
                 rp.leftMargin = dp(8);
                 row.addView(Views.button(host, "Decline", host.C_BTN, v -> host.send("|/reject " + opp)), rp);
@@ -218,7 +227,7 @@ final class BattleControls {
                 rematchBtn = Views.button(host, "Cancel rematch", host.C_BTN, v -> host.send("|/cancelchallenge " + opp));
             } else if (rematch && !f.isEmpty() && !opp.isEmpty()) {
                 rematchBtn = Views.button(host, "Rematch", ff == null || ff.searchable() ? host.C_BTN : MainActivity.C_ACCENT, v -> {
-                    if (!host.useTeamFor(f)) return;
+                    if (!host.matchmaking.useTeamFor(f)) return;
                     host.lastFormat = f;
                     host.send("|/challenge " + opp + ", " + f);
                 });
@@ -250,7 +259,7 @@ final class BattleControls {
             }
             // Two rows of two: Play again and Rematch, then Back to menu and Add friend.
             View again = !f.isEmpty() && (ff == null || ff.searchable())
-                    ? Views.button(host, "Play again", MainActivity.C_ACCENT, v -> { host.leaveBattle(); host.search(f); }) : null;
+                    ? Views.button(host, "Play again", MainActivity.C_ACCENT, v -> { host.leaveBattle(); host.matchmaking.search(f); }) : null;
             if (again != null) again.setContentDescription("Play again, " + Formats.name(f));
             View back = Views.button(host, "Back to menu", host.C_BTN, v -> host.leaveBattle());
             host.battleSheets.endRow(again, rematchBtn, 48);
@@ -776,10 +785,10 @@ final class BattleControls {
     void renderSetControls() {
         Battle b = host.battle;
         int next = b.game + 1;
-        boolean thisSet = b.bestOfRoom != null && b.bestOfRoom.equals(host.boRoom);
-        if (thisSet && host.boReadySent) prompt("Ready. Waiting for " + b.foe().name + "…");
-        else if (thisSet && host.boReadyCmd != null)
-            host.controls.addView(Views.button(host, "I'm ready for game " + (host.boNextGame > 0 ? host.boNextGame : next), MainActivity.C_ACCENT, v -> host.confirmReady()), Views.full(60, 6));
+        boolean thisSet = b.bestOfRoom != null && b.bestOfRoom.equals(host.serverMessages.boRoom);
+        if (thisSet && host.serverMessages.boReadySent) prompt("Ready. Waiting for " + b.foe().name + "…");
+        else if (thisSet && host.serverMessages.boReadyCmd != null)
+            host.controls.addView(Views.button(host, "I'm ready for game " + (host.serverMessages.boNextGame > 0 ? host.serverMessages.boNextGame : next), MainActivity.C_ACCENT, v -> host.serverMessages.confirmReady()), Views.full(60, 6));
         else prompt("Game " + next + " starts soon…");
         if (b.bestOfRoom != null) {
             String setRoom = b.bestOfRoom;

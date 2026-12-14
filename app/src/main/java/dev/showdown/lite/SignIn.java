@@ -1,0 +1,85 @@
+package dev.showdown.lite;
+
+import android.content.SharedPreferences;
+import java.util.function.Supplier;
+
+/** Signing in: the remembered session on start, a name with or without a password, and the result. Works on MainActivity's state. */
+final class SignIn {
+    private final MainActivity host;
+    private final SharedPreferences prefs;
+
+    SignIn(MainActivity host, SharedPreferences prefs) {
+        this.host = host;
+        this.prefs = prefs;
+    }
+
+    // ================= login =================
+    /** False once a login fails or the user signs out: stop showing the remembered name. */
+    boolean rememberedOk = true;
+
+    /**
+     * The name to show: the signed-in name, or (while the automatic sign-in on startup is still under way)
+     * the name from the last session, so home looks loaded at once instead of "-----" then the name.
+     */
+    String homeName() {
+        if (host.named) return host.username;
+        String n = prefs.getString("name", null);
+        return rememberedOk && n != null && !n.isEmpty() ? n : null;
+    }
+
+    void autoLogin() {
+        String cs = host.challstr, sid = prefs.getString("sid", null), name = prefs.getString("name", null);
+        if (sid != null) login(() -> Login.resume(sid, cs), true);
+        else if (name != null && !name.isEmpty()) login(() -> Login.guestName(name, cs), true);
+    }
+
+    /** Logins on their way: asked of the login server and not yet answered, and a name sent to the game server and not yet confirmed. */
+    int loginBusy;
+    boolean trnPending;
+    long pendingSearchAt;
+
+    void login(Supplier<Login.Result> call, boolean auto) {
+        host.loginInfo.setText("Logging in…");
+        loginBusy++;
+        host.loginQ.execute(() -> {
+            Login.Result r;
+            try { r = call.get(); }
+            catch (RuntimeException e) { r = new Login.Result(); r.error = String.valueOf(e.getMessage()); }
+            final Login.Result res = r;
+            host.main.post(() -> { loginBusy = Math.max(0, loginBusy - 1); if (!host.destroyed) onLoginResult(res, auto); });
+        });
+    }
+
+    void onLoginResult(Login.Result r, boolean auto) {
+        if (r.assertion != null) {
+            trnPending = true;
+            host.send("|/trn " + r.username + ",0," + r.assertion);
+            SharedPreferences.Editor e = prefs.edit().putString("name", r.username);
+            if (r.sid != null && host.opt("staySignedIn", true)) e.putString("sid", r.sid);
+            e.apply();
+            host.loginInfo.setText("");
+            host.passIn.setText("");
+        } else if (r.needsPassword) {
+            host.loginInfo.setText("“" + r.username + "” is registered — enter its password.");
+            host.nameIn.setText(r.username);
+            host.passIn.requestFocus();
+            host.pendingSearch = null;
+        } else {
+            if (auto && prefs.contains("sid")) prefs.edit().remove("sid").apply();
+            rememberedOk = false;
+            host.loginInfo.setText("Login failed: " + r.error);
+            host.pendingSearch = null;
+        }
+        host.refresh();
+    }
+
+    void onLoginClicked() {
+        String name = host.nameIn.getText().toString().trim(), pass = host.passIn.getText().toString();
+        if (host.challstr == null) { host.toast("Still connecting…"); return; }
+        if (name.isEmpty()) { host.toast("Enter a username"); return; }
+        host.hideKeyboard();
+        String cs = host.challstr;
+        if (pass.isEmpty()) login(() -> Login.guestName(name, cs), false);
+        else login(() -> Login.password(name, pass, cs), false);
+    }
+}

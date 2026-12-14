@@ -53,7 +53,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sendQ = Executors.newSingleThreadExecutor();
-    private final ExecutorService loginQ = Executors.newSingleThreadExecutor();
+    final ExecutorService loginQ = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
     TeamPages teamPages;
     private OptionsPage optionsPage;
@@ -64,6 +64,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     BattleSheets battleSheets;
     BattleCalc battleCalc;
     BattleControls battleControls;
+    ServerMessages serverMessages;
+    SignIn signIn;
+    Matchmaking matchmaking;
 
     private WebSocket ws;
     boolean connected, named, searching, destroyed;
@@ -110,7 +113,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private ImageView overlayBack;
     private LinearLayout navBar, optGroup;
     String searchingFmt;
-    private long searchStart;
+    long searchStart;
 
     // views
     LinearLayout root, home, battleView, controls, chatRow;
@@ -121,12 +124,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     TextView sheetPill;
     boolean sheetHidden;        // the team sheet over the field was tapped away (for this battle)
     String sheetKey = "", sheetRoom = "";
-    private Scene scene; // Showdown's animated battle scene (null until warmed / if disabled)
-    private final List<String> battleRaw = new ArrayList<>(); // current battle's protocol, for replaying into the scene
+    Scene scene; // Showdown's animated battle scene (null until warmed / if disabled)
+    final List<String> battleRaw = new ArrayList<>(); // current battle's protocol, for replaying into the scene
     private ScrollView overlayScroll;
     private ImageView logBack;
-    private TextView status, topBtn, loginInfo, fieldInfo, overlayTitle;
-    private EditText nameIn, passIn, chatIn, overlaySearch;
+    TextView status, topBtn, loginInfo, fieldInfo, overlayTitle;
+    EditText nameIn, passIn, chatIn, overlaySearch;
     private Views.MonCard oppCard, myCard;
     private ImageView oppSprite, mySprite;
     private final Views.MonCard[][] dCards = new Views.MonCard[2][2]; // [0]=foe [1]=mine
@@ -136,11 +139,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     /** The compact log (Options → Compact battle log): the same battle, one line per action. */
     TextView logViewB;
     private LinearLayout logBox;
-    private CompactLog compact;
-    private RichLog richLog; // the full log's notes for the battle on screen (targets, HP left, odds…)
-    private boolean logStick = true, logTouching, resumed;
+    CompactLog compact;
+    RichLog richLog; // the full log's notes for the battle on screen (targets, HP left, odds…)
+    boolean logStick = true, logTouching, resumed;
     final java.util.Set<String> timerRooms = new java.util.HashSet<>();
-    private int lastNotifiedRqid = -1;
+    int lastNotifiedRqid = -1;
 
     @Override
     protected void onCreate(Bundle b) {
@@ -471,6 +474,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (battleSheets == null) battleSheets = new BattleSheets(this, prefs);
         if (battleCalc == null) battleCalc = new BattleCalc(this, prefs);
         if (battleControls == null) battleControls = new BattleControls(this, prefs);
+        if (serverMessages == null) serverMessages = new ServerMessages(this, prefs);
+        if (signIn == null) signIn = new SignIn(this, prefs);
+        if (matchmaking == null) matchmaking = new Matchmaking(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
         History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
         History.init(this, prefs);
@@ -533,8 +539,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** When the connection was last lost during a battle (0 = it wasn't), why, and whether the app was in the background then. */
-    private boolean relogin; // the connection was lost while logged in: getting that login back is still being tried
-    private int reloginTries, reloginRounds; // logins retried after "name taken": on this connection, and connections made for it (see |nametaken|)
+    boolean relogin; // the connection was lost while logged in: getting that login back is still being tried
+    int reloginTries, reloginRounds; // logins retried after "name taken": on this connection, and connections made for it (see |nametaken|)
     private long lostAt;
     private String lostWhy = "";
     private boolean lostHidden;
@@ -542,15 +548,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override public void onOpen() {
         main.post(() -> {
             connected = true;
-            connectedAt = System.currentTimeMillis();
-            roomsSeen.clear();
-            roomsAsked.clear();
+            serverMessages.connectedAt = System.currentTimeMillis();
+            serverMessages.roomsSeen.clear();
+            serverMessages.roomsAsked.clear();
             reconnectDelay = 1000;
             connFails = 0;
             reloginTries = 0;
             if (lostAt > 0 && battle != null && !battle.ended) {
                 // Said out loud: a lost connection costs timer time, and the other player is told you disconnected.
-                long sec = Math.max(1, Math.round((connectedAt - lostAt) / 1000.0));
+                long sec = Math.max(1, Math.round((serverMessages.connectedAt - lostAt) / 1000.0));
                 notice("Reconnected after " + sec + " s. The connection was lost" + (lostHidden ? " while the app was in the background" : "")
                         + (lostWhy.isEmpty() ? "." : " (" + lostWhy + ")."));
             }
@@ -559,7 +565,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         });
     }
 
-    @Override public void onMessage(String text) { main.post(() -> handleMessage(text)); }
+    @Override public void onMessage(String text) { main.post(() -> serverMessages.handleMessage(text)); }
 
     @Override public void onClose(String reason) {
         main.post(() -> {
@@ -582,14 +588,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         connected = false;
         challstr = null;
         named = false;
-        trnPending = false;
+        signIn.trnPending = false;
         searching = false;
         searchingFmt = null;
         refresh();
     }
 
     /** Drops a connection known to be dead and makes a new one at once, without waiting for the phone to give up on it. */
-    private void reconnectNow(String reason) {
+    void reconnectNow(String reason) {
         WebSocket old = ws;
         if (destroyed || old == null) return;
         old.close(); // closed by us: it won't call onClose
@@ -662,668 +668,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         });
     }
 
-    private void handleMessage(String data) {
-        String[] lines = data.split("\n");
-        int start = 0;
-        String room = "";
-        if (lines.length > 0 && lines[0].startsWith(">")) { room = lines[0].substring(1).trim(); start = 1; }
-        if (room.startsWith("battle-") || room.startsWith("game-")) {
-            if (lines.length > start && lines[start].startsWith("|deinit")) { roomsSeen.remove(room); roomsAsked.remove(room); } else roomsSeen.add(room);
-        }
-        if (room.startsWith("battle-")) { onBattleMessage(room, lines, start); return; }
-        if (room.startsWith("game-bestof")) { onBestOfMessage(room, lines, start); return; }
-        for (int i = start; i < lines.length; i++) onGlobal(lines[i]);
-    }
-
-    // ---- best-of sets (Bo3 formats): the parent room "game-bestof3-…" holds the set; each game is a battle room ----
-    /** The set waiting for "I'm ready" between games: its room, the command Showdown's button sends, the next game. */
-    String boRoom, boReadyCmd;
-    int boNextGame;
-    boolean boReadySent;
-    /** Sets that are over (room -> winner's name, "" = tie), e.g. after a player forfeits the whole set. */
-    final java.util.Map<String, String> boEnded = new java.util.HashMap<>();
-    private static final java.util.regex.Pattern BO_READY = java.util.regex.Pattern.compile("ready for game (\\d+)"),
-            BO_CMD = java.util.regex.Pattern.compile("name=\"send\" value=\"([^\"]+)\"");
-
-    private void onBestOfMessage(String room, String[] lines, int start) {
-        for (int i = start; i < lines.length; i++) {
-            String l = lines[i];
-            if (l.startsWith("|c|~|/uhtml controls,")) {
-                String html = l.substring(21);
-                if (html.trim().isEmpty()) { if (room.equals(boRoom)) { boReadyCmd = null; boReadySent = false; } continue; }
-                java.util.regex.Matcher g = BO_READY.matcher(html), c = BO_CMD.matcher(html);
-                boRoom = room;
-                boNextGame = g.find() ? Integer.parseInt(g.group(1)) : 0;
-                boReadySent = html.contains("disabled");
-                if (c.find()) boReadyCmd = c.group(1).replace("&#44;", ",");
-                else if (!boReadySent) boReadyCmd = null;
-            } else if (l.startsWith("|win|") || l.equals("|tie") || l.startsWith("|tie|")) {
-                boEnded.put(room, l.startsWith("|win|") ? l.substring(5) : "");
-                // Also when a player gave up the rest of the set: the games alone wouldn't say it is over.
-                String sw = boEnded.get(room);
-                History.setSetResult(prefs, room, sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(username)) ? 'W' : 'L');
-                if (room.equals(boRoom)) { boRoom = null; boReadyCmd = null; }
-            } else if (l.startsWith("|deinit")) {
-                boEnded.remove(room);
-                if (room.equals(boRoom)) { boRoom = null; boReadyCmd = null; }
-            }
-        }
-        refresh();
-    }
-
-    /** Taps Showdown's "I'm ready!" for the next game of the set. */
-    void confirmReady() {
-        if (boReadyCmd == null) return;
-        send("|" + boReadyCmd);
-        boReadySent = true;
-        refresh();
-    }
-
-    /** True while this battle is a game of a set that isn't decided yet. */
-    boolean midSet(Battle b) { return b != null && b.isBestOf() && !setOver(b); }
-
-    private boolean setOver(Battle b) { return b.seriesOver() || (b.ended && b.bestOfRoom != null && boEnded.containsKey(b.bestOfRoom)); }
-
-    /** Game rooms this connection has heard from (the server puts you in your own games), and ones already asked for. */
-    private final java.util.Set<String> roomsSeen = new java.util.HashSet<>(), roomsAsked = new java.util.HashSet<>();
-
-    /**
-     * Joins one of your games the server lists, once, and only if it hasn't put you in it itself. It does that
-     * when a game starts, so asking again was a wasted message every time the list changed: in a best-of-three
-     * those added up between games and the server began refusing messages.
-     */
-    private void joinGame(String room) {
-        if (roomsSeen.contains(room) || !roomsAsked.add(room)) return;
-        // Just connected: rejoin at once. Otherwise give the server a moment to bring the room itself.
-        boolean fresh = System.currentTimeMillis() - connectedAt < 5000;
-        if (fresh) { send("|/join " + room); return; }
-        main.postDelayed(() -> { if (!destroyed && connected && !roomsSeen.contains(room)) send("|/join " + room); }, 1200);
-    }
-
-    private long connectedAt;
-
-    private void onGlobal(String line) {
-        if (line.startsWith("|challstr|")) {
-            challstr = line.substring(10);
-            autoLogin();
-        } else if (line.startsWith("|formats|")) {
-            prefs.edit().putString("formatsRaw", line).apply();
-            Formats.parse(line);
-            refresh();
-        } else if (line.startsWith("|updateuser|")) {
-            String[] a = line.substring(12).split("\\|");
-            username = stripRank(a[0]);
-            named = a.length > 1 && a[1].equals("1");
-            if (named) { reloginRounds = 0; relogin = false; }
-            trnPending = false;
-            if (pendingSearch != null && System.currentTimeMillis() - pendingSearchAt > 60000) pendingSearch = null; // asked for too long ago to still be wanted
-            sendSceneOpts();
-            if (named && !opt("allowBots", true)) send("|/noreply /blockbots");
-            if (named && pendingSearch != null) { String f = pendingSearch; pendingSearch = null; search(f); }
-            fetchRatings();
-            if (named) queryFriends();
-            refresh();
-        } else if (line.startsWith("|updatesearch|")) {
-            try {
-                JSONObject o = new JSONObject(line.substring(14));
-                JSONArray s = o.optJSONArray("searching");
-                searching = s != null && s.length() > 0;
-                String f = searching ? s.optString(0, lastFormat) : null;
-                if (f != null && !f.equals(searchingFmt)) searchStart = System.currentTimeMillis();
-                searchingFmt = f;
-                JSONObject games = o.optJSONObject("games");
-                if (games != null) for (Iterator<String> it = games.keys(); it.hasNext(); ) {
-                    String room = it.next();
-                    if (battle == null || battle.ended) joinGame(room);
-                    else if ((room.equals(battle.room) || room.equals(battle.bestOfRoom)) && !roomsSeen.contains(room) && roomsAsked.add(room))
-                        send("|/join " + room); // back after a lost connection: into the battle at once, not when the server gets to it
-                }
-            } catch (Exception ignored) { }
-            refresh();
-        } else if (line.startsWith("|queryresponse|userdetails|")) {
-            if (Friends.onDetails(line.substring(27)) != null) {
-                if (homeMode == M_CHALLENGE) builtMode = -1;
-                refresh();
-            }
-        } else if (line.startsWith("|updatechallenges|")) {
-            try {
-                JSONObject o = new JSONObject(line.substring(18));
-                challengesFrom = o.optJSONObject("challengesFrom");
-                JSONObject to = o.optJSONObject("challengeTo");
-                challengeTo = to == null ? null : to.optString("to", null);
-                challengeToFmt = to == null ? null : to.optString("format", "");
-            } catch (Exception ignored) { }
-            if (homeMode == M_CHALLENGE) builtMode = -1;
-            refresh();
-        } else if (line.startsWith("|popup|")) {
-            String msg = Battle.stripHtml(line.substring(7).replaceFirst("^\\|html\\|", "").replace("||", "\n")).trim();
-            java.util.regex.Matcher link = java.util.regex.Pattern.compile("https?://replay\\S+").matcher(msg);
-            if (link.find()) { // uploaded replay: quietly noted in the log, no popup or clipboard
-                addLog("Replay uploaded: " + link.group(), Battle.K_MINOR);
-                return;
-            }
-            if (System.currentTimeMillis() - teamPages.teamCheckAt < 20000 && (msg.contains("valid for") || msg.contains("rejected"))) {
-                teamPages.teamCheckAt = 0;
-                new Sheet(this)
-                        .setTitle(msg.contains("rejected") ? "Team not legal" : "Team is legal")
-                        .setMessage(msg).setPositiveButton("OK", null).show();
-                return;
-            }
-            addLog(msg, Battle.K_ERR);
-            notice(msg);
-        } else if (line.startsWith("|nametaken|")) {
-            String[] a = line.substring(11).split("\\|", 2);
-            String msg = a.length > 1 ? a[1] : "Name unavailable";
-            loginInfo.setText(msg);
-            addLog(msg, Battle.K_ERR);
-            notice(msg);
-            trnPending = false;
-            if (!relogin) pendingSearch = null;
-            // After a dropped connection the server can still hold the old one for a while, and a name without
-            // a password can't be taken over from it. That left you logged out (mid-battle: out of the battle, with
-            // the timer running) until you logged in by hand. The server allows three tries at a name in two minutes on
-            // one connection, so: two more tries, spaced out, then a fresh connection (which starts the count
-            // again), a few times over.
-            if (relogin && !named && connected) { // only to get back a login this session had: never for a name typed in by hand
-                if (!msg.startsWith("You must wait") && reloginTries < 2) {
-                    main.postDelayed(() -> { if (!destroyed && connected && !named && challstr != null) autoLogin(); }, ++reloginTries == 1 ? 6000 : 12000);
-                } else if (reloginRounds++ < 5) {
-                    main.postDelayed(() -> { if (!destroyed && connected && !named) reconnectNow("logging in again"); }, 10000);
-                } else relogin = false;
-            }
-        } else if (line.startsWith("|pm|")) {
-            String[] a = line.substring(4).split("\\|", 3);
-            if (a.length == 3) onPm(stripRank(a[0]), stripRank(a[1]), a[2]);
-        } else if (line.startsWith("|raw|") || line.startsWith("|html|")) {
-            addLog(Battle.stripHtml(line.substring(line.indexOf('|', 1) + 1)), Battle.K_MINOR);
-        } else if (line.startsWith("|error|")) {
-            addLog(line.substring(7), Battle.K_ERR);
-            notice(line.substring(7));
-        }
-    }
-
-    /** Showdown prefixes user names with a one-char rank (' ' for regular users). */
-    static String stripRank(String s) {
-        if (!s.isEmpty() && " +%@*&~#^!☆★‽".indexOf(s.charAt(0)) >= 0) s = s.substring(1);
-        return s.trim();
-    }
-
-    private void onPm(String from, String to, String msg) {
-        if (msg.startsWith("/error ")) {
-            addLog(msg.substring(7), Battle.K_ERR);
-            toast(msg.substring(7));
-        } else if (msg.startsWith("/challenge")) {
-            // "/challenge fmt|…" opens a challenge between the two; a bare "/challenge" ends it (accepted,
-            // declined or cancelled), and the server may send that one either way round.
-            boolean mine = Login.toId(from).equals(Login.toId(username));
-            String other = mine ? to : from;
-            String fmt = msg.substring(10).trim().split("\\|")[0];
-            try {
-                if (challengesFrom == null) challengesFrom = new JSONObject();
-                if (fmt.isEmpty()) {
-                    for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); )
-                        if (Login.toId(it.next()).equals(Login.toId(other))) it.remove();
-                    if (challengeTo != null && Login.toId(other).equals(Login.toId(challengeTo))) challengeTo = null;
-                } else if (mine) { challengeTo = other; challengeToFmt = fmt; }
-                else challengesFrom.put(other, fmt);
-            } catch (Exception ignored) { }
-            if (homeMode == M_CHALLENGE) builtMode = -1; // the page shows pending challenges
-            refresh();
-        } else if (msg.startsWith("/raw ") || msg.startsWith("/html ") || msg.startsWith("/text ")) {
-            addLog(Battle.stripHtml(msg.substring(msg.indexOf(' ') + 1)), Battle.K_MINOR);
-        } else if (!msg.startsWith("/")) {
-            addLog("[PM] " + from + " → " + to + ": " + msg, Battle.K_CHAT);
-            if (!Login.toId(from).equals(Login.toId(username))) notice("Message from " + from + ": " + msg);
-        }
-    }
-
-    private void onBattleMessage(String room, String[] lines, int start) {
-        boolean init = false;
-        for (int i = start; i < lines.length && i < start + 3; i++) if (lines[i].startsWith("|init|")) init = true;
-        boolean deinit = lines.length > start && lines[start].startsWith("|deinit");
-        if ((battle == null || !battle.room.equals(room)) && (deinit || (!init && battle == null))) return; // a room we already left
-        // The server sends a room's whole log again when the connection was lost and made again. Feeding it on
-        // top of what is already here showed everything so far twice (at team preview: the format, twice) and
-        // counted it twice, so the battle is started over from that log instead.
-        boolean again = init && battle != null && battle.room.equals(room);
-        boolean oldEnded = again && battle.ended, oldRequest = again && battle.request != null;
-        if (battle == null || !battle.room.equals(room) || again) {
-            if (battle != null && !battle.ended && !init) return; // one battle at a time
-            if (!init && battle != null) return;
-            if (battle != null && !again) send("|/leave " + battle.room); // the finished battle (a rematch starting from its screen)
-            battle = new Battle(room);
-            battle.myName = username;
-            train = new Train();
-            calls = new ArrayList<>();
-            callsKey = "";
-            callsSent = Integer.MIN_VALUE;
-            if (!again) { leadCall.clear(); leadGraded = false; leadRoom = room; }
-            applyMode();
-            battleRaw.clear();
-            if (scene == null) warmScene();
-            if (scene != null) scene.textReset();
-            pickRqid = Integer.MIN_VALUE;
-            compact = new CompactLog();
-            richLog = new RichLog();
-            richLog.history = battleRaw;
-            battle.tap = richLog;
-            clearLog();
-            if (overlay != OV_NONE && !again) closeOverlay();
-        }
-        if (lines.length > start && lines[start].startsWith("|deinit")) {
-            battle = null;
-            if (scene != null) scene.stop();
-            refresh();
-            return;
-        }
-        final SpannableStringBuilder chunk = new SpannableStringBuilder();
-        final List<String> text = new ArrayList<>();
-        // After a reconnect it is still the same battle: no "battle found" alert, and no second record of its end.
-        boolean wasEnded = again ? oldEnded : battle.ended, hadRequest = again ? oldRequest : battle.request != null;
-        int prevRqid = battle.rqid;
-        if (richLog != null) richLog.begin(battle);
-        final int turn0 = battle.turn;
-        java.util.Map<Battle.Mon, int[][]> known0 = null;
-        if (!init) try { known0 = trainCalls.knownAll(); } catch (RuntimeException ignored) { }
-        boolean graded = false;
-        if (train != null) for (int i = start; i < lines.length; i++) graded |= train.line(lines[i]);
-        battle.feed(lines, start, (t, k) -> styleLine(chunk, t, k), text);
-        if (graded && mode() != Train.EVENT) Train.save(this, battle.formatId(), train.last, room, train.lastTurn, mode());
-        final RichLog.Note[] notes = richLog == null ? null : richLog.notes(text.size());
-        // What the training tools add to the turn that just played: kept beside the battle for its replay,
-        // and written into the log now (not in Event, which shows nothing extra while it is played).
-        List<String> noteLines = new ArrayList<>();
-        if (!init) {
-            int md = mode();
-            if (graded && md != Train.EVENT) for (Train.Call c : train.last) if (c.done()) { String t = Train.text(c); Marks.add(this, room, train.lastTurn, Marks.CALL, t); noteLines.add(t); }
-            String lead = trainCalls.gradeLead();
-            if (lead != null) { Marks.add(this, room, 1, Marks.CALL, lead); noteLines.add(lead); }
-            List<String> learned = new ArrayList<>(battle.events);
-            try { learned.addAll(trainCalls.learnedSince(known0)); } catch (RuntimeException ignored) { }
-            for (String t : learned) { Marks.add(this, room, Math.max(1, turn0), Marks.LEARN, t); if (md != Train.EVENT) noteLines.add("Learned: " + t); }
-            if (!noteLines.isEmpty() && turn0 >= 1) noteLines.add(0, "Turn " + turn0 + ", looking back:"); // they land under the next turn's heading
-        } else {
-            // The whole log was sent again (the connection came back): it is drawn afresh, so what was added to it
-            // is put back in one block. The replay has each line at its own turn.
-            int md = mode();
-            for (String[] m : Marks.load(this, room)) {
-                int t = Marks.turn(m);
-                if (m[1].equals(Marks.STAR)) noteLines.add("★ Turn " + t + " starred");
-                else if (m[1].equals(Marks.NOTE)) noteLines.add("★ Turn " + t + " note: " + m[2]);
-                else if (md != Train.EVENT) noteLines.add("Turn " + t + " · " + (m[1].equals(Marks.LEARN) ? "Learned: " : "") + m[2]);
-            }
-            if (!noteLines.isEmpty()) noteLines.add(0, "Your marks and the training notes so far:");
-        }
-        battle.events.clear();
-        final CharSequence extra = noteLines.isEmpty() ? null : trainCalls.noteText(noteLines);
-        if (extra != null) appendTo(logViewB, extra);
-        if (compact != null && !text.isEmpty()) appendTo(logViewB, compact.feed(text, battle));
-        for (int i = start; i < lines.length; i++) battleRaw.add(lines[i]); // before saving: the |win| line is in this chunk
-        afterBattleUpdate(wasEnded, hadRequest, prevRqid);
-        if (scene != null && animOn()) {
-            if (!scene.isFor(room) || again) replayScene(); // new battle, the scene came up mid-battle, or the log was sent again
-            else {
-                scene.view(battle.me);
-                scene.feed(room, lines, start, battle.me);
-            }
-        }
-        if (scene != null && !scene.failed() && !text.isEmpty()) {
-            // Showdown's own text parser (in the scene page) gives the exact Showdown log; the native
-            // lines are the fallback if the page can't run it.
-            scene.text(text, battle.me, json -> {
-                PsLog.rich = opt("richLog", true) && mode() != Train.EVENT;
-                SpannableStringBuilder ps = json == null ? null : PsLog.render(json, battle, notes);
-                SpannableStringBuilder out = ps != null ? ps : chunk;
-                if (out.length() > 0) appendLog(out);
-                if (extra != null) appendLog(extra);
-            });
-        } else { if (chunk.length() > 0) appendLog(chunk); if (extra != null) appendLog(extra); }
-        refresh();
-    }
-
-    /** Timer, notifications, alert sound and "find again" (Showdown Advance's battle options). */
-    private void afterBattleUpdate(boolean wasEnded, boolean hadRequest, int prevRqid) {
-        Battle b = battle;
-        if (b == null) return;
-        boolean player = b.request != null;
-        if (player && !b.ended && opt("timer", false) && timerRooms.add(b.room)) send(b.room + "|/timer on");
-        if (player && !hadRequest && !b.ended) {
-            // A new battle of ours just started.
-            String vs = battleControls.recordVsText(b.foe().name);
-            if (vs != null) addLog(vs, Battle.K_MINOR);
-            if (opt("alertSound", false)) Notify.sound(this);
-            if (Views.haptics && opt("startBuzz", true)) buzz(new long[]{0, 120, 90, 120}); // two short pulses: not the timer's one long or three
-            if (!resumed && opt("notify", false)) Notify.show(this, "Battle found", Formats.name(b.formatId()) + " vs " + b.foe().name);
-        } else if (player && !b.ended && b.rqid != prevRqid && !resumed && opt("notify", false)
-                && b.rqid != lastNotifiedRqid && b.request.optBoolean("wait") == false && b.turn > 0) {
-            lastNotifiedRqid = b.rqid;
-            Notify.show(this, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
-        }
-        if (b.ended && scene != null) scene.quiet(); // the music and sounds stop with the match
-        int[] rc = b.ended && player ? b.ratingChange.get(Login.toId(username)) : null;
-        if (rc != null && History.setRating(prefs, b.room, rc[0], rc[1]) && homeMode == M_HISTORY) builtMode = -1;
-        if (!wasEnded && b.ended && player) {
-            main.postDelayed(this::fetchRatings, 4000);
-            main.postDelayed(this::fetchRatings, 20000); // the ladder can take a moment: the history's Elo needs the new rating
-            if (opt("replayUpload", false)) send(b.room + "|/savereplay");
-            String replayName = opt("replaySave", false) ? ReplayFiles.fileName(b) : "";
-            if (!replayName.isEmpty()) saveReplay(b, replayName);
-            recordHistory(b, replayName);
-            if (!resumed && opt("notify", false)) Notify.show(this, "Battle over", b.winner == null ? "Tie" : shownName(b.winner) + " won");
-            if (opt("findAgain", false) && !midSet(b)) {
-                String f = b.formatId();
-                main.postDelayed(() -> { if (battle == b && !searching) search(f); }, 1500);
-            }
-        }
-    }
-
-    // ================= login =================
-    /** False once a login fails or the user signs out: stop showing the remembered name. */
-    private boolean rememberedOk = true;
-
-    /**
-     * The name to show: the signed-in name, or (while the automatic sign-in on startup is still under way)
-     * the name from the last session, so home looks loaded at once instead of "-----" then the name.
-     */
-    String homeName() {
-        if (named) return username;
-        String n = prefs.getString("name", null);
-        return rememberedOk && n != null && !n.isEmpty() ? n : null;
-    }
-
-    private void autoLogin() {
-        String cs = challstr, sid = prefs.getString("sid", null), name = prefs.getString("name", null);
-        if (sid != null) login(() -> Login.resume(sid, cs), true);
-        else if (name != null && !name.isEmpty()) login(() -> Login.guestName(name, cs), true);
-    }
-
-    /** Logins on their way: asked of the login server and not yet answered, and a name sent to the game server and not yet confirmed. */
-    private int loginBusy;
-    private boolean trnPending;
-    private long pendingSearchAt;
-
-    private void login(Supplier<Login.Result> call, boolean auto) {
-        loginInfo.setText("Logging in…");
-        loginBusy++;
-        loginQ.execute(() -> {
-            Login.Result r;
-            try { r = call.get(); }
-            catch (RuntimeException e) { r = new Login.Result(); r.error = String.valueOf(e.getMessage()); }
-            final Login.Result res = r;
-            main.post(() -> { loginBusy = Math.max(0, loginBusy - 1); if (!destroyed) onLoginResult(res, auto); });
-        });
-    }
-
-    private void onLoginResult(Login.Result r, boolean auto) {
-        if (r.assertion != null) {
-            trnPending = true;
-            send("|/trn " + r.username + ",0," + r.assertion);
-            SharedPreferences.Editor e = prefs.edit().putString("name", r.username);
-            if (r.sid != null && opt("staySignedIn", true)) e.putString("sid", r.sid);
-            e.apply();
-            loginInfo.setText("");
-            passIn.setText("");
-        } else if (r.needsPassword) {
-            loginInfo.setText("“" + r.username + "” is registered — enter its password.");
-            nameIn.setText(r.username);
-            passIn.requestFocus();
-            pendingSearch = null;
-        } else {
-            if (auto && prefs.contains("sid")) prefs.edit().remove("sid").apply();
-            rememberedOk = false;
-            loginInfo.setText("Login failed: " + r.error);
-            pendingSearch = null;
-        }
-        refresh();
-    }
-
-    private void onLoginClicked() {
-        String name = nameIn.getText().toString().trim(), pass = passIn.getText().toString();
-        if (challstr == null) { toast("Still connecting…"); return; }
-        if (name.isEmpty()) { toast("Enter a username"); return; }
-        hideKeyboard();
-        String cs = challstr;
-        if (pass.isEmpty()) login(() -> Login.guestName(name, cs), false);
-        else login(() -> Login.password(name, pass, cs), false);
-    }
-
-    // ================= actions =================
-    /** Sends /utm for a format: the team in use, or none if the format brings its own. */
-    boolean useTeamFor(String fmt) {
-        if (!Formats.needsTeam(fmt)) { send("|/utm null"); return true; }
-        Teams.T t = Teams.current(prefs);
-        List<Team.Set> sets = t == null ? new ArrayList<>() : t.sets();
-        if (sets.isEmpty()) {
-            notice(Formats.name(fmt) + " needs a team. Add one here, then tap the format again.");
-            go(M_TEAMS);
-            return false;
-        }
-        send("|/utm " + Team.toJson(sets));
-        return true;
-    }
-
-    void search(String fmt) {
-        lastFormat = fmt;
-        prefs.edit().putString("lastFormat", fmt).apply(); // Home marks it "Last played"
-        if (!named) {
-            // Reconnecting, or signing back in: one sign-in is already on its way, so wait for it instead of
-            // starting another (a second one for an account with a password fails, and several stack up).
-            boolean saved = prefs.contains("sid") || !prefs.getString("name", "").isEmpty();
-            if (loginBusy > 0 || trnPending || (challstr == null && saved)) {
-                pendingSearch = fmt;
-                pendingSearchAt = System.currentTimeMillis();
-                notice(challstr == null ? "Reconnecting. The search starts once you're signed in." : "Signing in. The search starts when that's done.");
-                return;
-            }
-            if (challstr == null) { notice("Still connecting. The dot turns green when it's ready."); return; }
-            pendingSearch = fmt;
-            pendingSearchAt = System.currentTimeMillis();
-            hideKeyboard();
-            String name = nameIn.getText().toString().trim();
-            if (name.isEmpty()) name = "Lite" + (100000 + new Random().nextInt(900000));
-            String n = name, cs = challstr;
-            login(() -> Login.guestName(n, cs), false);
-            return;
-        }
-        if (!useTeamFor(fmt)) return;
-        send("|/search " + fmt);
-        searching = true;
-        searchingFmt = fmt;
-        searchStart = System.currentTimeMillis();
-        refresh();
-    }
-
-    /** The Challenge page's format (null = your first home format) and its two text fields (kept across rebuilds). */
-    private String challFmt;
-    private EditText chalIn, friendIn;
-
-    /** Opens the Challenge page (challenge by name, and your friends), with this format picked if given. */
-    void openChallenge(String fmt) {
-        if (fmt != null) challFmt = fmt;
-        go(M_CHALLENGE);
-        queryFriends();
-    }
-
-    /** Asks the server whether each friend is online (answers arrive as |queryresponse|userdetails|). */
-    long friendsAskedAt;
-
-    void queryFriends() {
-        if (!connected) return;
-        friendsAskedAt = System.currentTimeMillis();
-        List<String> fs = Friends.all(prefs);
-        for (int i = 0; i < fs.size() && i < 50; i++) {
-            String id = Login.toId(fs.get(i));
-            main.postDelayed(() -> send("|/cmd userdetails " + id), 120L * i); // gently: the server rate-limits
-        }
-    }
-
-    private List<String> challengeFormats() {
-        List<String> fmts = Formats.home(prefs);
-        if (challFmt != null && !fmts.contains(challFmt)) fmts.add(0, challFmt);
-        if (challFmt == null || !fmts.contains(challFmt)) challFmt = fmts.isEmpty() ? null : fmts.get(0);
-        return fmts;
-    }
-
-    private void challengeUser(String user) {
-        user = user.trim();
-        if (!named) { notice("Pick a name first (Account → Sign in), then challenge."); return; }
-        if (Login.toId(user).isEmpty()) { notice("Type the name of the player to challenge."); return; }
-        if (Login.toId(user).equals(Login.toId(username))) { notice("That's you."); return; }
-        if (challFmt == null) { notice("Choose formats in Options first."); return; }
-        if (challengeTo != null) { notice("You're already challenging " + challengeTo + ". Cancel that first."); return; }
-        if (!useTeamFor(challFmt)) return;
-        lastFormat = challFmt;
-        send("|/challenge " + user + ", " + challFmt);
-        notice("Challenged " + user + " to " + Formats.name(challFmt) + ".");
-    }
-
-    /** Home → Challenge: challenge a name in a format, and your friends list with who's online. */
-    private void buildChallenge() {
-        List<String> fmts = challengeFormats();
-        List<String> friends = Friends.all(prefs);
-        pageHeader("Challenge", friends.isEmpty() ? "" : Friends.online(prefs) + " of " + friends.size() + " online");
-
-        if (chalIn == null) chalIn = field("Player's name", false);
-        if (friendIn == null) friendIn = field("Name to add", false);
-        for (EditText e : new EditText[]{chalIn, friendIn})
-            if (e.getParent() != null) ((android.view.ViewGroup) e.getParent()).removeView(e);
-
-        // ---- pending challenges ----
-        if (challengeTo != null) {
-            String who = challengeTo;
-            LinearLayout pw = Emerald.win(this);
-            pw.addView(Emerald.label(this, "Waiting"));
-            pw.addView(Emerald.value(this, who + " · " + Formats.name(challengeToFmt), 17), Views.full(-1, 4));
-            pw.addView(winButton("Cancel challenge", v -> send("|/cancelchallenge " + who)), Views.full(48, 10));
-            addWin(pw, 12);
-        }
-        if (challengesFrom != null) for (Iterator<String> it = challengesFrom.keys(); it.hasNext(); ) {
-            String who = it.next(), fmt = challengesFrom.optString(who);
-            LinearLayout iw = Emerald.win(this);
-            iw.addView(Emerald.label(this, "Challenge from"));
-            iw.addView(Emerald.value(this, who + " · " + Formats.name(fmt), 17), Views.full(-1, 4));
-            LinearLayout row = Emerald.hrow(this);
-            row.addView(fillButton("Accept", Emerald.ACCENT, v -> { if (useTeamFor(fmt)) send("|/accept " + who); }), Views.weight(1));
-            LinearLayout.LayoutParams rp = Views.weight(1);
-            rp.leftMargin = dp(8);
-            row.addView(fillButton("Decline", Emerald.BTN, v -> send("|/reject " + who)), rp);
-            iw.addView(row, Views.full(48, 10));
-            addWin(iw, 12);
-        }
-
-        // ---- challenge by name ----
-        LinearLayout cw = Emerald.win(this);
-        cw.addView(Emerald.label(this, "Player"));
-        cw.addView(chalIn, Views.full(46, 6));
-        cw.addView(Emerald.label(this, "Format"), Views.full(-1, 12));
-        if (fmts.isEmpty()) cw.addView(winButton("Choose formats in Options", v -> openFormats()), Views.full(48, 6));
-        else {
-            // One format per line, so a long name is never pushed off the edge; the chosen one is outlined.
-            int selF = Math.max(0, fmts.indexOf(challFmt));
-            for (int i = 0; i < fmts.size(); i++) {
-                int ix = i;
-                boolean on = i == selF;
-                int acc = Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT;
-                TextView t = Views.text(this, Formats.name(fmts.get(i)), 14, on ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
-                t.setGravity(Gravity.CENTER_VERTICAL);
-                t.setPadding(dp(12), 0, dp(12), 0);
-                GradientDrawable cg = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 10);
-                if (on) cg.setStroke(dp(1), acc);
-                t.setBackground(cg);
-                t.setOnClickListener(v -> { challFmt = fmts.get(ix); builtMode = -1; refresh(); });
-                cw.addView(t, Views.full(38, 6));
-            }
-        }
-        cw.addView(fillButton("Challenge", Emerald.ACCENT, v -> { hideKeyboard(); challengeUser(chalIn.getText().toString()); }), Views.full(52, 14));
-        addWin(cw, 12);
-
-        // ---- friends ----
-        LinearLayout fw = Emerald.win(this);
-        fw.addView(Emerald.label(this, friends.isEmpty() ? "Friends" : "Friends (" + friends.size() + ")"));
-        LinearLayout add = Emerald.hrow(this);
-        add.addView(friendIn, new LinearLayout.LayoutParams(0, dp(46), 1));
-        LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(-2, dp(46));
-        ap.leftMargin = dp(8);
-        TextView addB = fillButton("Add", Emerald.BTN, v -> {
-            String n = friendIn.getText().toString().trim();
-            if (Login.toId(n).isEmpty()) { notice("Type a name to add."); return; }
-            if (!Friends.add(prefs, n)) { notice(n + " is already a friend."); return; }
-            friendIn.setText("");
-            hideKeyboard();
-            if (connected) send("|/cmd userdetails " + Login.toId(n));
-            builtMode = -1;
-            refresh();
-        });
-        addB.setPadding(dp(20), 0, dp(20), 0);
-        add.addView(addB, ap);
-        fw.addView(add, Views.full(-2, 6));
-        if (friends.isEmpty()) {
-            TextView nf0 = Emerald.dim(this, "No friends yet. Add a name here, or tap Add friend after a battle.", 14);
-            nf0.setSingleLine(false);
-            fw.addView(nf0, Views.full(-1, 10));
-        } else {
-            // online first, then the rest, each in the order added
-            List<String> sorted = new ArrayList<>(friends);
-            sorted.sort((a, b) -> Integer.compare(Math.min(Friends.status(b), Friends.ONLINE), Math.min(Friends.status(a), Friends.ONLINE)));
-            for (String f : sorted) fw.addView(friendRow(f), Views.full(-1, 6));
-            fw.addView(Emerald.dim(this, "Tap a friend to challenge them in the format above. Hold to remove.", 12), Views.full(-1, 8));
-        }
-        addWin(fw, 12);
-    }
-
-    private List<String> namesOf(List<String> fmts) {
-        List<String> n = new ArrayList<>();
-        for (String f : fmts) n.add(Formats.name(f));
-        return n;
-    }
-
-    /** A filled button in the menu's colours (white text on dark fills; the light theme's own look otherwise). */
-    /** The one main action on a page: filled blue in both themes. */
-    TextView primaryButton(String label, View.OnClickListener l) {
-        TextView b = Views.text(this, label, 15, 0xFFFFFFFF, true);
-        b.setGravity(Gravity.CENTER);
-        b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, 12));
-        b.setClickable(true);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    private TextView fillButton(String label, int fill, View.OnClickListener l) {
-        TextView b = Views.text(this, label, 15, fill == Emerald.ACCENT && Emerald.dark ? Emerald.ON_FILL : Emerald.TTL, true);
-        b.setGravity(Gravity.CENTER);
-        b.setBackground(Emerald.button(fill));
-        b.setClickable(true);
-        b.setOnClickListener(l);
-        return b;
-    }
-
-    private View friendRow(String name) {
-        int st = Friends.status(name);
-        LinearLayout r = Emerald.hrow(this);
-        r.setBackground(Emerald.rowRipple());
-        r.setPadding(dp(4), dp(8), dp(4), dp(8));
-        View dot = st >= Friends.ONLINE ? Emerald.dot(this, Emerald.DOT_GREEN, Emerald.RIM_GREEN) : Emerald.dot(this, Emerald.DOT_GRAY, Emerald.RIM_GRAY);
-        LinearLayout.LayoutParams dp1 = new LinearLayout.LayoutParams(dp(12), dp(12));
-        dp1.rightMargin = dp(12);
-        r.addView(dot, dp1);
-        r.addView(Emerald.title(this, name, 16), textWeight());
-        String what = st == Friends.BATTLING ? "In a battle" : st == Friends.ONLINE ? "Online" : st == Friends.OFFLINE ? "Offline" : connected ? "Checking…" : "";
-        r.addView(Emerald.dim(this, what, 13));
-        r.setClickable(true);
-        r.setOnClickListener(v -> {
-            if (st == Friends.OFFLINE) { notice(name + " is offline."); return; }
-            challengeUser(name);
-        });
-        r.setOnLongClickListener(v -> {
-            new Sheet(this)
-                    .setMessage("Remove " + name + " from your friends?")
-                    .setPositiveButton("Remove", (d, w) -> { Friends.remove(prefs, name); builtMode = -1; refresh(); })
-                    .setNegativeButton("Cancel", null).show();
-            return true;
-        });
-        return r;
-    }
-
     /** A tap on a Pokémon's name in the log: the details a long press on the scene gives, or a short sheet without a scene. */
     private void logMonTip(String side, String name, float x, float y) {
         if (battle == null) return;
@@ -1374,7 +718,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     void leaveBattle() {
         if (battle != null) send("|/leave " + battle.room);
-        if (battle != null && battle.bestOfRoom != null && setOver(battle)) send("|/leave " + battle.bestOfRoom);
+        if (battle != null && battle.bestOfRoom != null && serverMessages.setOver(battle)) send("|/leave " + battle.bestOfRoom);
         battle = null;
         homeMode = M_HOME;
         if (scene != null) scene.stop();
@@ -1403,7 +747,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         chatIn.setText("");
     }
 
-    private void hideKeyboard() {
+    void hideKeyboard() {
         View f = getCurrentFocus();
         if (f != null) {
             ((android.view.inputmethod.InputMethodManager) getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(f.getWindowToken(), 0);
@@ -1411,7 +755,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    private void toast(String s) {
+    void toast(String s) {
         if (battle == null) notice(s); else Toast.makeText(this, s, Toast.LENGTH_SHORT).show();
     }
 
@@ -1429,7 +773,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Writes the finished battle as a Showdown replay file (off the main thread). */
-    private void saveReplay(Battle b, String name) {
+    void saveReplay(Battle b, String name) {
         String html = ReplayFiles.html(b, new ArrayList<>(battleRaw));
         new Thread(() -> {
             String err = null; // saved quietly; only a failure is worth a message
@@ -1476,7 +820,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    private void fetchRatings() {
+    void fetchRatings() {
         if (!named || !DEFAULT_SERVER.equals(prefs.getString("server", DEFAULT_SERVER))) return;
         String me = Login.toId(username);
         Ratings.fetch(me, () -> {
@@ -1486,7 +830,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Adds the battle that just ended to the match history (Account → Match history). */
-    private void recordHistory(Battle b, String replayName) {
+    void recordHistory(Battle b, String replayName) {
         History.E e = new History.E();
         e.time = System.currentTimeMillis();
         e.room = b.room;
@@ -1517,9 +861,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (b.isBestOf() && b.bestOfRoom != null) {
             e.set = b.bestOfRoom;
             e.game = b.game;
-            if (setOver(b)) {
+            if (serverMessages.setOver(b)) {
                 String sw;
-                if (boEnded.containsKey(b.bestOfRoom)) sw = boEnded.get(b.bestOfRoom);
+                if (serverMessages.boEnded.containsKey(b.bestOfRoom)) sw = serverMessages.boEnded.get(b.bestOfRoom);
                 else { int[] w = b.wins(); sw = w[0] == w[1] ? "" : w[0] > w[1] ? b.p1.name : b.p2.name; }
                 e.setWon = sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(username)) ? 'W' : 'L';
             }
@@ -1534,7 +878,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String room = b.room;
         new Thread(() -> Ledger.putMoves(this, room, sc, me), "ledger-moves").start();
         Ratings.R r = named ? Ratings.get(Login.toId(username), e.format) : null;
-        if (named && (b.rated || (b.isBestOf() && setOver(b)))) e.gamesBefore = r == null ? 0 : r.w + r.l;
+        if (named && (b.rated || (b.isBestOf() && serverMessages.setOver(b)))) e.gamesBefore = r == null ? 0 : r.w + r.l;
         History.add(prefs, e);
     }
 
@@ -2015,7 +1359,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         refresh();
     }
 
-    private void closeOverlay() {
+    void closeOverlay() {
         if (overlay == OV_PICK) { hideKeyboard(); openFormats(); return; } // Done/back: up to Options
         overlay = OV_NONE;
         logStick = true;
@@ -2224,6 +1568,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private TextView formatRow(String label, boolean selected, View.OnClickListener l) {
         TextView b = winButton(label, l);
         if (selected) b.setTextColor(Emerald.VAL);
+        return b;
+    }
+
+    /** The one main action on a page: filled blue in both themes. */
+    TextView primaryButton(String label, View.OnClickListener l) {
+        TextView b = Views.text(this, label, 15, 0xFFFFFFFF, true);
+        b.setGravity(Gravity.CENTER);
+        b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, 12));
+        b.setClickable(true);
+        b.setOnClickListener(l);
         return b;
     }
 
@@ -2458,7 +1812,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 case M_CARD: buildCard(); break;
                 case M_REPLAYS: historyPages.buildReplays(); break;
                 case M_HISTORY: historyPages.buildHistory(); break;
-                case M_CHALLENGE: buildChallenge(); break;
+                case M_CHALLENGE: matchmaking.buildChallenge(); break;
                 case M_MORE: buildMore(); break;
                 case M_REPORTS: reportPages.buildReports(); break;
                 case M_PLANS: reportPages.buildPlans(); break;
@@ -2716,7 +2070,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             TextView change = winButton("Change name", v -> {
                 prefs.edit().remove("sid").apply();
                 named = false;
-                rememberedOk = false;
+                signIn.rememberedOk = false;
                 refresh();
             });
             w.addView(change, Views.full(50, 14));
@@ -2748,7 +2102,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             w.addView(passIn, Views.full(46, 6));
             w.addView(Emerald.dim(this, "Leave it empty for a name that isn't registered.", 12.5f), Views.full(-1, 6));
             w.addView(loginInfo, Views.full(-1, 8));
-            w.addView(primaryButton("Sign in", v -> onLoginClicked()), Views.full(48, 10));
+            w.addView(primaryButton("Sign in", v -> signIn.onLoginClicked()), Views.full(48, 10));
         }
         addWin(w, connected ? 4 : 12);
     }
@@ -2765,7 +2119,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         pageHeader("Trainer card", "");
         LinearLayout w = Emerald.win(this);
         w.addView(Emerald.label(this, "Name"));
-        String shown = homeName();
+        String shown = signIn.homeName();
         w.addView(Emerald.value(this, shown != null ? shownName(shown) : "-----", 22), Views.full(-1, 4));
         w.addView(Emerald.label(this, "Ratings"), Views.full(-1, 16));
         String me = shown == null ? "" : Login.toId(shown);
@@ -2897,7 +2251,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ================= log =================
-    private void styleLine(SpannableStringBuilder sb, String text, int kind) {
+    void styleLine(SpannableStringBuilder sb, String text, int kind) {
         int s = sb.length();
         int f = 0;
         while (f < text.length() && (text.charAt(f) == ' ' || text.charAt(f) == '[')) f++;
@@ -2935,7 +2289,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    private void addLog(String text, int kind) {
+    void addLog(String text, int kind) {
         SpannableStringBuilder sb = new SpannableStringBuilder();
         styleLine(sb, text, kind);
         appendLog(sb);
@@ -2958,7 +2312,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
     }
 
-    private void clearLog() {
+    void clearLog() {
         if (logView != null) ((Editable) logView.getText()).clear();
         if (logViewB != null) ((Editable) logViewB.getText()).clear();
     }

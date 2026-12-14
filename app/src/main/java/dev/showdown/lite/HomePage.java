@@ -25,7 +25,7 @@ final class HomePage {
     void buildMenu() {
         List<String> fmts = Formats.home(prefs);
         Teams.T team = Teams.current(prefs);
-        String shown = act.homeName();
+        String shown = act.signIn.homeName();
         String me = shown == null ? "" : Login.toId(shown);
 
         // ---- title: your name, sized and placed like every other page's title; the connection in words at the right ----
@@ -95,16 +95,16 @@ final class HomePage {
             TextView t = Emerald.title(act, who + " challenges you · " + Formats.name(fmt), 15);
             bw.addView(t, Views.full(-1, 10));
             LinearLayout row = Emerald.hrow(act);
-            row.addView(act.winButton("Accept", v -> { if (act.useTeamFor(fmt)) act.send("|/accept " + who); }), Views.weight(1));
+            row.addView(act.winButton("Accept", v -> { if (act.matchmaking.useTeamFor(fmt)) act.send("|/accept " + who); }), Views.weight(1));
             LinearLayout.LayoutParams rp = Views.weight(1);
             rp.leftMargin = dp(8);
             row.addView(act.winButton("Decline", v -> act.send("|/reject " + who)), rp);
             bw.addView(row, Views.full(50, 6));
         }
-        if (act.battle == null && act.boReadyCmd != null) {
-            bw.addView(Emerald.title(act, "Your best-of set: game " + act.boNextGame + " is about to start", 15), Views.full(-1, 10));
-            if (act.boReadySent) bw.addView(Emerald.dim(act, "Ready. Waiting for your opponent…", 14), Views.full(-1, 4));
-            else bw.addView(act.winButton("I'm ready", v -> act.confirmReady()), Views.full(50, 6));
+        if (act.battle == null && act.serverMessages.boReadyCmd != null) {
+            bw.addView(Emerald.title(act, "Your best-of set: game " + act.serverMessages.boNextGame + " is about to start", 15), Views.full(-1, 10));
+            if (act.serverMessages.boReadySent) bw.addView(Emerald.dim(act, "Ready. Waiting for your opponent…", 14), Views.full(-1, 4));
+            else bw.addView(act.winButton("I'm ready", v -> act.serverMessages.confirmReady()), Views.full(50, 6));
         }
         if (act.challengeTo != null) {
             String who = act.challengeTo;
@@ -126,8 +126,8 @@ final class HomePage {
         for (int fi = 0; fi < fmts.size(); fi++) act.addWin(formatButton(fmts.get(fi), team, me, fi == hl), 8);
 
         int nf = Friends.all(prefs).size(), on = Friends.online(prefs);
-        if (nf > 0 && System.currentTimeMillis() - act.friendsAskedAt > 60_000) act.main.post(act::queryFriends); // keep "N online" fresh
-        LinearLayout ch = act.listRow("Challenge a player", nf == 0 ? "Friends or by name" : on > 0 ? on + " online" : nf + (nf == 1 ? " friend" : " friends"), "", v -> act.openChallenge(null));
+        if (nf > 0 && System.currentTimeMillis() - act.matchmaking.friendsAskedAt > 60_000) act.main.post(act.matchmaking::queryFriends); // keep "N online" fresh
+        LinearLayout ch = act.listRow("Challenge a player", nf == 0 ? "Friends or by name" : on > 0 ? on + " online" : nf + (nf == 1 ? " friend" : " friends"), "", v -> act.matchmaking.openChallenge(null));
         ch.setBackground(Emerald.button(Emerald.WIN)); // it opens a page; the lighter buttons above start a search
         act.addWin(ch, 12);
     }
@@ -193,11 +193,11 @@ final class HomePage {
                 act.searching = false;
                 act.searchingFmt = null;
                 act.refresh();
-            } else if (challengeOnly) act.openChallenge(id);
+            } else if (challengeOnly) act.matchmaking.openChallenge(id);
             else if (!act.connected) act.notice("Offline. Reconnecting; try again in a moment.");
             else {
                 if (act.searching) act.send("|/cancelsearch");
-                act.search(id);
+                act.matchmaking.search(id);
             }
         });
         return b;

@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.8
+
+- Fixed: a battle that ended while the app was reconnecting could say "You lost" on a battle you won (the history had it right). The result screen went by the name the app was signed in under at that instant, which is a guest name for a moment after a reconnect; it now goes by your side of the battle.
+- Nothing else changes on screen. The last large part moved out of the main file: what the server sends (`ServerMessages`), signing in (`SignIn`) and finding a battle (`Matchmaking`). `MainActivity` is down from 8,717 lines to about 2,300.
+- 12 more tests, 63 in all: team fingerprints, what changed between two versions of a team, forms counted as one Pokémon, the moves read from a log, and the saved replay file.
+
 ## 0.82.7
 
 - Replays: the turn slider and the speed slider now have spoken names for screen readers.
