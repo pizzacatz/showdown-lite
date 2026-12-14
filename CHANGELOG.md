@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.2
+
+- Nothing changes on screen. The Teams tab, the team chooser and the team editor moved out of the main screen's code into their own file (`TeamPages`), the first step of splitting that file up as the audit recommends. `MainActivity` is about 950 lines shorter.
+
 ## 0.82.1
 
 More from the code audit. Nothing looks different.

@@ -51,13 +51,14 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private static final int C_BG = 0xFF0F1115, C_PANEL = 0xFF161A21, C_ACCENT = 0xFF3D7BF0, C_TEXT = 0xFFE6E9EE,
             C_DIM = 0xFF9AA3AE, C_RED = 0xFFD9443F, C_BTN = 0xFF262C36, C_GREEN = 0xFF2E9E5B;
 
-    private final Handler main = new Handler(Looper.getMainLooper());
+    final Handler main = new Handler(Looper.getMainLooper());
     private final ExecutorService sendQ = Executors.newSingleThreadExecutor();
     private final ExecutorService loginQ = Executors.newSingleThreadExecutor();
     private SharedPreferences prefs;
+    private TeamPages teamPages;
 
     private WebSocket ws;
-    private boolean connected, named, searching, destroyed;
+    boolean connected, named, searching, destroyed;
     private String challstr, username = "", pendingSearch;
     private int reconnectDelay = 1000;
     private Battle battle;
@@ -80,16 +81,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private boolean doublesOnly = true;
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
-    private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9, M_MORE = 10, M_REPORTS = 11, M_PLANS = 12, M_PLAN = 13;
-    private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45, REQ_FULL_BACKUP = 46, REQ_FULL_RESTORE = 47;
-    private int homeMode = M_HOME, builtMode = -1;
+    static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9, M_MORE = 10, M_REPORTS = 11, M_PLANS = 12, M_PLAN = 13;
+    static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45, REQ_FULL_BACKUP = 46, REQ_FULL_RESTORE = 47;
+    int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
     private int builtConn;
-    private LinearLayout homeCol, topBar, editIcons;
+    LinearLayout homeCol, topBar, editIcons;
     /** The editors' app bar (as in ChampsDex): pinned above the page, so Save is always in reach. */
-    private LinearLayout pinBar;
-    private LinearLayout footBar; // a page's floating action bar at the bottom (Teams)
-    private ScrollView homeScroll;
+    LinearLayout pinBar;
+    LinearLayout footBar; // a page's floating action bar at the bottom (Teams)
+    ScrollView homeScroll;
     private Runnable onHomeScroll; // set by a page that adds to itself as it is scrolled
     private TextView searchTimer;
     /** The battle timer's countdown above the move buttons (null when not shown), and the warnings already given. */
@@ -97,18 +98,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private LinearLayout logHead;
     private boolean logFull; // the log covers the battle controls ("Full log")
     private int timerWarned = Integer.MAX_VALUE, timerWarnRqid = -1;
-    private EditText teamNameIn;
     private TextView doneBtn;
     private ImageView overlayBack;
     private LinearLayout navBar, optGroup;
-    private String searchingFmt;
+    String searchingFmt;
     private long searchStart;
-    private int editIndex = -1;
-    /** Team editor state: the team's name while editing, the set open in the set editor, stats as SP or EVs. */
-    private String editName = "", editNotes = "";
-    private SetEditor setEditor;
-    private boolean editSp = true;
-    private Runnable modeUpd;
 
     // views
     private LinearLayout root, home, battleView, controls, chatRow;
@@ -124,7 +118,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private ScrollView overlayScroll;
     private ImageView logBack;
     private TextView status, topBtn, loginInfo, fieldInfo, overlayTitle;
-    private EditText nameIn, passIn, chatIn, overlaySearch, teamIn;
+    private EditText nameIn, passIn, chatIn, overlaySearch;
     private Views.MonCard oppCard, myCard;
     private ImageView oppSprite, mySprite;
     private final Views.MonCard[][] dCards = new Views.MonCard[2][2]; // [0]=foe [1]=mine
@@ -232,8 +226,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         doneBtn.setBackground(Emerald.button(Emerald.WIN));
         doneBtn.setTextColor(Emerald.TTL);
         if (overlayBack != null) overlayBack.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
-        teamIn.setTextColor(Emerald.TTL);
-        teamIn.setHintTextColor(Emerald.HINT);
+        teamPages.teamIn.setTextColor(Emerald.TTL);
+        teamPages.teamIn.setHintTextColor(Emerald.HINT);
         for (EditText e : new EditText[]{nameIn, passIn, overlaySearch}) {
             e.setBackground(Emerald.field());
             e.setTextColor(Emerald.TTL);
@@ -242,7 +236,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // A search box that sits on the page (not inside a card) needs a fill the page doesn't have.
         if (Emerald.dark) overlaySearch.setBackground(Views.round(Emerald.BTN, 10));
         int pad = dp(12);
-        teamIn.setPadding(dp(2), dp(4), dp(2), dp(4));
+        teamPages.teamIn.setPadding(dp(2), dp(4), dp(2), dp(4));
         for (EditText e : new EditText[]{nameIn, passIn, overlaySearch}) e.setPadding(pad, 0, pad, 0);
         builtMode = -1;
         refresh();
@@ -415,7 +409,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
-        if (battle == null && (homeMode == M_EDIT || homeMode == M_SET)) autosaveTeam(false); // leaving the app mid-edit
+        if (battle == null && (homeMode == M_EDIT || homeMode == M_SET)) teamPages.autosaveTeam(false); // leaving the app mid-edit
         if (scene != null) scene.onPause();
         syncService(); // still allowed to start it here, just before the app goes to the background
     }
@@ -460,6 +454,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // ================= networking =================
     private void connect() {
         if (prefs == null) prefs = getSharedPreferences("sd", MODE_PRIVATE);
+        if (teamPages == null) teamPages = new TeamPages(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
         History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
         History.init(this, prefs);
@@ -638,7 +633,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      */
     private long sendAt;
 
-    private void send(String msg) {
+    void send(String msg) {
         WebSocket w = ws;
         sendQ.execute(() -> {
             long now = System.currentTimeMillis(), wait = sendAt - now - 3 * 600;
@@ -791,8 +786,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 addLog("Replay uploaded: " + link.group(), Battle.K_MINOR);
                 return;
             }
-            if (System.currentTimeMillis() - teamCheckAt < 20000 && (msg.contains("valid for") || msg.contains("rejected"))) {
-                teamCheckAt = 0;
+            if (System.currentTimeMillis() - teamPages.teamCheckAt < 20000 && (msg.contains("valid for") || msg.contains("rejected"))) {
+                teamPages.teamCheckAt = 0;
                 new Sheet(this)
                         .setTitle(msg.contains("rejected") ? "Team not legal" : "Team is legal")
                         .setMessage(msg).setPositiveButton("OK", null).show();
@@ -1268,7 +1263,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     /** A filled button in the menu's colours (white text on dark fills; the light theme's own look otherwise). */
     /** The one main action on a page: filled blue in both themes. */
-    private TextView primaryButton(String label, View.OnClickListener l) {
+    TextView primaryButton(String label, View.OnClickListener l) {
         TextView b = Views.text(this, label, 15, 0xFFFFFFFF, true);
         b.setGravity(Gravity.CENTER);
         b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, 12));
@@ -1408,7 +1403,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private String lastNotice;
     private long lastNoticeAt;
 
-    private void notice(String s) {
+    void notice(String s) {
         if (s == null || s.trim().isEmpty()) return;
         long now = System.currentTimeMillis();
         if (s.equals(lastNotice) && now - lastNoticeAt < 4000) return;
@@ -1440,7 +1435,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onActivityResult(int req, int res, android.content.Intent data) {
         super.onActivityResult(req, res, data);
         if ((req == REQ_BACKUP || req == REQ_RESTORE) && res == RESULT_OK && data != null && data.getData() != null) {
-            if (req == REQ_BACKUP) writeBackup(data.getData()); else readBackup(data.getData());
+            if (req == REQ_BACKUP) teamPages.writeBackup(data.getData()); else teamPages.readBackup(data.getData());
             return;
         }
         if ((req == REQ_FULL_BACKUP || req == REQ_FULL_RESTORE) && res == RESULT_OK && data != null && data.getData() != null) {
@@ -1806,7 +1801,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         loginInfo = Views.text(this, "", 13, Emerald.ERR, false);
     }
 
-    private EditText field(String hint, boolean password) {
+    EditText field(String hint, boolean password) {
         EditText e = new EditText(this);
         e.setHint(hint);
         e.setHintTextColor(Emerald.HINT);
@@ -1959,22 +1954,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         });
         overlayBox.addView(overlaySearch, Views.full(44, 6));
 
-        teamIn = new EditText(this);
-        teamIn.setTextColor(Emerald.TTL);
-        teamIn.setHintTextColor(Emerald.HINT);
-        teamIn.setHint("Paste your team here (Showdown export format):\n\nIncineroar @ Sitrus Berry\nAbility: Intimidate\nLevel: 50\nTera Type: Grass\nEVs: 252 HP / 4 Atk / 252 SpD\nCareful Nature\n- Fake Out\n- Knock Off\n- Parting Shot\n- Flare Blitz\n\n…");
-        teamIn.setTextSize(13);
-        teamIn.setTypeface(Typeface.MONOSPACE);
-        teamIn.setGravity(Gravity.TOP | Gravity.START);
-        teamIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        teamIn.setHorizontallyScrolling(false);
-        teamIn.setBackground(null); // the card around it is the frame: no box inside a box
-        teamIn.setPadding(dp(2), dp(4), dp(2), dp(4));
-        teamIn.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
-            @Override public void afterTextChanged(Editable s) { if (teamInfoUpd != null) teamInfoUpd.run(); }
-        });
+        teamPages.makeInput();
 
         overlayScroll = new ScrollView(this);
         overlayList = new LinearLayout(this);
@@ -2468,7 +2448,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** A one-line window that acts as a button. */
-    private TextView winButton(String label, View.OnClickListener l) {
+    TextView winButton(String label, View.OnClickListener l) {
         TextView b = Views.text(this, label, 15, Emerald.TTL, true);
         b.setGravity(Gravity.CENTER_VERTICAL | Gravity.START);
         b.setBackground(Emerald.button(Emerald.BTN));
@@ -2481,7 +2461,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     // ================= rendering =================
-    private void refresh() {
+    void refresh() {
         syncService();
         if (root == null) return;
         if (!Views.haptics) main.post(() -> Views.applyHaptics(getWindow().getDecorView())); // after this refresh's views exist
@@ -2608,10 +2588,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     // ================= menu screens (Showdown Advance's window stack) =================
     /** Go to a menu screen with a short fade (Advance: a fade for going somewhere). */
     /** Switch menu screens instantly (no fade: it flashed black between screens). */
-    private void go(int mode) {
+    void go(int mode) {
         hideKeyboard();
         boolean editing = homeMode == M_EDIT || homeMode == M_SET;
-        if (editing && mode != M_EDIT && mode != M_SET) autosaveTeam(true);
+        if (editing && mode != M_EDIT && mode != M_SET) teamPages.autosaveTeam(true);
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);
@@ -2691,9 +2671,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             searchTimer = null;
             onHomeScroll = null;
             switch (homeMode) {
-                case M_TEAMS: buildTeams(); break;
-                case M_EDIT: buildTeamEdit(); break;
-                case M_SET: buildSetEdit(); break;
+                case M_TEAMS: teamPages.buildTeams(); break;
+                case M_EDIT: teamPages.buildTeamEdit(); break;
+                case M_SET: teamPages.buildSetEdit(); break;
                 case M_ACCOUNT: buildAccount(); break;
                 case M_CARD: buildCard(); break;
                 case M_REPLAYS: buildReplays(); break;
@@ -2812,7 +2792,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         homeCol.addView(ver, Views.full(-1, 14));
     }
 
-    private void addWin(View v, int topMarginDp) {
+    void addWin(View v, int topMarginDp) {
         homeCol.addView(v, Views.full(-1, topMarginDp));
     }
 
@@ -2912,7 +2892,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Six icon slots spread evenly across the window's width. */
-    private LinearLayout iconRow(List<Team.Set> sets, int count) {
+    LinearLayout iconRow(List<Team.Set> sets, int count) {
         LinearLayout r = Emerald.hrow(this);
         for (int i = 0; i < count; i++) {
             ImageView iv = new ImageView(this);
@@ -2971,10 +2951,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (update != null) addWin(updateWindow(), 0);
 
         // ---- team in use: the very card the Teams page shows, so it doesn't move when you switch tabs ----
-        teamRecords = History.byTeam(prefs);
+        teamPages.teamRecords = History.byTeam(prefs);
         ImageView chev = Views.chevron(this, Emerald.DIM);
         chev.setPadding(dp(4), dp(3), 0, dp(3)); // in the card's 26dp slot
-        LinearLayout tr = team != null ? teamCard(team, true, chev, false, true) : new LinearLayout(this);
+        LinearLayout tr = team != null ? teamPages.teamCard(team, true, chev, false, true) : new LinearLayout(this);
         if (team == null) {
             tr.setOrientation(LinearLayout.VERTICAL);
             tr.setBackground(Emerald.button(Emerald.WIN));
@@ -2984,7 +2964,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         tr.setClickable(true);
         tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
-        tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) go(M_TEAMS); else chooseTeam(); });
+        tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) go(M_TEAMS); else teamPages.chooseTeam(); });
         addWin(tr, update != null ? 8 : 0);
         addWin(focusCard(), 8);
 
@@ -3107,13 +3087,13 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** The page title window, with the search chip while a search is running. */
-    private void pageHeader(String title, String value) { pageHeader(title, value, null); }
+    void pageHeader(String title, String value) { pageHeader(title, value, null); }
 
     /**
      * The page title: plain text on the background, the same on every page. Pages you go into (editors,
      * Account, Replays…) pin it above the scrolling page with a back arrow; extra goes at its right end.
      */
-    private void pageHeader(String title, String value, View extra) {
+    void pageHeader(String title, String value, View extra) {
         boolean pushed = homeMode == M_EDIT || homeMode == M_SET || homeMode == M_ACCOUNT || homeMode == M_CARD
                 || homeMode == M_REPLAYS || homeMode == M_CHALLENGE || homeMode == M_PLANS || homeMode == M_PLAN;
         int ink = Emerald.dark ? Emerald.TTL : Emerald.NAVY;
@@ -3155,266 +3135,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     /** Every page's content starts at the same distance under its title. */
-    private void alignTop() {
+    void alignTop() {
         if (homeCol.getChildCount() > 0 && homeCol.getChildAt(0).getLayoutParams() instanceof LinearLayout.LayoutParams)
             ((LinearLayout.LayoutParams) homeCol.getChildAt(0).getLayoutParams()).topMargin = 0;
-    }
-
-    private java.util.Map<String, int[]> teamRecords = new java.util.HashMap<>();
-
-    /** "12–5 · 71% won" (match history, battles with this team's name). */
-    private static String teamRecordText(int[] r) {
-        int n = r[0] + r[1] + r[2];
-        return r[0] + "–" + r[1] + (r[2] > 0 ? "–" + r[2] : "") + " · " + Math.round(100f * r[0] / Math.max(1, n)) + "% won";
-    }
-
-    private void buildTeams() {
-        teamRecords = History.byTeam(prefs);
-        List<Teams.T> list = Teams.all(prefs);
-        int inUse = Teams.inUse(prefs);
-        // Back up and Restore are rare, so they live in the title's menu.
-        ImageView more = new ImageView(this);
-        more.setImageResource(R.drawable.ic_dots);
-        more.setColorFilter(Emerald.dark ? Emerald.TTL : Emerald.NAVY);
-        more.setPadding(dp(8), dp(8), dp(8), dp(8));
-        more.setBackground(Emerald.rowRipple());
-        more.setContentDescription("Back up or restore teams");
-        more.setOnClickListener(v -> {
-            new Sheet(this).setItems(new String[]{"Back up all teams to a file", "Restore teams from a file"},
-                    (d, i) -> { if (i == 0) backupTeams(); else restoreTeams(); }).show();
-        });
-        LinearLayout hx = Emerald.hrow(this);
-        hx.addView(more, new LinearLayout.LayoutParams(dp(40), dp(40)));
-        pageHeader("Teams", "", hx);
-        List<View> rows = new ArrayList<>();
-        for (int i = 0; i < list.size(); i++) {
-            Teams.T t = list.get(i);
-            int idx = i;
-            // "In use" is a status; "Use" on the others is a button.
-            boolean cur = i == inUse;
-            TextView pill = Views.text(this, cur ? "IN USE" : "USE", 11, cur ? Emerald.VAL : Emerald.DIM, true);
-            pill.setLetterSpacing(0.06f);
-            pill.setGravity(Gravity.CENTER);
-            pill.setPadding(dp(11), 0, dp(11), 0);
-            pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
-                    : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
-            // This page builds teams: a tap opens the editor. The team in use has the outline it has on Home.
-            LinearLayout w = teamCard(t, cur, pill, true, cur);
-            if (!cur) {
-                pill.setContentDescription("Use " + t.name);
-                pill.setOnClickListener(v -> { useTeam(idx); builtMode = -1; refresh(); });
-            }
-            w.setClickable(true);
-            w.setContentDescription(t.name + (cur ? ", in use" : "") + ". Tap to edit.");
-            w.setOnClickListener(v -> startEdit(idx, t.name, t.text));
-            addWin(w, 12);
-            rows.add(w);
-        }
-        // Hold a team and drag it to reorder; the one in use stays in use.
-        DragSort.attach(homeCol, homeScroll, rows, order -> {
-            List<Teams.T> l = Teams.all(prefs);
-            if (l.size() != order.length) { refresh(); return; }
-            int use = Teams.inUse(prefs);
-            List<Teams.T> out = new ArrayList<>();
-            int newUse = use;
-            for (int i = 0; i < order.length; i++) { out.add(l.get(order[i])); if (order[i] == use) newUse = i; }
-            Teams.save(prefs, out);
-            Teams.setInUse(prefs, newUse);
-            builtMode = -1;
-            refresh();
-        });
-        if (list.size() > 1) {
-            TextView hint = Views.text(this, "Hold and drag a team to reorder.", 12.5f, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            hint.setPadding(dp(4), 0, 0, 0);
-            homeCol.addView(hint, Views.full(-1, 10));
-        }
-        if (list.isEmpty()) {
-            TextView t = Views.text(this, "No teams yet. Tap New team to build one, or copy a team's Showdown text or a pokepast.es link and tap Paste.", 15, Emerald.dark ? Emerald.DIM : Emerald.NAVY, false);
-            t.setPadding(dp(4), 0, dp(4), 0);
-            homeCol.addView(t, Views.full(-1, 14));
-        }
-        // The two common actions float above the tabs: New is the main one.
-        footBar.setGravity(Gravity.END | Gravity.CENTER_VERTICAL);
-        footBar.setPadding(dp(14), dp(6), dp(14), dp(8));
-        TextView paste = winButton("Paste", v -> pasteTeam(t -> startEdit(-1, t[0], t[1])));
-        paste.setGravity(Gravity.CENTER);
-        paste.setContentDescription("Paste a team from the clipboard: Showdown text or a pokepast.es link");
-        footBar.addView(paste, new LinearLayout.LayoutParams(dp(92), dp(46)));
-        TextView nw = primaryButton("+  New team", v -> startEdit(-1, "", ""));
-        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(dp(150), dp(46));
-        np.leftMargin = dp(8);
-        footBar.addView(nw, np);
-        footBar.setVisibility(View.VISIBLE);
-    }
-
-    private void backupTeams() {
-        if (Teams.all(prefs).isEmpty()) { notice("No teams to back up yet."); return; }
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
-                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite teams " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".txt");
-        try { startActivityForResult(i, REQ_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
-    }
-
-    private void restoreTeams() {
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
-                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
-                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"text/*", "application/octet-stream"});
-        try { startActivityForResult(i, REQ_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
-    }
-
-    /**
-     * A team as a card: its name, something at the right (a pill, or a chevron), its six icons and its record.
-     * Home and the Teams page both use it, so the team in use looks and sits the same on both.
-     */
-    private LinearLayout teamCard(Teams.T t, boolean inUse, View right, boolean edit, boolean scroll) {
-        LinearLayout w = new LinearLayout(this);
-        w.setOrientation(LinearLayout.VERTICAL);
-        w.setBackground(inUse ? Emerald.selected(Emerald.WIN) : Emerald.button(Emerald.WIN));
-        w.setPadding(dp(14), dp(10), dp(10), dp(10));
-        LinearLayout top = Emerald.hrow(this);
-        TextView nm = Emerald.title(this, t.name, 16.5f);
-        if (scroll) {
-            // The team in use: a name too long for the card scrolls through it instead of being cut off.
-            nm.setEllipsize(android.text.TextUtils.TruncateAt.MARQUEE);
-            nm.setMarqueeRepeatLimit(-1);
-            nm.setHorizontalFadingEdgeEnabled(true);
-            nm.setSelected(true); // a marquee only runs on a selected view
-        }
-        top.addView(nm, textWeight());
-        if (right != null) top.addView(right, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(26)));
-        w.addView(top, Views.full(34, 0));
-        w.addView(iconRow(t.sets(), 6), Views.full(46, 2));
-        int[] rec = teamRecords.get(t.id);
-        TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games with this team yet", 12.5f);
-        if (!edit) { w.addView(rc, Views.full(-1, 4)); return w; }
-        // On the Teams page the card says where a tap leads.
-        LinearLayout bot = Emerald.hrow(this);
-        bot.addView(rc, textWeight());
-        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
-        ImageView pen = new ImageView(this);
-        pen.setImageResource(R.drawable.ic_edit);
-        pen.setColorFilter(ink);
-        bot.addView(pen, new LinearLayout.LayoutParams(dp(14), dp(14)));
-        TextView et = Views.text(this, "Edit", 12.5f, ink, true);
-        et.setPadding(dp(4), 0, dp(4), 0);
-        bot.addView(et);
-        w.addView(bot, Views.full(-1, 4));
-        return w;
-    }
-
-    /** Puts a team in use; a search that needs a team is cancelled, since it would have used the old one. */
-    private void useTeam(int idx) {
-        if (Teams.inUse(prefs) == idx) return;
-        Teams.setInUse(prefs, idx);
-        if (searching && searchingFmt != null && Formats.needsTeam(searchingFmt)) {
-            send("|/cancelsearch");
-            searching = false;
-            searchingFmt = null;
-            notice("Search cancelled: the team changed, so it would have used the old one.");
-        }
-    }
-
-    /** A ring, filled in the middle when it is the chosen one. */
-    private android.graphics.drawable.Drawable radio(boolean on) {
-        int ink = on ? (Emerald.dark ? Emerald.VAL : Emerald.NAVY) : Emerald.DIM;
-        android.graphics.drawable.GradientDrawable ring = new android.graphics.drawable.GradientDrawable();
-        ring.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        ring.setColor(0);
-        ring.setStroke(dp(2), ink);
-        if (!on) return ring;
-        android.graphics.drawable.GradientDrawable dot = new android.graphics.drawable.GradientDrawable();
-        dot.setShape(android.graphics.drawable.GradientDrawable.OVAL);
-        dot.setColor(ink);
-        android.graphics.drawable.LayerDrawable l = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{ring, dot});
-        l.setLayerInset(1, dp(6), dp(6), dp(6), dp(6));
-        return l;
-    }
-
-    /**
-     * Home's team card opens this: a sheet that only chooses. Building, pasting, backing up and
-     * reordering live on the Teams page, which the link at the bottom opens.
-     */
-    private void chooseTeam() {
-        List<Teams.T> list = Teams.all(prefs);
-        int inUse = Teams.inUse(prefs);
-        teamRecords = History.byTeam(prefs);
-        android.app.Dialog[] dlg = new android.app.Dialog[1];
-        LinearLayout col = new LinearLayout(this);
-        col.setOrientation(LinearLayout.VERTICAL);
-        for (int i = 0; i < list.size(); i++) {
-            Teams.T t = list.get(i);
-            int idx = i;
-            boolean cur = i == inUse;
-            LinearLayout row = Emerald.hrow(this);
-            row.setMinimumHeight(dp(68));
-            row.setPadding(dp(10), dp(6), dp(6), dp(6));
-            int tint = ((Emerald.dark ? Emerald.VAL : Emerald.NAVY) & 0x00FFFFFF) | 0x1C000000;
-            row.setBackground(cur ? Views.ripple(tint, 12) : Emerald.rowRipple());
-            LinearLayout left = new LinearLayout(this);
-            left.setOrientation(LinearLayout.VERTICAL);
-            LinearLayout top = Emerald.hrow(this);
-            TextView nm = Views.text(this, t.name, 15.5f, Emerald.TTL, true);
-            top.addView(nm, new LinearLayout.LayoutParams(-2, -2, 0));
-            int[] rec = teamRecords.get(t.id);
-            TextView rc = Emerald.dim(this, rec != null ? teamRecordText(rec) : "No games yet", 12);
-            rc.setSingleLine(true);
-            rc.setPadding(dp(8), 0, 0, 0);
-            top.addView(rc, new LinearLayout.LayoutParams(-2, -2, 0));
-            // A long name wraps onto a second line; it is never cut off.
-            nm.setMaxWidth(dp(190));
-            left.addView(top);
-            LinearLayout icons = Emerald.hrow(this);
-            List<Team.Set> sets = t.sets();
-            for (int k = 0; k < 6; k++) {
-                ImageView iv = new ImageView(this);
-                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-                Icons.load(iv, k < sets.size() ? sets.get(k).species : null);
-                icons.addView(iv, new LinearLayout.LayoutParams(dp(38), dp(36)));
-            }
-            left.addView(icons);
-            row.addView(left, textWeight());
-            View rd = new View(this);
-            rd.setBackground(radio(cur));
-            LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(dp(22), dp(22));
-            rp.rightMargin = dp(6);
-            row.addView(rd, rp);
-            row.setClickable(true);
-            row.setContentDescription(t.name + (cur ? ", in use" : ". Tap to use."));
-            row.setOnClickListener(v -> {
-                if (dlg[0] != null) dlg[0].dismiss();
-                if (!cur) { useTeam(idx); builtMode = -1; refresh(); }
-            });
-            col.addView(row, Views.full(-1, i == 0 ? 0 : 2));
-        }
-        ScrollView sv = new ScrollView(this);
-        sv.addView(col);
-        LinearLayout box = new LinearLayout(this);
-        box.setOrientation(LinearLayout.VERTICAL);
-        // More teams than fit scroll inside the sheet, so the link below stays on screen.
-        int maxH = getResources().getDisplayMetrics().heightPixels * 55 / 100;
-        box.addView(sv, new LinearLayout.LayoutParams(-1, list.size() * dp(70) > maxH ? maxH : -2));
-        View line = new View(this);
-        line.setBackgroundColor(Emerald.dark ? 0xFF2A313C : Emerald.DIVIDER);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
-        lp.topMargin = dp(8);
-        box.addView(line, lp);
-        int ink = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
-        LinearLayout link = Emerald.hrow(this);
-        link.setGravity(Gravity.CENTER);
-        link.setBackground(Emerald.rowRipple());
-        link.addView(Views.text(this, "Edit team", 14.5f, ink, true));
-        ImageView ch = Views.chevron(this, ink);
-        link.addView(ch, new LinearLayout.LayoutParams(dp(18), dp(18)));
-        link.setClickable(true);
-        // Straight to the editor of the team in use (the one marked in the list); the Teams tab has the rest.
-        boolean has = inUse >= 0 && inUse < list.size();
-        link.setContentDescription(has ? "Edit team: opens " + list.get(inUse).name + " in the editor" : "Edit team");
-        link.setOnClickListener(v -> {
-            if (dlg[0] != null) dlg[0].dismiss();
-            if (has) startEdit(inUse, list.get(inUse).name, list.get(inUse).text); else go(M_TEAMS);
-        });
-        box.addView(link, new LinearLayout.LayoutParams(-1, dp(48)));
-        dlg[0] = new Sheet(this).setTitle("Choose a team").setView(box).show();
     }
 
     /** A footer bar button: an icon over a short label. */
@@ -3440,249 +3163,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return b;
     }
 
-    /**
-     * The clipboard as a team: {name, text}. A pokepast.es link is downloaded first (its title becomes the
-     * name); anything else is used as Showdown text.
-     */
-    private void pasteTeam(java.util.function.Consumer<String[]> got) {
-        String c = clipboard();
-        String id = Teams.pasteId(c);
-        if (id == null) { got.accept(new String[]{"", c}); return; }
-        notice("Getting the team from pokepast.es…");
-        new Thread(() -> {
-            String[] r = null;
-            String err = null;
-            try { r = Teams.fetchPaste(id); } catch (Exception e) { err = e.getMessage(); }
-            String[] rr = r;
-            String ee = err;
-            main.post(() -> {
-                if (destroyed) return;
-                if (rr == null || rr[1].isEmpty()) { notice("Couldn't get that pokepast.es team" + (ee != null ? ": " + ee : ".")); return; }
-                got.accept(rr);
-            });
-        }, "pokepaste").start();
-    }
-
-    /**
-     * Uploads the team to pokepast.es (after asking), copies the link and opens the share sheet. The same
-     * text uploaded again reuses its link (prefs "pasteUrls": text hash -> link) instead of a new paste.
-     */
-    private void sharePaste(String name, String text) {
-        String t = text.replace("\r", "").trim();
-        if (Team.parse(t).isEmpty()) { notice("Add a Pokémon first: there's no team to share."); return; }
-        String title = name.trim().isEmpty() ? "Showdown team" : name.trim();
-        String key = Integer.toHexString((title + "\n" + t).hashCode());
-        JSONObject known;
-        try { known = new JSONObject(prefs.getString("pasteUrls", "{}")); } catch (Exception e) { known = new JSONObject(); }
-        String had = known.optString(key, "");
-        if (!had.isEmpty()) { shareLink(title, had); return; }
-        JSONObject k = known;
-        new Sheet(this)
-                .setTitle("Share on pokepast.es")
-                .setMessage("Upload “" + title + "” to pokepast.es? Anyone with the link can see the whole team. A paste can't be deleted later.")
-                .setPositiveButton("Upload", (d, w) -> {
-                    notice("Uploading to pokepast.es…");
-                    new Thread(() -> {
-                        String url = null, err = null;
-                        try { url = Teams.uploadPaste(title, t); } catch (Exception e) { err = e.getMessage(); }
-                        String u = url, ee = err;
-                        main.post(() -> {
-                            if (destroyed) return;
-                            if (u == null) { notice("Couldn't upload to pokepast.es" + (ee != null ? ": " + ee : ".")); return; }
-                            try { k.put(key, u); prefs.edit().putString("pasteUrls", k.toString()).apply(); } catch (Exception ignored) { }
-                            shareLink(title, u);
-                        });
-                    }, "pokepaste-up").start();
-                })
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    private void shareLink(String title, String url) {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("pokepaste", url));
-        notice("Link copied: " + url);
-        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain")
-                .putExtra(android.content.Intent.EXTRA_SUBJECT, title).putExtra(android.content.Intent.EXTRA_TEXT, url);
-        try { startActivity(android.content.Intent.createChooser(i, "Share team")); } catch (Exception ignored) { }
-    }
-
-    private void writeBackup(android.net.Uri uri) {
-        String text = Teams.backup(Teams.all(prefs));
-        int n = Teams.all(prefs).size();
-        new Thread(() -> {
-            String m;
-            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
-                if (o == null) throw new java.io.IOException("can't write there");
-                o.write(text.getBytes(java.nio.charset.StandardCharsets.UTF_8));
-                m = "Backed up " + n + (n == 1 ? " team." : " teams.");
-            } catch (Exception e) { m = "Couldn't save the backup: " + e.getMessage(); }
-            String mm = m;
-            main.post(() -> notice(mm));
-        }, "backup").start();
-    }
-
-    private void readBackup(android.net.Uri uri) {
-        new Thread(() -> {
-            String text = null, err = null;
-            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
-                if (in == null) throw new java.io.IOException("can't read it");
-                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                byte[] buf = new byte[8192];
-                for (int n; (n = in.read(buf)) > 0; ) { bo.write(buf, 0, n); if (bo.size() > 4_000_000) throw new java.io.IOException("too big for a team backup"); }
-                text = bo.toString("UTF-8");
-            } catch (Exception e) { err = e.getMessage(); }
-            String t = text, e2 = err;
-            main.post(() -> {
-                if (destroyed) return;
-                if (t == null) { notice("Couldn't read that file: " + e2); return; }
-                List<Teams.T> found = Teams.parseBackup(t, "Restored team");
-                List<Teams.T> have = Teams.all(prefs);
-                List<Teams.T> add = new ArrayList<>();
-                int same = 0;
-                for (Teams.T f : found) {
-                    boolean dup = false;
-                    for (Teams.T h : have) if (h.text.trim().equals(f.text.trim()) && h.name.equals(f.name)) dup = true;
-                    if (dup) same++; else add.add(f);
-                }
-                if (found.isEmpty()) { notice("No teams found in that file."); return; }
-                if (add.isEmpty()) { notice("All " + found.size() + " teams in that file are already here."); return; }
-                new Sheet(this)
-                        .setMessage("Add " + add.size() + (add.size() == 1 ? " team" : " teams") + " from this backup?"
-                                + (same > 0 ? "\n\n" + same + " already here will be skipped." : "") + "\n\nYour current teams stay as they are.")
-                        .setPositiveButton("Add", (d, x) -> {
-                            List<Teams.T> l = Teams.all(prefs);
-                            l.addAll(0, add); // restored teams go to the top, like new ones
-                            Teams.save(prefs, l); // the team in use is remembered by id, so it stays in use
-                            notice("Added " + add.size() + (add.size() == 1 ? " team." : " teams."));
-                            builtMode = -1;
-                            refresh();
-                        })
-                        .setNegativeButton("Cancel", null).show();
-            });
-        }, "restore").start();
-    }
-
-    private String clipboard() {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null && cm.hasPrimaryClip() && cm.getPrimaryClip().getItemCount() > 0) {
-            CharSequence c = cm.getPrimaryClip().getItemAt(0).coerceToText(this);
-            return c == null ? "" : c.toString();
-        }
-        return "";
-    }
-
-    private void startEdit(int idx, String name, String text) {
-        editIndex = idx;
-        editName = name;
-        List<Teams.T> all = Teams.all(prefs);
-        editNotes = idx >= 0 && idx < all.size() ? all.get(idx).notes : "";
-        teamIn.setText(text);
-        editSp = Team.looksLikeStatPoints(Team.parse(text));
-        go(M_EDIT);
-    }
-
-    /** The team page: a card per Pokémon (tap to edit it), the stats mode, and the Showdown text. */
-    private void buildTeamEdit() {
-        List<Teams.T> list = Teams.all(prefs);
-        boolean existing = editIndex >= 0 && editIndex < list.size();
-        LinearLayout extra = Emerald.hrow(this);
-        TextView more = Views.text(this, "⋮", 22, Emerald.TTL, true);
-        more.setGravity(Gravity.CENTER);
-        more.setBackground(Emerald.rowRipple());
-        more.setContentDescription("More team options");
-        more.setOnClickListener(v -> teamMenu(v, existing));
-        LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(dp(36), dp(44));
-        mp.leftMargin = dp(4);
-        extra.addView(more, mp);
-        // As VGC Dex: the team's name is the title; tap it to rename. Changes save when you leave.
-        String shownName = editName.trim().isEmpty() ? "New team" : editName.trim();
-        teamNameIn = null;
-        pageHeader(shownName, "", extra);
-        if (pinBar.getChildCount() > 0 && pinBar.getChildAt(0) instanceof LinearLayout) {
-            LinearLayout h = (LinearLayout) pinBar.getChildAt(0);
-            for (int i = 0; i < h.getChildCount(); i++) {
-                View c = h.getChildAt(i);
-                if (c instanceof TextView && shownName.contentEquals(((TextView) c).getText())) {
-                    TextView tv = (TextView) c;
-                    tv.setSingleLine();
-                    tv.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                    tv.setBackground(Emerald.rowRipple());
-                    tv.setContentDescription("Team name: " + shownName + ". Tap to rename.");
-                    tv.setOnClickListener(v -> renameTeam());
-                    break;
-                }
-            }
-        }
-        int[] rec = existing ? History.byTeam(prefs).get(list.get(editIndex).id) : null;
-        if (rec != null) homeCol.addView(Emerald.dim(this, "Record with this team: " + teamRecordText(rec), 13), Views.full(-1, 2));
-
-        // Pokémon: one card each, plus Add
-        // No window around the cards: they span the page like the cards on every other page.
-        LinearLayout mons = new LinearLayout(this);
-        mons.setOrientation(LinearLayout.VERTICAL);
-        addWin(mons, 0);
-        // Notes: your own words on the team (the plan, what it struggles with), saved with it.
-        LinearLayout nw = Emerald.win(this);
-        EditText notesIn = field("How the team plays, what to remember…", false);
-        notesIn.setSingleLine(false);
-        notesIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        notesIn.setGravity(Gravity.TOP | Gravity.START);
-        notesIn.setMinLines(3);
-        notesIn.setMaxLines(Integer.MAX_VALUE); // grows with the text, so none of it is cut off
-        notesIn.setPadding(dp(12), dp(10), dp(12), dp(10));
-        notesIn.setLineSpacing(dp(2), 1f);
-        notesIn.setText(editNotes);
-        notesIn.addTextChangedListener(new TextWatcher() {
-            @Override public void beforeTextChanged(CharSequence q, int a, int b, int c) { }
-            @Override public void onTextChanged(CharSequence q, int a, int b, int c) { }
-            @Override public void afterTextChanged(android.text.Editable q) { editNotes = q.toString(); }
-        });
-        nw.addView(notesIn, Views.full(-1, 0));
-        homeCol.addView(section("Notes", "teNotes", nw, true), Views.full(-1, 14));
-        addWin(nw, 4);
-
-        LinearLayout cov = Emerald.win(this);
-        homeCol.addView(section("Type coverage", "teCov", cov, false), Views.full(-1, 14));
-        addWin(cov, 4);
-
-        // Stat Points vs EVs is read from the text (Team.looksLikeStatPoints), with no control: Champions
-        // teams are Stat Points; a classic EV team (a stat over 32 or over 66 in all) still gets the right math.
-        modeUpd = null;
-
-        LinearLayout tw = Emerald.win(this);
-        if (teamIn.getParent() != null) ((android.view.ViewGroup) teamIn.getParent()).removeView(teamIn);
-        teamIn.setMinLines(10);
-        teamIn.setMaxLines(Integer.MAX_VALUE); // grows with the team, so the page scrolls through all of it
-        tw.addView(teamIn, Views.full(-1, 6));
-        LinearLayout row = Emerald.hrow(this);
-        row.addView(winButton("Paste", v -> pasteTeam(r -> {
-            String t = r[1];
-            editSp = Team.looksLikeStatPoints(Team.parse(t));
-            teamIn.setText(t);
-            if (!r[0].isEmpty() && editName.trim().isEmpty()) { editName = r[0]; builtMode = -1; refresh(); }
-            if (modeUpd != null) modeUpd.run();
-        })), Views.weight(1));
-        LinearLayout.LayoutParams cp = Views.weight(1);
-        cp.leftMargin = dp(10);
-        row.addView(winButton("Copy", v -> copyTeamText()), cp);
-        LinearLayout.LayoutParams cp2 = Views.weight(1);
-        cp2.leftMargin = dp(10);
-        row.addView(winButton("Clear", v -> teamIn.setText("")), cp2);
-        tw.addView(row, Views.full(50, 12));
-        homeCol.addView(section("Showdown text", "teText", tw, false), Views.full(-1, 10));
-        addWin(tw, 4);
-
-        teamInfoUpd = () -> {
-            drawMembers(mons);
-            drawCoverage(cov);
-            if (!prefs.getBoolean("teCov", false)) cov.setVisibility(View.GONE); // collapsed
-        };
-        teamInfoUpd.run();
-        // Check team, Copy, Share, Duplicate and Delete are in the app bar's ⋮ menu.
-    }
-
     /** A collapsible section header ("▸ Type coverage"); open/closed is remembered under key. */
-    private View section(String label, String key, View body, boolean def) {
+    View section(String label, String key, View body, boolean def) {
         LinearLayout h = Emerald.hrow(this);
         h.setPadding(dp(4), dp(6), dp(4), dp(6));
         h.setBackground(Emerald.rowRipple());
@@ -3694,445 +3176,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         Runnable apply = () -> {
             boolean open = prefs.getBoolean(key, def);
             arrow.setText(open ? "▾" : "▸");
-            body.setVisibility(open && (!"teCov".equals(key) || Coverage.of(Team.parse(teamIn.getText().toString())).members > 0) ? View.VISIBLE : View.GONE);
+            body.setVisibility(open && (!"teCov".equals(key) || Coverage.of(Team.parse(teamPages.teamIn.getText().toString())).members > 0) ? View.VISIBLE : View.GONE);
         };
         h.setOnClickListener(v -> { prefs.edit().putBoolean(key, !prefs.getBoolean(key, def)).apply(); apply.run(); });
         h.post(apply);
         return h;
-    }
-
-    private void renameTeam() {
-        EditText in = field("Team name", false);
-        in.setText(editName);
-        in.setSelection(in.getText().length());
-        android.widget.FrameLayout f = new android.widget.FrameLayout(this);
-        f.addView(in, new android.widget.FrameLayout.LayoutParams(-1, dp(46)));
-        new Sheet(this)
-                .setTitle("Rename team").setView(f)
-                .setPositiveButton("Rename", (d, x) -> {
-                    editName = in.getText().toString().trim();
-                    builtMode = -1;
-                    refresh();
-                })
-                .setNegativeButton("Cancel", null).show();
-        in.requestFocus();
-    }
-
-    /**
-     * Saves the team being edited when you leave the editor (no Save button). Only when something changed:
-     * an edited team keeps its place and whether it's in use; a new team goes to the top and becomes the
-     * one in use, as Save did. A team with no Pokémon isn't saved (a new one is just dropped).
-     */
-    private void autosaveTeam(boolean tell) {
-        String text = teamIn.getText().toString().trim();
-        if (Team.parse(text).isEmpty()) return;
-        List<Teams.T> list = Teams.all(prefs);
-        String name = editName.trim();
-        if (editIndex >= 0 && editIndex < list.size()) {
-            Teams.T t = list.get(editIndex);
-            if (name.isEmpty()) name = t.name;
-            if (t.text.trim().equals(text) && t.name.equals(name) && t.notes.equals(editNotes.trim())) return;
-            t.name = name;
-            t.text = text;
-            t.notes = editNotes.trim();
-            Teams.save(prefs, list);
-        } else {
-            if (name.isEmpty()) name = "Team " + (list.size() + 1);
-            Teams.T nt = new Teams.T(name, text);
-            nt.notes = editNotes.trim();
-            list.add(0, nt); // the newest team goes to the top
-            Teams.save(prefs, list);
-            Teams.setInUse(prefs, 0);
-            editIndex = 0;
-        }
-        editName = name;
-        if (tell) notice("Saved “" + name + "”.");
-    }
-
-    private void copyTeamText() {
-        android.content.ClipboardManager cm = (android.content.ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
-        if (cm != null) cm.setPrimaryClip(android.content.ClipData.newPlainText("team", teamIn.getText().toString()));
-        notice("Copied the team's Showdown text.");
-    }
-
-    /** The app bar's ⋮ menu: what used to be the buttons under the team. */
-    private void teamMenu(View anchor, boolean existing) {
-        List<String> names = new ArrayList<>(java.util.Arrays.asList("Check legality", "Copy Showdown text", "Share on pokepast.es"));
-        if (existing) { names.add("Duplicate team"); names.add("Delete team"); }
-        new Sheet(this).setItems(names.toArray(new String[0]), (d, i) -> {
-            switch (i) {
-                case 0: checkTeam(teamIn.getText().toString()); break;
-                case 1: copyTeamText(); break;
-                case 2: sharePaste(editName, teamIn.getText().toString()); break;
-                case 3: duplicateTeam(); break;
-                case 4: deleteTeam(); break;
-            }
-        }).show();
-    }
-
-    private void duplicateTeam() {
-        if (!persistTeam()) return; // the copy includes unsaved edits, and so does the original
-        List<Teams.T> l = Teams.all(prefs);
-        if (editIndex < 0 || editIndex >= l.size()) return;
-        Teams.T src = l.get(editIndex);
-        Teams.T copy = new Teams.T(src.name + " (copy)", src.text);
-        copy.notes = src.notes;
-        copy.head = src.head; // its own team from here on, starting from the version the original was last played with
-        l.add(0, copy); // the newest team goes to the top
-        Teams.save(prefs, l); // the team in use is remembered by id, so it stays in use
-        notice("Copied: now editing “" + src.name + " (copy)”.");
-        startEdit(0, src.name + " (copy)", src.text);
-        builtMode = -1;
-        refresh();
-    }
-
-    private void deleteTeam() {
-        List<Teams.T> list = Teams.all(prefs);
-        if (editIndex < 0 || editIndex >= list.size()) return;
-        new Sheet(this)
-                .setTitle("Delete team?")
-                .setMessage("“" + list.get(editIndex).name + "” will be removed.")
-                .setPositiveButton("Delete", (d, x) -> {
-                    List<Teams.T> l2 = Teams.all(prefs);
-                    if (editIndex >= 0 && editIndex < l2.size()) {
-                        int u = Teams.inUse(prefs); // read before the list gets shorter: inUse() clamps to the list's size
-                        l2.remove(editIndex);
-                        Teams.save(prefs, l2);
-                        Teams.setInUse(prefs, Teams.inUseAfterDelete(u, editIndex));
-                    }
-                    editIndex = -1;
-                    teamIn.setText(""); // nothing left for the autosave on leaving
-                    go(M_TEAMS);
-                })
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    /** Team page → Type coverage: weak / resist counts per attacking type, the main problems, and missing coverage. */
-    private void drawCoverage(LinearLayout box) {
-        box.removeAllViews();
-        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
-        Coverage.Result r = Coverage.of(sets);
-        if (r.members == 0) { box.setVisibility(View.GONE); return; }
-        box.setVisibility(View.VISIBLE);
-        // What the two numbers are, said once, in the numbers' own colours.
-        SpannableStringBuilder key = new SpannableStringBuilder("");
-        int k0 = key.length();
-        key.append("weak");
-        key.setSpan(new ForegroundColorSpan(0xFFE5484D), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        key.append(" / ");
-        k0 = key.length();
-        key.append("resist");
-        key.setSpan(new ForegroundColorSpan(0xFF2E9E4F), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-        key.append("  ·  number of your Pokémon");
-        TextView kt = Emerald.dim(this, "", 12);
-        kt.setText(key);
-        box.addView(kt);
-        for (int row = 0; row < 6; row++) {
-            LinearLayout line = Emerald.hrow(this);
-            for (int c = 0; c < 3; c++) {
-                int t = row * 3 + c;
-                LinearLayout cell = Emerald.hrow(this);
-                TextView chip = Views.text(this, Coverage.TYPES[t], 11, Color.WHITE, true);
-                chip.setGravity(Gravity.CENTER);
-                chip.setSingleLine();
-                android.graphics.drawable.GradientDrawable bg = new android.graphics.drawable.GradientDrawable();
-                bg.setColor(Views.darken(Dex.typeColor(Coverage.TYPES[t]), 0.8f));
-                bg.setCornerRadius(dp(4));
-                chip.setBackground(bg);
-                cell.addView(chip, new LinearLayout.LayoutParams(dp(58), dp(22)));
-                int wk = r.weak[t], rs = r.resist[t];
-                boolean bad = wk >= 3 || (wk >= 2 && rs == 0);
-                SpannableStringBuilder sb = new SpannableStringBuilder();
-                sb.append(String.valueOf(wk));
-                sb.setSpan(new ForegroundColorSpan(bad ? 0xFFE5484D : wk > rs ? 0xFFE0A030 : Emerald.TTL), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.append(" / ");
-                int st = sb.length();
-                sb.append(String.valueOf(rs));
-                sb.setSpan(new ForegroundColorSpan(rs > 0 ? 0xFF2E9E4F : Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
-                TextView v = Views.text(this, "", 13, Emerald.TTL, true);
-                v.setText(sb);
-                v.setPadding(dp(6), 0, 0, 0);
-                cell.addView(v);
-                if (!bad && wk <= rs) v.setAlpha(0.45f); // nothing to worry about: the numbers fade, the type stays readable
-                line.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
-            }
-            box.addView(line, Views.full(-1, 5));
-        }
-        String warn = Coverage.warnings(r);
-        if (!warn.isEmpty()) {
-            TextView w = Views.text(this, "Watch out: " + warn, 13, 0xFFE5484D, false);
-            box.addView(w, Views.full(-1, 8));
-        }
-        if (!r.anyAttack) return;
-        TextView off = Emerald.dim(this, r.noSuperEffective.isEmpty() ? "Your moves hit every type super-effectively."
-                : "No super-effective move against: " + String.join(", ", r.noSuperEffective), 13);
-        off.setSingleLine(false);
-        box.addView(off, Views.full(-1, 6));
-    }
-
-    /** Team page → Check team: the server validates the team for a format (/utm, then /vtm); its answer comes as a popup. */
-    private long teamCheckAt;
-
-    private void checkTeam(String text) {
-        List<Team.Set> sets = Team.parse(text);
-        if (sets.isEmpty()) { notice("Add a Pokémon first."); return; }
-        if (!connected) { notice("Not connected to the server yet."); return; }
-        if (searching) { notice("Cancel the search first: checking a team changes the team the search would use."); return; }
-        List<String> fmts = new ArrayList<>();
-        for (String f : Formats.home(prefs)) if (Formats.needsTeam(f)) fmts.add(f);
-        if (fmts.isEmpty()) { notice("Add a format that needs a team on the home screen (Options → Formats) first."); return; }
-        java.util.function.Consumer<String> run = f -> {
-            send("|/utm " + Team.toJson(sets));
-            send("|/vtm " + f);
-            teamCheckAt = System.currentTimeMillis();
-        };
-        if (fmts.size() == 1) { run.accept(fmts.get(0)); return; }
-        String[] names = new String[fmts.size()];
-        for (int i = 0; i < names.length; i++) names[i] = Formats.name(fmts.get(i));
-        new Sheet(this)
-                .setTitle("Check the team for")
-                .setItems(names, (d, i) -> run.accept(fmts.get(i)))
-                .setNegativeButton("Cancel", null).show();
-    }
-
-    /** The team page's Pokémon cards: icon, name, item, ability, moves and final stats; tap to edit. */
-    private void drawMembers(LinearLayout box) {
-        box.removeAllViews();
-        List<Team.Set> sets = Team.parse(teamIn.getText().toString());
-        // Text that can't be Stat Points (a stat over 32, or over 66 in all) is EVs.
-        if (editSp && !Team.looksLikeStatPoints(sets)) { editSp = false; if (modeUpd != null) modeUpd.run(); }
-        // A full team needs no count; leaving the label out keeps all six cards on one screen.
-        if (sets.size() < 6) box.addView(Emerald.label(this, "Pokémon · " + sets.size() + " of 6"));
-        List<View> cards = new ArrayList<>();
-        for (int i = 0; i < sets.size(); i++) {
-            Team.Set st = sets.get(i);
-            int idx = i;
-            // Compact card (about 88dp, so six fit on one screen): icon, name + item chip + ⋮, ability · nature;
-            // the moves on one line; then the six final stats in one strip.
-            LinearLayout card = new LinearLayout(this);
-            card.setOrientation(LinearLayout.VERTICAL);
-            card.setBackground(Emerald.button(Emerald.WIN)); // a card you open: the darker surface, like the team cards
-            card.setPadding(dp(10), dp(6), dp(4), dp(7));
-            LinearLayout top = Emerald.hrow(this);
-            ImageView iv = new ImageView(this);
-            iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
-            Icons.load(iv, st.species);
-            top.addView(iv, new LinearLayout.LayoutParams(dp(40), dp(34)));
-            LinearLayout col = new LinearLayout(this);
-            col.setOrientation(LinearLayout.VERTICAL);
-            String nick = st.name.isEmpty() || st.name.equals(st.species) ? "" : st.name + " · ";
-            LinearLayout head = Emerald.hrow(this);
-            TextView ttl = Emerald.title(this, nick + st.species, 14.5f);
-            ttl.setSingleLine();
-            ttl.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            head.addView(ttl, new LinearLayout.LayoutParams(0, -2, 1));
-            if (!st.item.isEmpty()) {
-                TextView chip = Views.text(this, st.item, 11, Emerald.DIM, false);
-                chip.setSingleLine();
-                GradientDrawable cb = new GradientDrawable();
-                cb.setColor(Emerald.dark ? 0xFF323A47 : Emerald.INNER);
-                cb.setCornerRadius(dp(10));
-                chip.setBackground(cb);
-                chip.setPadding(dp(7), dp(1), dp(7), dp(2));
-                LinearLayout.LayoutParams clp = new LinearLayout.LayoutParams(-2, -2);
-                clp.leftMargin = dp(6);
-                head.addView(chip, clp);
-            }
-            TextView dots = Views.text(this, "⋮", 18, Emerald.DIM, true);
-            dots.setGravity(Gravity.CENTER);
-            dots.setBackground(Emerald.rowRipple());
-            dots.setContentDescription("Slot options");
-            dots.setOnClickListener(v -> slotMenu(v, idx));
-            head.addView(dots, new LinearLayout.LayoutParams(dp(30), dp(24)));
-            col.addView(head);
-            TextView sub = Emerald.dim(this, (st.ability.isEmpty() ? "" : st.ability + " · ") + (st.nature.isEmpty() ? "Serious" : st.nature), 11.5f);
-            sub.setSingleLine();
-            sub.setEllipsize(android.text.TextUtils.TruncateAt.END);
-            col.addView(sub);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 1);
-            lp.leftMargin = dp(8);
-            top.addView(col, lp);
-            card.addView(top);
-            StringBuilder mv = new StringBuilder();
-            for (String m : st.moves) { if (mv.length() > 0) mv.append(" · "); mv.append(m); }
-            if (mv.length() > 0) {
-                // A hairline under the header: the moves and stats below it run the card's full width on purpose.
-                View r0 = new View(this);
-                r0.setBackgroundColor(Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
-                LinearLayout.LayoutParams r0p = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
-                r0p.topMargin = dp(4); r0p.bottomMargin = dp(1); r0p.rightMargin = dp(6);
-                card.addView(r0, r0p);
-                TextView mvt = Views.text(this, mv.toString(), 11.5f, Emerald.TTL, false);
-                mvt.setSingleLine();
-                mvt.setEllipsize(android.text.TextUtils.TruncateAt.END);
-                LinearLayout.LayoutParams mlp = new LinearLayout.LayoutParams(-1, -2);
-                mlp.topMargin = dp(2); mlp.rightMargin = dp(6);
-                card.addView(mvt, mlp);
-            }
-            Dex.Mon mon = Dex.mon(st.species);
-            if (mon != null) {
-                View rule = new View(this);
-                rule.setBackgroundColor(Emerald.dark ? 0xFF343C49 : Emerald.DIVIDER);
-                LinearLayout.LayoutParams rlp = new LinearLayout.LayoutParams(-1, Math.max(1, dp(1) / 2));
-                rlp.topMargin = dp(4); rlp.bottomMargin = dp(3); rlp.rightMargin = dp(6);
-                card.addView(rule, rlp);
-                LinearLayout.LayoutParams slp = new LinearLayout.LayoutParams(-1, -2);
-                slp.rightMargin = dp(6);
-                card.addView(statGrid(Team.finalStats(mon.base, st, editSp), Team.natureStats(st.nature), st.evs), slp);
-            }
-
-            card.setClickable(true);
-            card.setOnClickListener(v -> openSet(idx));
-            box.addView(card, Views.full(-1, 6));
-            cards.add(card);
-        }
-        DragSort.attach(box, homeScroll, cards, order -> {
-            List<Team.Set> now = Team.parse(teamIn.getText().toString());
-            if (now.size() != order.length) return;
-            List<Team.Set> out = new ArrayList<>();
-            for (int o : order) out.add(now.get(o));
-            teamIn.setText(Team.export(out)); // redraws the cards in the new order
-        });
-        for (int i = sets.size(); i < 6; i++) {
-            TextView add = winButton("+  Add member", v -> SetEditor.pickSpecies(this, editSp, name -> {
-                List<Team.Set> t = Team.parse(teamIn.getText().toString());
-                Team.Set ns = new Team.Set();
-                if (!t.isEmpty()) ns.level = t.get(0).level;
-                t.add(ns);
-                SetEditor.newPokemon(ns, name, editSp, t); // its most used set on Showdown
-                teamIn.setText(Team.export(t));
-                openSet(t.size() - 1);
-            }));
-            add.setTextColor(Emerald.VAL);
-            box.addView(add, Views.full(48, 8));
-        }
-    }
-
-    /** A member's ⋮ menu: Edit, Move up/down, Remove. */
-    private void slotMenu(View anchor, int idx) {
-        List<Team.Set> t = Team.parse(teamIn.getText().toString());
-        List<String> names = new ArrayList<>();
-        List<Integer> ids = new ArrayList<>();
-        names.add("Edit"); ids.add(1);
-        if (idx > 0) { names.add("Move up"); ids.add(2); }
-        if (idx < t.size() - 1) { names.add("Move down"); ids.add(3); }
-        names.add("Replace"); ids.add(5);
-        names.add("Remove from team"); ids.add(4);
-        String title = idx < t.size() ? (t.get(idx).name.isEmpty() ? t.get(idx).species : t.get(idx).name) : null;
-        new Sheet(this).setTitle(title).setItems(names.toArray(new String[0]), (dlg, which) -> slotAction(idx, ids.get(which))).show();
-    }
-
-    private boolean slotAction(int idx, int action) {
-        {
-            List<Team.Set> now = Team.parse(teamIn.getText().toString());
-            if (idx >= now.size()) return true;
-            switch (action) {
-                case 1: openSet(idx); return true;
-                case 2: java.util.Collections.swap(now, idx, idx - 1); break;
-                case 3: java.util.Collections.swap(now, idx, idx + 1); break;
-                case 4: {
-                    String who = now.get(idx).name.isEmpty() ? now.get(idx).species : now.get(idx).name;
-                    new Sheet(this)
-                            .setMessage("Remove " + who + " from the team?")
-                            .setPositiveButton("Remove", (d, x) -> {
-                                List<Team.Set> cur = Team.parse(teamIn.getText().toString());
-                                if (idx < cur.size()) { cur.remove(idx); teamIn.setText(Team.export(cur)); }
-                            })
-                            .setNegativeButton("Cancel", null).show();
-                    return true;
-                }
-                case 5: // a new Pokémon in this slot, starting on its most used set (as Add does)
-                    SetEditor.pickSpecies(this, editSp, name -> {
-                        List<Team.Set> cur = Team.parse(teamIn.getText().toString());
-                        if (idx >= cur.size()) return;
-                        Team.Set ns = new Team.Set();
-                        ns.level = cur.get(idx).level;
-                        cur.set(idx, ns);
-                        SetEditor.newPokemon(ns, name, editSp, cur);
-                        teamIn.setText(Team.export(cur));
-                        openSet(idx);
-                    });
-                    return true;
-            }
-            teamIn.setText(Team.export(now));
-            return true;
-        }
-    }
-
-    /**
-     * Final stats in one strip of six equal columns: HP 202  Atk 183▲  Def 110  SpA 90▼  SpD 112  Spe 80.
-     * A stat with points (or EVs) in it, or raised by the nature, is green; one the nature lowers is red.
-     * Only the nature's two stats carry an arrow.
-     */
-    private View statGrid(int[] st, int[] nat, int[] evs) {
-        LinearLayout row = Emerald.hrow(this);
-        for (int i = 0; i < 6; i++) {
-            boolean upS = i > 0 && nat[0] == i, downS = i > 0 && nat[1] == i;
-            boolean invested = evs != null && evs[i] > 0;
-            int col = invested || upS ? SetEditor.up() : downS ? SetEditor.down() : Emerald.TTL;
-            android.text.SpannableStringBuilder sb = new android.text.SpannableStringBuilder();
-            String name = Team.STAT_NAMES[i] + " ";
-            sb.append(name);
-            sb.setSpan(new android.text.style.ForegroundColorSpan(Emerald.DIM), 0, name.length(), 0);
-            sb.setSpan(new android.text.style.RelativeSizeSpan(0.78f), 0, name.length(), 0);
-            int v0 = sb.length();
-            sb.append(String.valueOf(st[i]));
-            sb.setSpan(new android.text.style.ForegroundColorSpan(col), v0, sb.length(), 0);
-            sb.setSpan(new android.text.style.StyleSpan(Typeface.BOLD), v0, sb.length(), 0);
-            if (upS || downS) {
-                int a0 = sb.length();
-                sb.append(upS ? "▲" : "▼");
-                sb.setSpan(new android.text.style.ForegroundColorSpan(upS ? SetEditor.up() : SetEditor.down()), a0, sb.length(), 0);
-                sb.setSpan(new android.text.style.RelativeSizeSpan(0.7f), a0, sb.length(), 0);
-            }
-            TextView cell = Views.text(this, "", 11.5f, Emerald.TTL, false); // six fit across a 360dp screen
-            cell.setText(sb);
-            cell.setSingleLine();
-            row.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
-        }
-        return row;
-    }
-
-    private void openSet(int idx) {
-        setEditor = new SetEditor(new SetEditor.Host() {
-            @Override public android.content.Context ctx() { return MainActivity.this; }
-            @Override public List<Team.Set> team() { return Team.parse(teamIn.getText().toString()); }
-            @Override public void commit(List<Team.Set> t) { teamIn.setText(Team.export(t)); }
-            @Override public boolean statPoints() { return editSp; }
-            @Override public void addWin(View v, int top) { MainActivity.this.addWin(v, top); }
-            @Override public TextView winButton(String l, View.OnClickListener c) { return MainActivity.this.winButton(l, c); }
-            @Override public void rebuild() {
-                int y = homeScroll.getScrollY();
-                homeCol.removeAllViews();
-                buildSetEdit();
-                alignTop();
-                homeScroll.post(() -> homeScroll.scrollTo(0, y));
-            }
-            @Override public void done() { go(M_EDIT); }
-        }, idx);
-        go(M_SET);
-    }
-
-    private void buildSetEdit() {
-        pageHeader(setEditor == null ? "Edit Pokémon" : setEditor.title(), "");
-        if (setEditor != null) setEditor.build();
-    }
-
-
-    /** Saves the team being edited (and makes it the one in use), staying on the page. */
-    private boolean persistTeam() {
-        String text = teamIn.getText().toString().trim();
-        if (Team.parse(text).isEmpty()) { notice("No Pokémon found in that text. Export from Showdown's teambuilder and paste it."); return false; }
-        List<Teams.T> list = Teams.all(prefs);
-        String name = editName.trim();
-        if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
-        int idx;
-        if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; list.get(editIndex).notes = editNotes.trim(); idx = editIndex; }
-        else { Teams.T nt = new Teams.T(name, text); nt.notes = editNotes.trim(); list.add(0, nt); idx = 0; } // the newest team goes to the top
-        Teams.save(prefs, list);
-        Teams.setInUse(prefs, idx);
-        editIndex = idx; // a new team is now a saved one: later saves update it
-        return true;
     }
 
     private void buildAccount() {
@@ -5633,7 +4681,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         footBar.setPadding(dp(14), dp(6), dp(14), dp(8));
         footBar.addView(primaryButton("+  New team to plan for", v -> new Sheet(this).setTitle("New team to plan for")
                 .setItems(new String[]{"A team you have faced", "Paste from the clipboard (Showdown text or pokepast.es link)"},
-                        (d, i) -> { if (i == 0) pickFacedTeam(); else pasteTeam(t -> {
+                        (d, i) -> { if (i == 0) pickFacedTeam(); else teamPages.pasteTeam(t -> {
                             List<String> sp = new ArrayList<>();
                             for (Team.Set s : Team.parse(t[1])) if (s.species != null && !s.species.isEmpty()) sp.add(s.species.replaceFirst("-Mega(-[XYZ])?$", ""));
                             if (sp.isEmpty()) { notice("No team on the clipboard."); return; }
@@ -6076,7 +5124,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         addWin(w, 12);
     }
 
-    private static LinearLayout.LayoutParams textWeight() {
+    static LinearLayout.LayoutParams textWeight() {
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT);
         p.weight = 1;
         p.gravity = Gravity.CENTER_VERTICAL;
@@ -7416,7 +6464,6 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private String pendingSuffix = "";
-    private Runnable teamInfoUpd;
 
     /** Targets laid out as on the field: the two foes above, your own two below. One that can't be chosen is dimmed. */
     private void renderTargets(JSONObject a0, int slot, JSONArray mons) {
