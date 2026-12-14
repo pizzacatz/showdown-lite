@@ -69,6 +69,15 @@ final class Teams {
 
     static void setInUse(SharedPreferences p, int i) { p.edit().putInt("teamInUse", i).apply(); }
 
+    /**
+     * Where the team in use sits once the team at {@code deleted} is gone, both as positions in the list
+     * before the delete. A team below the deleted one moves up a place; deleting the one in use hands over
+     * to the team above it (or the new first team).
+     */
+    static int inUseAfterDelete(int inUse, int deleted) {
+        return inUse >= deleted && inUse > 0 ? inUse - 1 : inUse;
+    }
+
     static T current(SharedPreferences p) {
         List<T> all = all(p);
         int i = inUse(p);

@@ -125,11 +125,17 @@ final class Icons {
         });
     }
 
+    /** newInstance(String) only exists from Android 12 (API 31); older phones have the two-argument one. */
+    @SuppressWarnings("deprecation")
+    private static BitmapRegionDecoder open(String path) throws java.io.IOException {
+        return android.os.Build.VERSION.SDK_INT >= 31 ? BitmapRegionDecoder.newInstance(path) : BitmapRegionDecoder.newInstance(path, false);
+    }
+
     private static Bitmap cut(int n) {
         try {
             if (decoder == null) {
                 if (!sheet.exists() || sheet.length() < 1000) download();
-                decoder = BitmapRegionDecoder.newInstance(sheet.getPath());
+                decoder = open(sheet.getPath());
             }
             int x = (n % 12) * 40, y = (n / 12) * 30;
             if (y + 30 > decoder.getHeight()) return null;

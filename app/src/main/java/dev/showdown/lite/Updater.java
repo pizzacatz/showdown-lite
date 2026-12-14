@@ -56,12 +56,53 @@ final class Updater {
     }
 
     static long currentCode(Context c) {
-        try { return c.getPackageManager().getPackageInfo(c.getPackageName(), 0).getLongVersionCode(); }
+        try { return versionCode(c.getPackageManager().getPackageInfo(c.getPackageName(), 0)); }
         catch (Exception e) { return Long.MAX_VALUE; }
     }
 
-    /** Looks up the latest release off the main thread; calls back on the main thread with it, or null. */
-    static void check(Context c, java.util.function.Consumer<Info> cb) {
+    /** The build number of a package. getLongVersionCode() only exists from Android 9 (API 28); calling it on 8 is a crash no catch (Exception) stops. */
+    @SuppressWarnings("deprecation")
+    static long versionCode(android.content.pm.PackageInfo pi) {
+        return Build.VERSION.SDK_INT >= 28 ? pi.getLongVersionCode() : pi.versionCode;
+    }
+
+    /** What a check found: an update, nothing newer, or no answer (offline, GitHub refused, a release it can't read). */
+    static final class Result {
+        /** The newer release, or null. */
+        final Info info;
+        /** True when the check itself didn't work, so "no update" is not known. */
+        final boolean failed;
+        Result(Info info, boolean failed) { this.info = info; this.failed = failed; }
+    }
+
+    /** The release in GitHub's answer: its version from the title and its .apk; null if it has either missing. */
+    static Info parse(String json) {
+        try {
+            JSONObject o = new JSONObject(json);
+            Matcher m = Pattern.compile("(\\d+\\.\\d+\\.\\d+)").matcher(o.optString("name"));
+            JSONArray assets = o.optJSONArray("assets");
+            if (!m.find() || assets == null) return null;
+            for (int i = 0; i < assets.length(); i++) {
+                JSONObject a = assets.getJSONObject(i);
+                if (!a.optString("name").endsWith(".apk")) continue;
+                Info info = new Info();
+                info.version = m.group(1);
+                info.url = a.optString("browser_download_url");
+                info.size = a.optLong("size");
+                return info;
+            }
+        } catch (Exception ignored) { }
+        return null;
+    }
+
+    /** The outcome of a check: {@code latest} is what {@link #parse} read (null = no usable answer), {@code current} this build's number. */
+    static Result result(Info latest, long current) {
+        if (latest == null) return new Result(null, true);
+        return new Result(code(latest.version) > current ? latest : null, false);
+    }
+
+    /** Looks up the latest release off the main thread; calls back on the main thread with what it found. */
+    static void check(Context c, java.util.function.Consumer<Result> cb) {
         Context app = c.getApplicationContext();
         new Thread(() -> {
             Info info = null;
@@ -71,25 +112,10 @@ final class Updater {
                 h.setReadTimeout(10000);
                 h.setRequestProperty("Accept", "application/vnd.github+json");
                 h.setRequestProperty("User-Agent", "ShowdownLite");
-                if (h.getResponseCode() == 200) {
-                    JSONObject o = new JSONObject(read(h.getInputStream()));
-                    Matcher m = Pattern.compile("(\\d+\\.\\d+\\.\\d+)").matcher(o.optString("name"));
-                    JSONArray assets = o.optJSONArray("assets");
-                    if (m.find() && assets != null) {
-                        for (int i = 0; i < assets.length(); i++) {
-                            JSONObject a = assets.getJSONObject(i);
-                            if (!a.optString("name").endsWith(".apk")) continue;
-                            info = new Info();
-                            info.version = m.group(1);
-                            info.url = a.optString("browser_download_url");
-                            info.size = a.optLong("size");
-                            break;
-                        }
-                    }
-                }
+                if (h.getResponseCode() == 200) info = parse(read(h.getInputStream()));
                 h.disconnect();
             } catch (Exception ignored) { }
-            Info r = info != null && code(info.version) > currentCode(app) ? info : null;
+            Result r = result(info, currentCode(app));
             MAIN.post(() -> cb.accept(r));
         }, "update-check").start();
     }
@@ -178,7 +204,8 @@ final class Updater {
             };
             IntentFilter f = new IntentFilter(ACTION);
             if (Build.VERSION.SDK_INT >= 33) app.registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
-            else app.registerReceiver(receiver, f);
+            else //noinspection UnspecifiedRegisterReceiverFlag -- the flag doesn't exist before Android 13; the branch above uses it
+                app.registerReceiver(receiver, f);
         }
     }
 

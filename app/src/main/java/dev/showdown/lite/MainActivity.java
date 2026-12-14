@@ -257,10 +257,11 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void checkForUpdate(boolean manual) {
         lastUpdateCheck = System.currentTimeMillis();
         if (manual) { updateStatus = "Checking…"; builtMode = -1; refresh(); if (overlay != OV_NONE) renderFormatList(); }
-        Updater.check(this, info -> {
+        Updater.check(this, res -> {
             if (destroyed) return;
-            update = info;
-            if (manual) updateStatus = info == null ? "You have the latest version." : null;
+            if (!res.failed) update = res.info; // a check that didn't get through says nothing about an update already found
+            if (manual) updateStatus = res.failed ? "Couldn't check. Try again when you're online."
+                    : res.info == null ? "You have the latest version." : null;
             builtMode = -1;
             refresh();
             if (overlay != OV_NONE) renderFormatList();
@@ -288,7 +289,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         col.setOrientation(LinearLayout.VERTICAL);
         TextView t = Views.text(this, "Update to " + update.version, 16, Color.WHITE, true);
         col.addView(t);
-        TextView d = Views.text(this, updateStatus != null && (updating || !updateStatus.startsWith("You"))
+        TextView d = Views.text(this, updateStatus != null && (updating || !(updateStatus.startsWith("You") || updateStatus.startsWith("Couldn't check")))
                 ? updateStatus : "Tap to download and install", 13, 0xDDFFFFFF, false);
         col.addView(d, Views.full(-1, 2));
         w.addView(col, textWeight());
@@ -300,7 +301,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private String appVersion() {
         try {
             android.content.pm.PackageInfo pi = getPackageManager().getPackageInfo(getPackageName(), 0);
-            return pi.versionName + " (" + pi.getLongVersionCode() + ")";
+            return pi.versionName + " (" + Updater.versionCode(pi) + ")";
         } catch (Exception e) { return "?"; }
     }
 
@@ -356,6 +357,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     private boolean sceneLive() { return scene != null && !scene.failed() && animOn() && battle != null && scene.isFor(battle.room); }
 
+    //noinspection GestureBackNavigation -- Android 13+ gets back through the OnBackInvokedCallback set in onCreate; this is for older ones
     @Override public void onBackPressed() { onBack(); }
 
     private void onBack() {
@@ -3689,10 +3691,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 .setMessage("“" + list.get(editIndex).name + "” will be removed.")
                 .setPositiveButton("Delete", (d, x) -> {
                     List<Teams.T> l2 = Teams.all(prefs);
-                    if (editIndex < l2.size()) l2.remove(editIndex);
-                    Teams.save(prefs, l2);
-                    int u = Teams.inUse(prefs);
-                    if (u >= editIndex && u > 0) Teams.setInUse(prefs, u - 1);
+                    if (editIndex >= 0 && editIndex < l2.size()) {
+                        int u = Teams.inUse(prefs); // read before the list gets shorter: inUse() clamps to the list's size
+                        l2.remove(editIndex);
+                        Teams.save(prefs, l2);
+                        Teams.setInUse(prefs, Teams.inUseAfterDelete(u, editIndex));
+                    }
                     editIndex = -1;
                     teamIn.setText(""); // nothing left for the autosave on leaving
                     go(M_TEAMS);

@@ -18,6 +18,21 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.81.2
+
+Reliability fixes from a code audit.
+
+- **Android 8 crashes.** The app read its own version with a call that only exists from Android 9, at
+  startup and in the update check, and loaded the Pokémon icon sheet with one that only exists from
+  Android 12. Older phones now get the older calls.
+- **Deleting a team could change the team in use.** With teams A, B and C and C in use, deleting A left B
+  in use. The team in use now stays the same team.
+- **"Check for updates" when the check fails.** With no connection, or when GitHub didn't answer, it said
+  "You have the latest version." It now says "Couldn't check. Try again when you're online." A failed
+  check also no longer hides an update that was already found.
+- **Tests.** First unit tests (`./gradlew testDebugUnitTest`), for the two fixes above. They use JUnit and
+  org.json as test-only dependencies; the app itself still has none. Lint now passes with no errors.
+
 ## 0.81.1
 
 - **Moves whose type an ability changes.** With estimates hidden (Train and Event, or the estimate option
