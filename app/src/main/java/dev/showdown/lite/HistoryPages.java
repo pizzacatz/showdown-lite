@@ -364,7 +364,7 @@ final class HistoryPages {
         }
         // A battle's card is only made when it is about to scroll into view: making all of them at once is
         // what used to hold the page back for half a second.
-        int shown = Math.min(list.size(), 150);
+        int shown = Math.min(list.size(), Glance.LISTED);
         LinearLayout rowsBox = new LinearLayout(act);
         rowsBox.setOrientation(LinearLayout.VERTICAL);
         act.homeCol.addView(rowsBox, Views.full(-1, 0));

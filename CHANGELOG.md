@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.83.0
+
+- Reports → Summary now opens with an "At a glance" card: seven figures that were spread over the Battle tab, History and the report's tabs. A tap on each leads to the page with the detail.
+  - **Last 20 battles:** record, win rate and a mark per battle, oldest on the left. Opens History.
+  - **Elo:** your rating in the format you played last and its change over that format's last 20 battles. Opens Account.
+  - **Best lead:** the pair you win most with, from 5 battles up. Opens Your team.
+  - **Toughest to face:** the opposing Pokémon you win least against, from 5 battles up, and only if you do worse against it than you do overall. Opens Opponents, sorted by Toughest.
+  - **Calls right · 7 days:** your graded Train calls of the last week. Opens the scorecard.
+  - **To review:** the count of History's "To review" list. Opens that list.
+  - **Today's focus:** as on the Battle tab. Opens the focus picker.
+- The record, best lead and toughest follow the report's filters. The rating, the calls and the focus are about you, whatever is filtered. Every rate shows its count.
+
 ## 0.82.9
 
 - With the phone's text size turned up, four labels were cut off or ran into each other. They now shrink to fit instead: the Reports tabs, the format names on the Battle tab, the move names on the move buttons and the matchup chips under them. Nothing changes at the normal text size.

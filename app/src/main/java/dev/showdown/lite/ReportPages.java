@@ -2,6 +2,7 @@ package dev.showdown.lite;
 
 import static dev.showdown.lite.Views.dp;
 import android.content.SharedPreferences;
+import java.util.Arrays;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
@@ -136,6 +137,168 @@ final class ReportPages {
         }
     }
 
+    // ------------------------------------------------------------------ at a glance
+
+    /** One figure of the "At a glance" card: its caption on top; a tap leads to the page that has the detail. */
+    private LinearLayout glanceTile(String caption, View.OnClickListener l) {
+        LinearLayout t = new LinearLayout(act);
+        t.setOrientation(LinearLayout.VERTICAL);
+        t.setPadding(dp(11), dp(9), dp(11), dp(9));
+        t.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
+        t.addView(Emerald.dim(act, caption, 11.5f));
+        t.setClickable(true);
+        t.setOnClickListener(l);
+        return t;
+    }
+
+    /** A tile's figure, with an optional second part in its own colour ("13–7" and "65%"). */
+    private TextView glanceValue(String main, int ink, String extra, int extraInk, float sp) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(main);
+        if (extra != null) {
+            sb.append("  ");
+            int at = sb.length();
+            sb.append(extra);
+            sb.setSpan(new ForegroundColorSpan(extraInk), at, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new RelativeSizeSpan(0.74f), at, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView v = Views.text(act, "", sp, ink, true);
+        v.setText(sb);
+        return v;
+    }
+
+    /** The small line under a tile's figure. It wraps: nothing in a tile is cut off. */
+    private TextView glanceSub(CharSequence s) {
+        TextView t = Emerald.dim(act, "", 11.5f);
+        t.setText(s);
+        t.setSingleLine(false);
+        return t;
+    }
+
+    /** "82% · 9 of 11", the rate in its colour. */
+    private CharSequence rateLine(Ledger.WL wl) {
+        SpannableStringBuilder sb = new SpannableStringBuilder(wl.pct() + "%");
+        sb.setSpan(new ForegroundColorSpan(pctInk(wl)), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.setSpan(new StyleSpan(Typeface.BOLD), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        sb.append(" · " + wl.w + " of " + wl.n);
+        return sb;
+    }
+
+    private void glanceRow(LinearLayout card, View a, View b) {
+        LinearLayout row = new LinearLayout(act);
+        row.addView(a, new LinearLayout.LayoutParams(0, -1, 1));
+        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(0, -1, 1);
+        bp.leftMargin = dp(8);
+        row.addView(b, bp);
+        card.addView(row, Views.full(-1, 8));
+    }
+
+    /**
+     * Reports → Summary opens with this: seven figures that are otherwise spread over the Battle tab, History
+     * and the report's own tabs (see Glance). Record, best lead and toughest follow the filters above; the
+     * rating, the calls and the focus are about you, whatever is filtered.
+     */
+    private View glanceCard(List<History.E> list, Ledger.Report r) {
+        LinearLayout w = Emerald.win(act);
+        w.addView(Emerald.label(act, "At a glance"));
+        int ttl = Emerald.dark ? Emerald.TTL : Emerald.NAVY, link = Emerald.dark ? Emerald.VAL : Emerald.NAVY;
+
+        // the last 20 battles: record, rate, and a mark for each, oldest on the left
+        boolean[] last = Glance.last(list);
+        int won = 0;
+        for (boolean x : last) if (x) won++;
+        LinearLayout t1 = glanceTile(last.length == Glance.LAST || last.length == 0 ? "Last 20 battles" : last.length == 1 ? "Last battle" : "Last " + last.length + " battles", v -> act.go(MainActivity.M_HISTORY));
+        if (last.length == 0) {
+            t1.addView(glanceValue("–", ttl, null, 0, 19));
+            t1.addView(glanceSub("None won or lost yet"));
+        } else {
+            Ledger.WL wl = new Ledger.WL();
+            wl.n = last.length; wl.w = won;
+            t1.addView(glanceValue(won + "–" + (last.length - won), ttl, wl.pct() + "%", pctInk(wl), 19));
+            LinearLayout strip = new LinearLayout(act);
+            for (int i = 0; i < Glance.LAST; i++) {
+                View m = new View(act);
+                if (i < last.length) m.setBackground(Views.round(last[i] ? GOOD : BAD, 2));
+                LinearLayout.LayoutParams mp = new LinearLayout.LayoutParams(0, dp(5), 1);
+                if (i > 0) mp.leftMargin = dp(2);
+                strip.addView(m, mp);
+            }
+            strip.setContentDescription(won + " won, " + (last.length - won) + " lost, oldest first");
+            t1.addView(strip, Views.full(5, 6));
+        }
+
+        // the rating in the format played last, and how it moved
+        Glance.Elo el = Glance.elo(History.all(prefs));
+        LinearLayout t2 = glanceTile(el == null || el.over == 0 ? "Elo" : "Elo · last " + el.over + (el.over == 1 ? " battle" : " battles"), v -> act.go(MainActivity.M_ACCOUNT));
+        if (el == null) {
+            t2.addView(glanceValue("–", ttl, null, 0, 19));
+            t2.addView(glanceSub("No rated battles yet"));
+        } else {
+            t2.addView(glanceValue(String.valueOf(el.now), ttl, el.over == 0 ? null : (el.change > 0 ? "+" : el.change < 0 ? "−" : "±") + Math.abs(el.change),
+                    el.change > 0 ? GOOD : el.change < 0 ? BAD : Emerald.DIM, 19));
+            t2.addView(glanceSub(Formats.name(el.format)));
+        }
+        glanceRow(w, t1, t2);
+
+        // best lead and the toughest Pokémon to face: from MIN battles up, each with its count
+        Ledger.Pair lead = Glance.bestLead(r);
+        LinearLayout t3 = glanceTile("Best lead", v -> { repTab = 1; repChanged(); act.homeScroll.scrollTo(0, 0); });
+        if (lead == null) {
+            t3.addView(glanceValue("–", ttl, null, 0, 19));
+            t3.addView(glanceSub("No pair has led " + Glance.MIN + " battles yet"));
+        } else {
+            t3.addView(monIcons(Arrays.asList(lead.a, lead.b), 36, 30), Views.full(30, 2));
+            TextView nm = Views.text(act, lead.a + " + " + lead.b, 13, ttl, true);
+            t3.addView(nm);
+            t3.addView(glanceSub(rateLine(lead.wl)));
+        }
+        Ledger.Mon foe = Glance.toughest(r);
+        LinearLayout t4 = glanceTile("Toughest to face", v -> { repTab = 2; repToughest = true; repChanged(); act.homeScroll.scrollTo(0, 0); });
+        if (foe == null) {
+            t4.addView(glanceValue("–", ttl, null, 0, 19));
+            boolean any = false;
+            for (Ledger.Mon m : r.foes) if (m.team.n >= Glance.MIN) any = true;
+            t4.addView(glanceSub(any ? "Nothing you do worse against than your " + r.all.pct() + "% overall" : "Nothing faced " + Glance.MIN + " times yet"));
+        } else {
+            t4.addView(monIcons(java.util.Collections.singletonList(foe.name), 36, 30), Views.full(30, 2));
+            t4.addView(Views.text(act, foe.name, 13, ttl, true));
+            t4.addView(glanceSub(rateLine(foe.team)));
+        }
+        glanceRow(w, t3, t4);
+
+        // the calls of the last 7 days, and what waits in History's "To review"
+        int[] calls = Glance.calls(Train.load(act), System.currentTimeMillis() - 7L * 86_400_000L);
+        LinearLayout t5 = glanceTile("Calls right · 7 days", v -> act.trainCalls.showScorecard());
+        if (calls[1] == 0) {
+            t5.addView(glanceValue("–", ttl, null, 0, 19));
+            t5.addView(glanceSub("No graded calls this week"));
+        } else {
+            t5.addView(glanceValue(Math.round(100f * calls[0] / calls[1]) + "%", ttl, null, 0, 19));
+            t5.addView(glanceSub(calls[0] + " of " + calls[1] + " graded"));
+        }
+        String fmt = act.historyPages.histFmt;
+        int review = Glance.toReview(History.all(prefs), fmt);
+        LinearLayout t6 = glanceTile("To review", v -> { act.historyPages.histResult = 3; act.go(MainActivity.M_HISTORY); });
+        t6.addView(glanceValue(review == 0 ? "None" : review + (review == 1 ? " battle" : " battles"), review == 0 ? ttl : link, null, 0, 19));
+        t6.addView(glanceSub(review == 0 ? "Nothing is waiting" : "Recent losses with no reason given, starred turns not opened"));
+        glanceRow(w, t5, t6);
+
+        // today's focus, as on the Battle tab
+        String[] fl = focusLines();
+        LinearLayout t7 = glanceTile("TODAY'S FOCUS", v -> pickFocus());
+        GradientDrawable g = Views.round(0, 10);
+        g.setStroke(dp(1.5f), Emerald.dark ? C_FOCUS : Emerald.NAVY);
+        t7.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), g, null));
+        TextView cap = (TextView) t7.getChildAt(0);
+        cap.setTextColor(Emerald.dark ? C_FOCUS : Emerald.NAVY);
+        cap.setTypeface(Typeface.DEFAULT_BOLD);
+        cap.setLetterSpacing(0.06f);
+        t7.addView(Views.text(act, fl[0], 15, ttl, true), Views.full(-1, 2));
+        t7.addView(glanceSub(fl[1]), Views.full(-1, 1));
+        t7.setContentDescription("Today's focus: " + fl[0] + ". " + fl[1] + ". Tap to change.");
+        w.addView(t7, Views.full(-1, 8));
+        return w;
+    }
+
     /** A filter pill: outlined and tinted when it narrows the report. */
     /**
      * Two versions of a team side by side: record and win rate, the same for the battles where each changed
@@ -218,17 +381,8 @@ final class ReportPages {
     /** The gold of the focus: its card, its line at preview, the outline on the Pokémon it names. */
     static final int C_FOCUS = 0xFFE8C04A;
 
-    /** The Battle tab's card for the one thing you are working on. Tapping it opens the picker. */
-    View focusCard() {
-        LinearLayout w = Emerald.win(act);
-        if (Emerald.dark) {
-            GradientDrawable g = Views.round(Emerald.WIN, 12);
-            g.setStroke(dp(1.5f), C_FOCUS);
-            w.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), g, null));
-        } else w.setBackground(Emerald.button(Emerald.WIN));
-        TextView k = Emerald.label(act, "Today's focus");
-        k.setTextColor(Emerald.dark ? C_FOCUS : Emerald.NAVY);
-        w.addView(k);
+    /** The focus and the line under it: {text, how today went with it}. The Battle tab's card and Reports' glance both show it. */
+    String[] focusLines() {
         String text = Focus.text(prefs), key = Focus.key(prefs), sub;
         if (text.isEmpty()) {
             text = "Pick a focus";
@@ -257,6 +411,22 @@ final class ReportPages {
             sub = TextUtils.join(" · ", bits);
             sub = Character.toUpperCase(sub.charAt(0)) + sub.substring(1);
         }
+        return new String[]{text, sub};
+    }
+
+    /** The Battle tab's card for the one thing you are working on. Tapping it opens the picker. */
+    View focusCard() {
+        LinearLayout w = Emerald.win(act);
+        if (Emerald.dark) {
+            GradientDrawable g = Views.round(Emerald.WIN, 12);
+            g.setStroke(dp(1.5f), C_FOCUS);
+            w.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), g, null));
+        } else w.setBackground(Emerald.button(Emerald.WIN));
+        TextView k = Emerald.label(act, "Today's focus");
+        k.setTextColor(Emerald.dark ? C_FOCUS : Emerald.NAVY);
+        w.addView(k);
+        String[] fl = focusLines();
+        String text = fl[0], sub = fl[1];
         TextView t = Views.text(act, text, 16, Emerald.TTL, true);
         w.addView(t, Views.full(-1, 3));
         TextView st = Emerald.dim(act, sub, 12.5f);
@@ -618,6 +788,8 @@ final class ReportPages {
         }
         act.homeCol.addView(tabs, Views.full(42, 4));
         Ledger.Report r = Ledger.report(list);
+
+        if (repTab == 0) act.addWin(glanceCard(list, r), 12);
 
         if (repTab == 0) {
         // ---- summary ----
