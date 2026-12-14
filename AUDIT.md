@@ -12,7 +12,7 @@ What has been done about each finding since this audit was written (at 0.81.1). 
 
 | Finding | Status | Version |
 |---|---|---|
-| Android 8 compatibility | Fixed; lint has no errors. Not run on an Android 8 device | 0.81.2 |
+| Android 8 compatibility | Fixed; lint has no errors. Testing on an Android 8 device is a non-priority (owner's decision, 2026-12-14) | 0.81.2 |
 | Deleting a team could select the wrong one | Fixed; the team in use is kept by id | 0.81.2, 0.82.1 |
 | Team backups incomplete | Full backup and restore of everything | 0.82.0 |
 | Update check said "latest" on failure | Fixed | 0.81.2 |
