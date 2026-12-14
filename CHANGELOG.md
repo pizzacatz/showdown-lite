@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.81.0
+
+- **Notes in the team builder.** A team's page has a Notes section between its Pokémon and Type coverage:
+  a text box for your own words on the team, which grows with what you write. It saves with the team when
+  you leave the page, and a copy of the team keeps it. Tap the NOTES heading to fold it away.
+
 ## 0.80.4
 
 - The message under the replay's "Key turn" button is reworded and now gives the count: "Key turn 6: Pyos

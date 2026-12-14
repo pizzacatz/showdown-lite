@@ -105,7 +105,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private long searchStart;
     private int editIndex = -1;
     /** Team editor state: the team's name while editing, the set open in the set editor, stats as SP or EVs. */
-    private String editName = "";
+    private String editName = "", editNotes = "";
     private SetEditor setEditor;
     private boolean editSp = true;
     private Runnable modeUpd;
@@ -3468,6 +3468,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     private void startEdit(int idx, String name, String text) {
         editIndex = idx;
         editName = name;
+        List<Teams.T> all = Teams.all(prefs);
+        editNotes = idx >= 0 && idx < all.size() ? all.get(idx).notes : "";
         teamIn.setText(text);
         editSp = Team.looksLikeStatPoints(Team.parse(text));
         go(M_EDIT);
@@ -3513,6 +3515,26 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         LinearLayout mons = new LinearLayout(this);
         mons.setOrientation(LinearLayout.VERTICAL);
         addWin(mons, 0);
+        // Notes: your own words on the team (the plan, what it struggles with), saved with it.
+        LinearLayout nw = Emerald.win(this);
+        EditText notesIn = field("How the team plays, what to remember…", false);
+        notesIn.setSingleLine(false);
+        notesIn.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_MULTI_LINE | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
+        notesIn.setGravity(Gravity.TOP | Gravity.START);
+        notesIn.setMinLines(3);
+        notesIn.setMaxLines(Integer.MAX_VALUE); // grows with the text, so none of it is cut off
+        notesIn.setPadding(dp(12), dp(10), dp(12), dp(10));
+        notesIn.setLineSpacing(dp(2), 1f);
+        notesIn.setText(editNotes);
+        notesIn.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence q, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence q, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable q) { editNotes = q.toString(); }
+        });
+        nw.addView(notesIn, Views.full(-1, 0));
+        homeCol.addView(section("Notes", "teNotes", nw, true), Views.full(-1, 14));
+        addWin(nw, 4);
+
         LinearLayout cov = Emerald.win(this);
         homeCol.addView(section("Type coverage", "teCov", cov, false), Views.full(-1, 14));
         addWin(cov, 4);
@@ -3603,13 +3625,16 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (editIndex >= 0 && editIndex < list.size()) {
             Teams.T t = list.get(editIndex);
             if (name.isEmpty()) name = t.name;
-            if (t.text.trim().equals(text) && t.name.equals(name)) return;
+            if (t.text.trim().equals(text) && t.name.equals(name) && t.notes.equals(editNotes.trim())) return;
             t.name = name;
             t.text = text;
+            t.notes = editNotes.trim();
             Teams.save(prefs, list);
         } else {
             if (name.isEmpty()) name = "Team " + (list.size() + 1);
-            list.add(0, new Teams.T(name, text)); // the newest team goes to the top
+            Teams.T nt = new Teams.T(name, text);
+            nt.notes = editNotes.trim();
+            list.add(0, nt); // the newest team goes to the top
             Teams.save(prefs, list);
             Teams.setInUse(prefs, 0);
             editIndex = 0;
@@ -3645,6 +3670,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (editIndex < 0 || editIndex >= l.size()) return;
         Teams.T src = l.get(editIndex);
         Teams.T copy = new Teams.T(src.name + " (copy)", src.text);
+        copy.notes = src.notes;
         copy.head = src.head; // its own team from here on, starting from the version the original was last played with
         l.add(0, copy); // the newest team goes to the top
         Teams.save(prefs, l);
@@ -3994,8 +4020,8 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         String name = editName.trim();
         if (name.isEmpty()) name = "Team " + (list.size() + (editIndex >= 0 ? 0 : 1));
         int idx;
-        if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; idx = editIndex; }
-        else { list.add(0, new Teams.T(name, text)); idx = 0; } // the newest team goes to the top
+        if (editIndex >= 0 && editIndex < list.size()) { list.get(editIndex).name = name; list.get(editIndex).text = text; list.get(editIndex).notes = editNotes.trim(); idx = editIndex; }
+        else { Teams.T nt = new Teams.T(name, text); nt.notes = editNotes.trim(); list.add(0, nt); idx = 0; } // the newest team goes to the top
         Teams.save(prefs, list);
         Teams.setInUse(prefs, idx);
         editIndex = idx; // a new team is now a saved one: later saves update it

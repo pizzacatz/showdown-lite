@@ -20,6 +20,8 @@ final class Teams {
         String id = newId();
         /** The version this team was last played with, as "team id/fingerprint" (see Ledger.teamVersion); "" if never. */
         String head = "";
+        /** Your own notes on the team, written in the team builder. */
+        String notes = "";
         T(String name, String text) { this.name = name; this.text = text; }
         List<Team.Set> sets() { return Team.parse(text); }
     }
@@ -43,6 +45,7 @@ final class Teams {
                 T t = new T(o.optString("name", "Team " + (i + 1)), o.optString("text", ""));
                 if (o.optString("id").isEmpty()) noId = true; else t.id = o.optString("id");
                 t.head = o.optString("head");
+                t.notes = o.optString("notes");
                 out.add(t);
             }
         } catch (Exception ignored) { }
@@ -53,7 +56,7 @@ final class Teams {
     static void save(SharedPreferences p, List<T> teams) {
         JSONArray a = new JSONArray();
         try {
-            for (T t : teams) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head));
+            for (T t : teams) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head).put("notes", t.notes));
         } catch (Exception ignored) { }
         p.edit().putString("teams", a.toString()).apply();
     }
@@ -178,7 +181,7 @@ final class Teams {
         }
         JSONArray a = new JSONArray();
         try {
-            for (T t : found) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head));
+            for (T t : found) a.put(new JSONObject().put("name", t.name).put("text", t.text).put("id", t.id).put("head", t.head).put("notes", t.notes));
         } catch (Exception ignored) { }
         e.putString("teams", a.toString()).putInt("teamInUse", 0).apply();
     }
