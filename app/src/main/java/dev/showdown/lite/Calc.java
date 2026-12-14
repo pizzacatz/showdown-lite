@@ -359,6 +359,39 @@ final class Calc {
         return !p.hasType("Flying") && !p.ability.equals("levitate") && !p.item.equals("airballoon");
     }
 
+    // ---- priority, and what stops it
+
+    private static final java.util.Set<String> DRAINS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "absorb", "megadrain", "gigadrain", "drainpunch", "leechlife", "hornleech", "drainingkiss", "paraboliccharge",
+            "oblivionwing", "dreameater", "bitterblade", "matchagotcha"));
+    /** Abilities that stop priority moves aimed at their holder or its ally. */
+    static final java.util.Set<String> PRIORITY_GUARDS = new java.util.HashSet<>(java.util.Arrays.asList("armortail", "queenlymajesty", "dazzling"));
+
+    /** A move's priority as this Pokémon would use it now: its own, raised by Prankster, Gale Wings, Triage or Grassy Glide's terrain. */
+    static int priority(Poke a, String moveId, Dex.Move m, Field f) {
+        int p = m.prio;
+        if (a.ability.equals("prankster") && m.cat == '-') p += 1;
+        if (a.ability.equals("galewings") && "Flying".equals(moveType(a, moveId, m, f)) && a.hpFrac >= 1f) p += 1;
+        if (a.ability.equals("triage") && DRAINS.contains(moveId)) p += 3;
+        if (moveId.equals("grassyglide") && f.terrain.equals("grassy") && grounded(a, f)) p += 1;
+        return p;
+    }
+
+    /**
+     * What would stop this move from affecting this opposing Pokémon because it is a priority move, or null:
+     * "Psychic Terrain" (a grounded target), or the name of an ability on the target's side. guard is that
+     * ability's id, given only when it is KNOWN to be there (seen, on the team sheet, or the only one the
+     * Pokémon can have): a guess would sometimes call a move blocked that is not. Mold Breaker and its kind go
+     * through the ability, not through the terrain.
+     */
+    static String priorityBlocked(Poke a, String moveId, Dex.Move m, Poke d, String guard, Field f) {
+        if (priority(a, moveId, m, f) <= 0) return null;
+        if (f.terrain.equals("psychic") && d != null && grounded(d, f)) return "Psychic Terrain";
+        if (guard != null && PRIORITY_GUARDS.contains(guard) && !a.ability.equals("moldbreaker") && !a.ability.equals("teravolt") && !a.ability.equals("turboblaze"))
+            return guard.equals("armortail") ? "Armor Tail" : guard.equals("queenlymajesty") ? "Queenly Majesty" : "Dazzling";
+        return null;
+    }
+
     private static final Map<String, String> TYPE_ITEM = new HashMap<>(), RESIST_BERRY = new HashMap<>();
     static {
         String[][] ti = {{"silkscarf", "Normal"}, {"charcoal", "Fire"}, {"mysticwater", "Water"}, {"magnet", "Electric"},

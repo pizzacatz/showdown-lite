@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.86.0
+
+- Study and Train: a priority move that can't reach a foe says so on its chip. The chip for that foe reads "blocked", in the grey of "immune". The move is not disabled and can still be picked. Event shows nothing, as the game itself shows nothing.
+  - Psychic Terrain blocks priority into a grounded foe only: the chip for a Flying or Levitate partner still shows the matchup.
+  - Armor Tail, Queenly Majesty and Dazzling count only when the ability is known: seen this battle, on the open team sheet, or the Pokémon's only ability. It is never guessed. Mold Breaker and its kind go through the ability, not through the terrain.
+  - Priority from abilities counts too: Prankster status moves, Gale Wings at full HP, Triage's draining moves, and Grassy Glide on Grassy Terrain. A status move normally has no chip; it gets one when it is blocked.
+
 ## 0.85.1
 
 - Team preview: your six are now tiles in two columns, like the Switch tab, not six full rows. The battle page does not scroll, and with Train's "Call their lead" row above them the last rows ran off the bottom of the screen and could not be tapped. All six now fit, with the four places above them.

@@ -993,7 +993,8 @@ final class BattleControls {
             if (Build.VERSION.SDK_INT >= 26) s.setAutoSizeTextTypeUniformWithConfiguration(8, 11, 1, android.util.TypedValue.COMPLEX_UNIT_SP);
             b.addView(s, Views.full(15, 2));
         }
-        List<CharSequence> chips = d != null && d.cat != '-' ? estimateChips(mv, type) : new ArrayList<>();
+        // A status move has no matchup to show, but it still gets a chip for a foe that priority can't reach.
+        List<CharSequence> chips = d == null ? new ArrayList<>() : d.cat != '-' ? estimateChips(mv, type) : blockedChips(mv, d);
         if (!chips.isEmpty()) {
             b.addView(new View(host), new LinearLayout.LayoutParams(1, 0, 1)); // pushes the chips to the bottom
             for (CharSequence c : chips) {
@@ -1016,6 +1017,61 @@ final class BattleControls {
         return b;
     }
 
+    /** The id of a priority-stopping ability this Pokémon is KNOWN to have (seen this battle, on its team sheet, or its only one), or null. */
+    private String knownGuard(Battle.Mon m) {
+        if (m == null || m.fainted) return null;
+        String ab = m.ability;
+        if (ab == null) { Battle.Shown sh = host.battle.foe().shownFor(m.species); if (sh != null && !sh.ability.isEmpty()) ab = sh.ability; }
+        if (ab == null) { Dex.Mon dm = Dex.mon(m.species); if (dm != null && dm.abilities != null && dm.abilities.length == 1) ab = dm.abilities[0]; }
+        String id = ab == null ? "" : Login.toId(ab);
+        return Calc.PRIORITY_GUARDS.contains(id) ? id : null;
+    }
+
+    /**
+     * Study and Train: what would stop this move from reaching the foe in slot j because it is a priority move
+     * (Psychic Terrain, or Armor Tail and its kind on that side), or null. The move stays a choice: this only
+     * says so on its chip. Event says nothing, as the game itself says nothing.
+     */
+    private String priorityStop(JSONObject mv, int j) {
+        try {
+            Calc.Poke atk = host.battleCalc.calcAtk;
+            if (host.mode() == Train.EVENT || atk == null || host.battle == null) return null;
+            String id = mv.optString("id"), tg = mv.optString("target");
+            if (!(tg.equals("normal") || tg.equals("any") || tg.equals("adjacentFoe") || tg.equals("allAdjacentFoes") || tg.equals("allAdjacent") || tg.equals("randomNormal"))) return null;
+            Dex.Move d = Dex.move(id, host.battle.formatId().contains("champions"));
+            if (d == null) return null;
+            String guard = null;
+            for (Battle.Mon m : host.battle.foe().active) { String g = knownGuard(m); if (g != null) guard = g; }
+            Calc.Poke def = j < host.battleCalc.calcFoes.length ? host.battleCalc.calcFoes[j] : null;
+            return Calc.priorityBlocked(atk, id, d, def, guard, Calc.field(host.battle, host.battle.foe()));
+        } catch (RuntimeException e) { return null; }
+    }
+
+    /** "Garchomp blocked", in the grey of "immune". */
+    private CharSequence blockedChip(Battle.Mon f, boolean dbl) {
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        if (dbl) {
+            String nm = Battle.shown(f, false);
+            sb.append(nm.length() > 11 ? nm.substring(0, 10) + "…" : nm).append(' ');
+        }
+        int st = sb.length();
+        sb.append("blocked");
+        sb.setSpan(new ForegroundColorSpan(0xFFB8B8B8), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        return sb;
+    }
+
+    /** A status move's chips: one for each live foe its priority can't reach, and none otherwise. */
+    private List<CharSequence> blockedChips(JSONObject mv, Dex.Move d) {
+        List<CharSequence> out = new ArrayList<>();
+        boolean dbl = host.battle.activeCount > 1;
+        for (int j = 0; j < host.battle.activeCount; j++) {
+            Battle.Mon f = host.battle.foe().active[j];
+            if (f == null || f.fainted) continue;
+            if (priorityStop(mv, j) != null) out.add(blockedChip(f, dbl));
+        }
+        return out;
+    }
+
     /**
      * One line per live foe: its name (doubles), then the damage estimate coloured by effectiveness and
      * "KO" when it would faint; with estimates off, just the effectiveness (nothing for a neutral hit in singles).
@@ -1026,6 +1082,8 @@ final class BattleControls {
         for (int j = 0; j < host.battle.activeCount; j++) {
             Battle.Mon f = host.battle.foe().active[j];
             if (f == null || f.fainted) continue;
+            String stop = priorityStop(mv, j);
+            if (stop != null) { out.add(blockedChip(f, dbl)); continue; }
             Calc.Result r = host.battleCalc.calcAtk != null && host.calcOn() && j < host.battleCalc.calcFoes.length && host.battleCalc.calcFoes[j] != null ? host.battleCalc.estimate(mv, j) : null;
             float e = r != null ? (r.immune ? 0 : BattleSheets.moveEff(mv.optString("id"), r.type, f.types())) : BattleSheets.moveEff(mv.optString("id"), type, f.types());
             if (r == null && !dbl && e == 1f) continue;
