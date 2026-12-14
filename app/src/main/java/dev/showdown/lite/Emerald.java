@@ -40,13 +40,13 @@ final class Emerald {
             // The battle screen's palette (MainActivity C_BG / C_PANEL / C_BTN / C_ACCENT / C_RED / C_TEXT / C_DIM).
             BG = 0xFF0F1115; WIN = 0xFF161A21; FRAME = 0; INNER = 0;
             LBL = 0xFF9AA3AE; TTL = 0xFFE6E9EE; VAL = 0xFF7FA8FF; DIM = 0xFF9AA3AE; NAVY = 0xFF9AA3AE;
-            SEARCHING = 0xFFD9443F; ERR = 0xFFFF7A70; DIVIDER = 0xFF262C36; HINT = 0xFF5E6672;
+            SEARCHING = 0xFFD9443F; ERR = 0xFFFF7A70; DIVIDER = 0xFF262C36; HINT = 0xFF7C8594;
             FIELD = 0xFF0F1115; BTN = 0xFF262C36; ACCENT = 0xFF3D7BF0; RED = 0xFFD9443F; ON_FILL = 0xFFFFFFFF;
             BESTOF = 0xFF2E9E5B;
         } else {
             BG = 0xFF8B94FF; FRAME = 0xFF52526A; INNER = 0xFFE2E2EC; WIN = 0xFFFFFFFF;
             LBL = 0xFF5A5A5A; TTL = 0xFF3A3A3A; VAL = 0xFF3152CD; DIM = 0xFF666666; NAVY = 0xFF1F2552;
-            SEARCHING = 0xFFEEF2FF; ERR = 0xFF9A1C1C; DIVIDER = 0xFFD0D0DC; HINT = 0xFF8A8A8A;
+            SEARCHING = 0xFFEEF2FF; ERR = 0xFF9A1C1C; DIVIDER = 0xFFD0D0DC; HINT = 0xFF6B6B6B;
             FIELD = 0xFFF6F6F2; BTN = WIN; ACCENT = WIN; RED = SEARCHING; ON_FILL = TTL;
             BESTOF = 0xFFDDF3E3;
         }
@@ -133,6 +133,13 @@ final class Emerald {
         v.setBackground(g);
         return v;
     }
+
+    /**
+     * The green of a win or a good rate and the red of a loss or a bad one, as text. On the light theme's white
+     * they are darker than on the dark theme's panels, so both read at 4.5 to 1 or better.
+     */
+    static int good() { return dark ? 0xFF2E9E4F : 0xFF1B7A39; }
+    static int bad() { return dark ? 0xFFE5484D : 0xFFC62F35; }
 
     static LinearLayout win(Context c) {
         LinearLayout l = new LinearLayout(c);

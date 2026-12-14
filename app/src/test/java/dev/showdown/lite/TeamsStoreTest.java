@@ -105,4 +105,25 @@ public class TeamsStoreTest {
         Teams.save(p, l);
         assertEquals("B", inUse());
     }
+
+    /** A battle is recorded under the team that was sent for it, whatever happens to the team in use meanwhile. */
+    @Test public void theSentTeamIsKeptAsItWasSent() {
+        FakePrefs p = new FakePrefs();
+        org.junit.Assert.assertNull(Teams.sent(p));
+        Teams.T a = new Teams.T("Rain", "Pelipper"), b = new Teams.T("Sun", "Torkoal");
+        java.util.List<Teams.T> l = new java.util.ArrayList<>(java.util.Arrays.asList(a, b));
+        Teams.save(p, l);
+        Teams.setInUse(p, 0);
+        Teams.noteSent(p, Teams.current(p));
+        // mid-battle: the team is edited, and another one is put in use
+        l.get(0).text = "Pelipper\n\nArchaludon";
+        l.get(0).name = "Rain v2";
+        Teams.save(p, l);
+        Teams.setInUse(p, 1);
+        Teams.T sent = Teams.sent(p);
+        org.junit.Assert.assertEquals(a.id, sent.id);
+        org.junit.Assert.assertEquals("Rain", sent.name);
+        org.junit.Assert.assertEquals("Pelipper", sent.text);
+        org.junit.Assert.assertEquals("Sun", Teams.current(p).name);
+    }
 }

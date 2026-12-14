@@ -130,7 +130,9 @@ final class BattleControls {
                     History.E played = host.battle.request != null && host.mode() != Train.EVENT ? History.find(prefs, host.battle.room) : null;
                     if (played != null) {
                         // Between games: what to change, while there is still a game to change it in
-                        TextView nb = Views.text(host, played.note.isEmpty() ? "What will you change next game?" : played.note, 15, played.note.isEmpty() ? Emerald.HINT : Emerald.TTL, false);
+                        // the review saves "one correction" as fix and the longer note as note: either answers the question
+                        String said = !played.fix.isEmpty() ? played.fix : played.note;
+                        TextView nb = Views.text(host, said.isEmpty() ? "What will you change next game?" : said, 15, said.isEmpty() ? Emerald.HINT : Emerald.TTL, false);
                         nb.setBackground(Emerald.field());
                         nb.setPadding(dp(12), dp(10), dp(12), dp(10));
                         nb.setMinHeight(dp(44));
@@ -414,7 +416,7 @@ final class BattleControls {
             if (host.battleCalc.calcAtk != null && host.calcOn()) b.setOnLongClickListener(v -> { host.battleCalc.showCalc(mv); return true; });
             tiles.add(b);
         }
-        addGrid(tiles, host.battle.activeCount > 1 ? 80 : 62);
+        addGrid(tiles, host.battle.activeCount > 1 ? 82 : 62); // doubles: two matchup chips under the move, whole
     }
 
     /** A colour moved 45% of the way to white, so it reads as text on its own dark tint. */
@@ -453,7 +455,45 @@ final class BattleControls {
     void stepRow(int n, int slot, JSONArray mons, String selfName, View chip) {
         LinearLayout row = new LinearLayout(host);
         row.setGravity(Gravity.CENTER_VERTICAL);
-        if (n > 1) {
+        // Train and Study can show what each Pokémon has chosen on its tab (Options → Mode). The game itself has
+        // no such reminder, so Event never does.
+        int md = host.mode();
+        boolean lines = n > 1 && md != Train.EVENT && host.opt(md == Train.TRAIN ? "trPickLine" : "stPickLine", true);
+        if (lines) {
+            JSONArray act = host.battle == null || host.battle.request == null ? null : host.battle.request.optJSONArray("active");
+            for (int k = 0; k < n && k < 3; k++) {
+                boolean cur = k == slot, done = k < slot && k < host.picks.size() && !host.picks.get(k).equals("pass");
+                String nm = cur ? selfName : monName(mons == null ? null : mons.optJSONObject(k));
+                String what = "";
+                if (done) {
+                    try { what = describePick(k, host.picks.get(k), mons, act); } catch (RuntimeException ignored) { }
+                    what = what == null ? "" : what.replace(" on ", " → ").replace(" · Mega Evolve", " · Mega");
+                } else if (cur) what = "Choosing";
+                LinearLayout tab = new LinearLayout(host);
+                tab.setOrientation(LinearLayout.VERTICAL);
+                tab.setGravity(Gravity.CENTER_VERTICAL);
+                tab.setPadding(dp(11), 0, dp(11), 0);
+                GradientDrawable g = Views.round(host.C_BTN, 12);
+                g.setStroke(dp(1.5f), cur ? MainActivity.C_ACCENT : host.C_BTN);
+                tab.setBackground(g);
+                // Both lines keep their height and shrink their text to fit: no scrolling text, nothing cut off.
+                TextView t1 = Views.text(host, nm, 13.5f, cur || done ? MainActivity.C_TEXT : host.C_DIM, true);
+                t1.setMaxLines(1);
+                t1.setGravity(Gravity.CENTER_VERTICAL);
+                t1.setAutoSizeTextTypeUniformWithConfiguration(9, 14, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+                tab.addView(t1, new LinearLayout.LayoutParams(-1, dp(19)));
+                TextView t2 = Views.text(host, what, 12, done ? 0xFF3FCF7A : host.C_DIM, false);
+                t2.setMaxLines(1);
+                t2.setGravity(Gravity.CENTER_VERTICAL);
+                t2.setAutoSizeTextTypeUniformWithConfiguration(8, 12, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+                tab.addView(t2, new LinearLayout.LayoutParams(-1, dp(17)));
+                tab.setContentDescription(nm + (done ? ": " + what + ". Tap to change." : cur ? ", choosing now" : ""));
+                if (done) tab.setOnClickListener(v -> undoPick());
+                LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(0, dp(46), 1);
+                if (k > 0) cp.leftMargin = dp(6);
+                row.addView(tab, cp);
+            }
+        } else if (n > 1) {
             String[] pos = n == 2 ? new String[]{"Left", "Right"} : new String[]{"Left", "Middle", "Right"};
             for (int k = 0; k < n && k < pos.length; k++) {
                 boolean cur = k == slot, done = k < slot && k < host.picks.size() && !host.picks.get(k).equals("pass");
@@ -495,7 +535,7 @@ final class BattleControls {
             gp.leftMargin = dp(6);
             row.addView(chip, gp);
         }
-        host.controls.addView(row, Views.full(30, 6));
+        host.controls.addView(row, Views.full(lines ? 46 : 30, 6));
     }
 
     void waitingSummary(JSONObject req) {
@@ -884,7 +924,7 @@ final class BattleControls {
         n.setSingleLine();
         n.setEllipsize(TextUtils.TruncateAt.END);
         head.addView(n, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1));
-        Views.fitLine(n, 18); // the button keeps its size, so with large text the name shrinks instead of being cut
+        Views.fitLine(n, 18, true); // the button keeps its size: a name too long for it shrinks instead of ending in "…"
         if (mv.has("maxpp")) {
             TextView pp = Views.text(host, mv.optInt("pp") + "/" + mv.optInt("maxpp"), 11, 0xCCFFFFFF, false);
             pp.setContentDescription(mv.optInt("pp") + " of " + mv.optInt("maxpp") + " PP");

@@ -20,7 +20,7 @@ public class GlanceTest {
 
     static History.E led(char result, String leads, String theirs) {
         History.E x = e(result, "f", -1, History.E.NO_DELTA);
-        x.mine = "A,B,C,D"; x.myLeads = leads; x.theirs = theirs;
+        x.mine = "A,B,C,D"; x.myLeads = leads; x.theirs = theirs; x.oppBrought = theirs;
         return x;
     }
 
@@ -54,8 +54,13 @@ public class GlanceTest {
         for (int i = 0; i < 8; i++) l.add(led('W', "A,B", "Common"));
         Ledger.Mon m = Glance.toughest(Ledger.report(l));
         assertEquals("Torkoal", m.name);
-        assertEquals(25, m.team.pct());
-        assertEquals(8, m.team.n);
+        assertEquals(25, m.brought.pct());
+        assertEquals(8, m.brought.n);
+        // on their team eight times and never brought: it was not what you lost to
+        List<History.E> shown = new ArrayList<>();
+        for (int i = 0; i < 8; i++) { History.E x = led(i < 2 ? 'W' : 'L', "A,B", "Bench,Common"); x.oppBrought = "Common"; shown.add(x); }
+        for (int i = 0; i < 8; i++) shown.add(led('W', "A,B", "Other"));
+        assertEquals("Common", Glance.toughest(Ledger.report(shown)).name);
         // a Pokémon you beat as often as everything else is not "tough"
         List<History.E> even = new ArrayList<>();
         for (int i = 0; i < 9; i++) even.add(led(i < 6 ? 'W' : 'L', "A,B", "Common"));
@@ -83,10 +88,17 @@ public class GlanceTest {
         assertEquals(2, Glance.toReview(l, ""));
         assertEquals(1, Glance.toReview(l, "a"));
         assertEquals(1, Glance.toReview(l, "b"));
-        // only the newest 150 are listed in History, so only those count
+        // however old: every battle that waits counts
         List<History.E> many = new ArrayList<>();
         for (int i = 0; i < 200; i++) many.add(e('L', "a", -1, 0));
-        assertEquals(Glance.LISTED, Glance.toReview(many, ""));
+        assertEquals(200, Glance.toReview(many, ""));
+    }
+
+    @Test public void smallSamplesSaySo() {
+        assertEquals("", Glance.sample(4));
+        assertEquals("early · 5 games", Glance.sample(5));
+        assertEquals("early · 9 games", Glance.sample(9));
+        assertEquals("", Glance.sample(10));
     }
 
     @Test public void eloFollowsTheFormatPlayedLast() {

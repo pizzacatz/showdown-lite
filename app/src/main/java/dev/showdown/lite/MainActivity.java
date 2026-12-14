@@ -479,6 +479,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (matchmaking == null) matchmaking = new Matchmaking(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
         History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
+        Backup.recover(getFilesDir(), prefs.getString(Backup.TOKEN_PREF, "")); // a restore the app did not live to finish
         History.init(this, prefs);
         ws = new WebSocket(prefs.getString("server", DEFAULT_SERVER), this);
         ws.connect();
@@ -837,8 +838,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         e.format = b.formatId();
         e.formatName = b.format.isEmpty() ? "" : b.format.replaceFirst("^\\[Gen 9\\] ", "");
         e.opp = b.foe().name;
-        e.result = b.winner == null ? 'T' : Login.toId(b.winner).equals(Login.toId(username)) ? 'W' : 'L';
-        Teams.T t = Formats.needsTeam(e.format) ? Teams.current(prefs) : null;
+        // Won or lost goes by your side of the battle: the name the app is signed in under can be a guest name for a
+        // moment after a reconnect. The team is the one that was sent for this battle, not the one in use by now.
+        String myName = b.me != null && !b.mine().name.isEmpty() ? b.mine().name : username;
+        e.result = b.winner == null ? 'T' : Login.toId(b.winner).equals(Login.toId(myName)) ? 'W' : 'L';
+        Teams.T sent = Teams.sent(prefs);
+        Teams.T t = !Formats.needsTeam(e.format) ? null : sent != null ? sent : Teams.current(prefs);
         e.team = t == null ? "" : t.name;
         e.mine = History.speciesCsv(b.mine());
         e.theirs = History.speciesCsv(b.foe());
@@ -865,7 +870,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 String sw;
                 if (serverMessages.boEnded.containsKey(b.bestOfRoom)) sw = serverMessages.boEnded.get(b.bestOfRoom);
                 else { int[] w = b.wins(); sw = w[0] == w[1] ? "" : w[0] > w[1] ? b.p1.name : b.p2.name; }
-                e.setWon = sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(username)) ? 'W' : 'L';
+                e.setWon = sw.isEmpty() ? 'T' : Login.toId(sw).equals(Login.toId(myName)) ? 'W' : 'L';
             }
         }
         // What the log says beyond that: who Mega Evolved, open team sheets, and every move (kept in their own file).
@@ -914,7 +919,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         return (left / 60) + ":" + (left % 60 < 10 ? "0" : "") + (left % 60);
     }
 
-    /** The turn's countdown, in the battle header (red under 30 seconds). Hidden when there is no timer. */
+    /** The turn's countdown, in the battle header (amber from 30 seconds, red from 10). Hidden when there is no timer. */
     private void updateTimerPill() {
         if (timerPill == null) return;
         Battle b = battle;
@@ -922,8 +927,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         timerPill.setVisibility(left >= 0 ? View.VISIBLE : View.GONE);
         if (left < 0) return;
         timerPill.setText(timerText(left));
-        timerPill.setTextColor(left <= 30 ? 0xFFFF8A80 : C_TEXT);
-        timerPill.setBackground(Views.round(left <= 30 ? 0xFF4A1F1D : C_BTN, 13));
+        // quiet with time in hand, amber from 30 seconds, red for the last 10
+        timerPill.setTextColor(left <= 10 ? 0xFFFF8A80 : left <= 30 ? 0xFFF0B03C : C_TEXT);
+        timerPill.setBackground(Views.round(left <= 10 ? 0xFF4A1F1D : left <= 30 ? 0xFF3D3115 : C_BTN, 13));
     }
 
     @SuppressWarnings("deprecation")

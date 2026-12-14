@@ -7,6 +7,8 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.Assert.fail;
 
 import org.junit.Rule;
+import java.util.List;
+import java.util.ArrayList;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
 
@@ -150,6 +152,116 @@ public class BackupTest {
         Backup.restoreFiles(d, dir);
         assertArrayEquals(new String[]{"files"}, root.list());
         assertArrayEquals(new String[]{"marks"}, dir.list());
+    }
+
+    /** A source folder with data, and a phone folder with different data, some of it not in the backup. */
+    private Backup.Data backupOf(String... nameThenText) throws IOException {
+        File a = tmp.newFolder();
+        for (int i = 0; i < nameThenText.length; i += 2) put(a, nameThenText[i], nameThenText[i + 1]);
+        return Backup.read(new ByteArrayInputStream(make(a)));
+    }
+
+    private static List<String> names(File dir) {
+        List<String> out = new ArrayList<>();
+        File[] fs = dir.listFiles();
+        if (fs != null) for (File f : fs) if (f.isFile()) out.add(f.getName());
+        File[] ms = new File(dir, "marks").listFiles();
+        if (ms != null) for (File f : ms) out.add("marks/" + f.getName());
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    @Test public void aSwapKeepsTheOldFilesUntilItIsFinished() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n", "marks/new.tsv", "NEW-M\n");
+        File phone = tmp.newFolder("phone");
+        put(phone, "history.jsonl", "OLD-H\n");
+        put(phone, "calls.tsv", "OLD-C\n");          // not in the backup: goes
+        put(phone, "marks/old.tsv", "OLD-M\n");      // not in the backup: goes
+        Backup.Swap swap = Backup.swapFiles(d, phone, "tok");
+        assertEquals("NEW-H\n", get(phone, "history.jsonl"));
+        assertEquals("OLD-H\n", get(phone, "history.jsonl.undo"));
+        assertEquals("OLD-C\n", get(phone, "calls.tsv.undo"));
+        assertEquals("tok", get(phone, "restore.token"));
+        swap.finish();
+        assertEquals(Arrays.asList("history.jsonl", "marks/new.tsv"), names(phone));
+    }
+
+    @Test public void rollbackPutsEverythingBack() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n", "marks/new.tsv", "NEW-M\n");
+        File phone = tmp.newFolder("phone");
+        put(phone, "history.jsonl", "OLD-H\n");
+        put(phone, "calls.tsv", "OLD-C\n");
+        put(phone, "marks/old.tsv", "OLD-M\n");
+        Backup.swapFiles(d, phone, "tok").rollback(); // as when the settings could not be saved
+        assertEquals(Arrays.asList("calls.tsv", "history.jsonl", "marks/old.tsv"), names(phone));
+        assertEquals("OLD-H\n", get(phone, "history.jsonl"));
+        assertEquals("OLD-C\n", get(phone, "calls.tsv"));
+        assertEquals("OLD-M\n", get(phone, "marks/old.tsv"));
+    }
+
+    /** One file cannot be replaced (a folder sits where its old copy would be kept): nothing at all changes. */
+    @Test public void aFailurePartWayChangesNothing() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n", "moves.jsonl", "NEW-MV\n", "teamvers.jsonl", "NEW-T\n", "marks/new.tsv", "NEW-M\n");
+        File phone = tmp.newFolder("phone");
+        put(phone, "history.jsonl", "OLD-H\n");
+        put(phone, "moves.jsonl", "OLD-MV\n");
+        put(phone, "teamvers.jsonl", "OLD-T\n");
+        put(phone, "calls.tsv", "OLD-C\n");
+        put(phone, "marks/old.tsv", "OLD-M\n");
+        put(phone, "teamvers.jsonl.undo/blocker", "x"); // a non-empty folder: the old teamvers.jsonl cannot be moved onto it
+        try {
+            Backup.swapFiles(d, phone, "tok");
+            fail("the swap should have failed");
+        } catch (IOException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("teamvers.jsonl"));
+        }
+        assertEquals(Arrays.asList("calls.tsv", "history.jsonl", "marks/old.tsv", "moves.jsonl", "teamvers.jsonl"), names(phone));
+        assertEquals("OLD-H\n", get(phone, "history.jsonl"));
+        assertEquals("OLD-MV\n", get(phone, "moves.jsonl"));
+        assertEquals("OLD-T\n", get(phone, "teamvers.jsonl"));
+        assertEquals("OLD-C\n", get(phone, "calls.tsv"));
+        assertEquals("OLD-M\n", get(phone, "marks/old.tsv"));
+    }
+
+    /** The app died after the files were swapped and before the settings were saved: the next start undoes the files. */
+    @Test public void recoverUndoesARestoreWhoseSettingsWereNeverSaved() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n");
+        File phone = tmp.newFolder("phone");
+        put(phone, "history.jsonl", "OLD-H\n");
+        put(phone, "marks/old.tsv", "OLD-M\n");
+        Backup.swapFiles(d, phone, "tok");
+        assertEquals(-1, Backup.recover(phone, ""));
+        assertEquals(Arrays.asList("history.jsonl", "marks/old.tsv"), names(phone));
+        assertEquals("OLD-H\n", get(phone, "history.jsonl"));
+        assertEquals(0, Backup.recover(phone, ""));
+    }
+
+    /** The app died after the settings were saved and before the old files were removed: the next start finishes it. */
+    @Test public void recoverFinishesARestoreWhoseSettingsWereSaved() throws Exception {
+        Backup.Data d = backupOf("history.jsonl", "NEW-H\n");
+        File phone = tmp.newFolder("phone");
+        put(phone, "history.jsonl", "OLD-H\n");
+        put(phone, "marks/old.tsv", "OLD-M\n");
+        Backup.swapFiles(d, phone, "tok");
+        assertEquals(1, Backup.recover(phone, "tok"));
+        assertEquals(Arrays.asList("history.jsonl"), names(phone));
+        assertEquals("NEW-H\n", get(phone, "history.jsonl"));
+    }
+
+    @Test public void aBackupNeverCarriesARestoresLeftovers() throws Exception {
+        File a = tmp.newFolder("left");
+        put(a, "history.jsonl", "H\n");
+        put(a, "marks/x.tsv", "M\n");
+        put(a, "marks/x.tsv.undo", "OLD\n");
+        put(a, "marks/y.tsv.restore", "HALF\n");
+        Backup.Data d = Backup.read(new ByteArrayInputStream(make(a)));
+        assertTrue(d.files.containsKey("marks/x.tsv"));
+        assertEquals(2, d.files.size());
+        Map<String, Object> p = prefs();
+        p.put("restoreToken", "tok");
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        Backup.write(bo, p, a, "v", "t");
+        assertFalse(Backup.read(new ByteArrayInputStream(bo.toByteArray())).prefs.containsKey("restoreToken"));
     }
 
     @Test public void countsLines() {

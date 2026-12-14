@@ -37,13 +37,14 @@ final class Glance {
     }
 
     /**
-     * The opposing Pokémon you win least against, among those on at least MIN teams you faced; more battles
-     * settle a tie. Only one you do worse against than you do overall counts: otherwise nothing is "tough".
+     * The opposing Pokémon you win least against, counted over the battles it was brought to (being on their
+     * team at preview is not enough), among those brought at least MIN times; more battles settle a tie. Only
+     * one you do worse against than you do overall counts: otherwise nothing is "tough".
      */
     static Ledger.Mon toughest(Ledger.Report r) {
         Ledger.Mon worst = null;
         for (Ledger.Mon m : r.foes)
-            if (m.team.n >= MIN && m.team.pct() < r.all.pct() && (worst == null || m.team.pct() < worst.team.pct() || (m.team.pct() == worst.team.pct() && m.team.n > worst.team.n))) worst = m;
+            if (m.brought.n >= MIN && m.brought.pct() < r.all.pct() && (worst == null || m.brought.pct() < worst.brought.pct() || (m.brought.pct() == worst.brought.pct() && m.brought.n > worst.brought.n))) worst = m;
         return worst;
     }
 
@@ -61,21 +62,24 @@ final class Glance {
         return new int[]{right, n};
     }
 
-    /** History lists the newest battles only, this many. */
+    /** History draws this many battles at most. */
     static final int LISTED = 150;
 
-    /**
-     * How many battles History's "To review" list has for a format ("" = all): among the newest LISTED, the
-     * losses with no reason given and the battles with starred turns not opened since.
-     */
+    /** A battle that waits for review: a loss with no reason given, or starred turns whose replay hasn't been opened since. */
+    static boolean review(History.E e) {
+        return (e.result == 'L' && e.why.isEmpty()) || (e.stars > 0 && !e.starSeen);
+    }
+
+    /** How many battles wait for review in a format ("" = all), however old: what History's "To review" list holds. */
     static int toReview(List<History.E> all, String format) {
-        int n = 0, seen = 0;
-        for (History.E e : all) {
-            if (!format.isEmpty() && !e.format.equals(format)) continue;
-            if (++seen > LISTED) break;
-            if ((e.result == 'L' && e.why.isEmpty()) || (e.stars > 0 && !e.starSeen)) n++;
-        }
+        int n = 0;
+        for (History.E e : all) if ((format.isEmpty() || e.format.equals(format)) && review(e)) n++;
         return n;
+    }
+
+    /** A rate from 5 to 9 battles is an early result and says so; from 10 up it needs no label. */
+    static String sample(int n) {
+        return n < MIN ? "" : n < 10 ? "early · " + n + " games" : "";
     }
 
     /** The rating in a format now, and how it moved over its newest battles. */

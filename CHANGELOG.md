@@ -18,6 +18,28 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.84.0
+
+Fixes from the second audit:
+
+- Restoring a full backup could leave a mix of old and new data if replacing one file failed part-way, and then said nothing had changed. A restore is now all or nothing: old files are kept until the new ones and the settings are all in place, and put back if any step fails. If the app is closed in the middle, the next start finishes or undoes it.
+- A battle is recorded under the team that was sent for it. Changing or editing the team in use during the battle can no longer put the result on another team or another version of it.
+- History decides won or lost by your side of the battle, not by the name the app is signed in under at that moment (the same weakness 0.82.8 fixed on the result screen).
+- Between games of a set, "What will you change next game?" now shows the correction you wrote. It only looked at the longer note.
+
+Changes:
+
+- Reports → Summary: "At a glance" is now two plain lists that say what they cover. "These battles" follows the filters: the last 20, the best lead, the toughest Pokémon brought. "Your training" is about all your battles: Elo, calls right, to review, today's focus.
+  - Wins and losses in the last-20 strip are filled and hollow marks, so they read without colour.
+  - A rate from 5 to 9 battles is marked "early".
+  - "Toughest" counts the battles a Pokémon was brought to, not every team it was on at preview.
+- "To review", here and in History, now covers every battle, not only the newest 150.
+- Train and Study: in doubles, each Pokémon's tab above the moves shows what it has chosen ("Lunge → Beedrill"). Options → Mode has a switch for it in each of the two modes; Event never shows it. The tabs are 46 high, up from 30.
+- The battle timer is amber from 30 seconds and red only for the last 10.
+- The report filter row fades at its right edge, to show there is more to scroll to.
+- Light theme: green, red and hint text are darker, for contrast on white. Dark theme: hint text is lighter.
+- A move name too long for its button shrinks to fit instead of ending in "…". The doubles move buttons are 2 taller so the second matchup chip is whole.
+
 ## 0.83.0
 
 - Reports → Summary now opens with an "At a glance" card: seven figures that were spread over the Battle tab, History and the report's tabs. A tap on each leads to the page with the detail.

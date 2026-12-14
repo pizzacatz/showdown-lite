@@ -684,11 +684,11 @@ final class TeamPages {
         SpannableStringBuilder key = new SpannableStringBuilder("");
         int k0 = key.length();
         key.append("weak");
-        key.setSpan(new ForegroundColorSpan(0xFFE5484D), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        key.setSpan(new ForegroundColorSpan(Emerald.bad()), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         key.append(" / ");
         k0 = key.length();
         key.append("resist");
-        key.setSpan(new ForegroundColorSpan(0xFF2E9E4F), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+        key.setSpan(new ForegroundColorSpan(Emerald.good()), k0, key.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
         key.append("  ·  number of your Pokémon");
         TextView kt = Emerald.dim(act, "", 12);
         kt.setText(key);
@@ -710,11 +710,11 @@ final class TeamPages {
                 boolean bad = wk >= 3 || (wk >= 2 && rs == 0);
                 SpannableStringBuilder sb = new SpannableStringBuilder();
                 sb.append(String.valueOf(wk));
-                sb.setSpan(new ForegroundColorSpan(bad ? 0xFFE5484D : wk > rs ? 0xFFE0A030 : Emerald.TTL), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new ForegroundColorSpan(bad ? Emerald.bad() : wk > rs ? 0xFFE0A030 : Emerald.TTL), 0, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 sb.append(" / ");
                 int st = sb.length();
                 sb.append(String.valueOf(rs));
-                sb.setSpan(new ForegroundColorSpan(rs > 0 ? 0xFF2E9E4F : Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new ForegroundColorSpan(rs > 0 ? Emerald.good() : Emerald.DIM), st, sb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
                 TextView v = Views.text(act, "", 13, Emerald.TTL, true);
                 v.setText(sb);
                 v.setPadding(dp(6), 0, 0, 0);
@@ -726,7 +726,7 @@ final class TeamPages {
         }
         String warn = Coverage.warnings(r);
         if (!warn.isEmpty()) {
-            TextView w = Views.text(act, "Watch out: " + warn, 13, 0xFFE5484D, false);
+            TextView w = Views.text(act, "Watch out: " + warn, 13, Emerald.bad(), false);
             box.addView(w, Views.full(-1, 8));
         }
         if (!r.anyAttack) return;

@@ -150,9 +150,12 @@ final class Views {
      * nothing. heightDp is the label's height at the normal size (0 = leave its height alone). Call it after
      * the label has been added to its parent.
      */
-    static void fitLine(TextView t, int heightDp) {
+    static void fitLine(TextView t, int heightDp) { fitLine(t, heightDp, false); }
+
+    /** always: also at the normal text size, for a label whose text can be longer than its box (a long move name). */
+    static void fitLine(TextView t, int heightDp, boolean always) {
         android.content.res.Resources r = t.getResources();
-        if (r.getConfiguration().fontScale <= 1.01f) return;
+        if (!always && r.getConfiguration().fontScale <= 1.01f) return;
         int max = Math.max(9, Math.round(t.getTextSize() / r.getDisplayMetrics().density));
         t.setSingleLine(false);
         t.setMaxLines(1);

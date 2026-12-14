@@ -95,6 +95,27 @@ final class Teams {
      * to the team above it (or the new first team). Only deleting the team in use needs this now that the
      * team in use is remembered by id.
      */
+    /**
+     * The team as it was sent to the server for a battle: its id, name and text at that moment. The battle is
+     * recorded under this one, so switching or editing the team in use while it runs can't put the result on
+     * another team or another version.
+     */
+    static void noteSent(SharedPreferences p, T t) {
+        try {
+            p.edit().putString("sentTeam", new org.json.JSONObject().put("id", t.id).put("name", t.name).put("text", t.text).toString()).apply();
+        } catch (org.json.JSONException ignored) { }
+    }
+
+    /** The team last sent for a battle (see noteSent), or null when none was noted. */
+    static T sent(SharedPreferences p) {
+        try {
+            org.json.JSONObject o = new org.json.JSONObject(p.getString("sentTeam", ""));
+            T t = new T(o.getString("name"), o.getString("text"));
+            t.id = o.getString("id");
+            return t;
+        } catch (org.json.JSONException e) { return null; }
+    }
+
     static int inUseAfterDelete(int inUse, int deleted) {
         return inUse >= deleted && inUse > 0 ? inUse - 1 : inUse;
     }

@@ -161,8 +161,10 @@ final class OptionsPage {
         java.io.File dir = act.getFilesDir();
         android.content.Context app = act.getApplicationContext();
         new Thread(() -> {
+            String token = Long.toHexString(System.nanoTime()) + Long.toHexString(new java.util.Random().nextLong());
+            Backup.Swap swap;
             try {
-                Backup.restoreFiles(d, dir);
+                swap = Backup.swapFiles(d, dir, token);
             } catch (Exception e) {
                 String m = "Couldn't restore: " + e.getMessage() + ". Nothing was changed.";
                 act.main.post(() -> act.notice(m));
@@ -179,7 +181,14 @@ final class OptionsPage {
                 else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
                 else if (v instanceof java.util.Set) { @SuppressWarnings("unchecked") java.util.Set<String> s = (java.util.Set<String>) v; e.putStringSet(en.getKey(), s); }
             }
-            e.commit(); // on disk before the restart
+            e.putString(Backup.TOKEN_PREF, token); // says, with the files' own token, that both halves of the restore are in
+            if (!e.commit()) {
+                // The settings are not on disk, so the files go back too. What is in memory is the backup's by now:
+                // the restart below loads the old settings again, so nothing half-restored is ever written.
+                swap.rollback();
+                act.main.post(() -> act.notice("Couldn't restore: the settings could not be saved. Nothing was changed."));
+                try { Thread.sleep(2500); } catch (InterruptedException ignored) { }
+            } else swap.finish();
             android.content.Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
             if (i != null) {
                 i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);

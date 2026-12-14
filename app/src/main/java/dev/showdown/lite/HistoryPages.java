@@ -170,7 +170,7 @@ final class HistoryPages {
                     String foeName = !mine ? "" : Login.toId(p1).equals(me) ? p2 : p1;
                     fmtName = fmtName.replaceFirst("^Gen 9 Champions ", "Champions · ").replaceFirst("^Gen 9 ", "");
                     LinearLayout top = Emerald.hrow(act);
-                    if (!res.isEmpty()) top.addView(Views.text(act, res + "  ", 16, res.equals("Won") ? 0xFF2E9E4F : 0xFFE5484D, true));
+                    if (!res.isEmpty()) top.addView(Views.text(act, res + "  ", 16, res.equals("Won") ? Emerald.good() : Emerald.bad(), true));
                     TextView tt = Emerald.title(act, mine ? "vs " + foeName : p1.isEmpty() ? title : p1 + " vs " + p2, 16);
                     tt.setSingleLine();
                     tt.setEllipsize(TextUtils.TruncateAt.END);
@@ -364,25 +364,36 @@ final class HistoryPages {
         }
         // A battle's card is only made when it is about to scroll into view: making all of them at once is
         // what used to hold the page back for half a second.
-        int shown = Math.min(list.size(), Glance.LISTED);
+        // "To review" looks through every battle, however old; the other views draw the newest only.
+        boolean reviewing = histResult == 3;
+        List<History.E> rows = list;
+        int[] orig = null; // a row's place in list, when rows is a selection from it
+        if (reviewing) {
+            rows = new ArrayList<>();
+            orig = new int[list.size()];
+            for (int i = 0; i < list.size(); i++) if (Glance.review(list.get(i))) { orig[rows.size()] = i; rows.add(list.get(i)); }
+        }
+        final List<History.E> rowList = rows;
+        final int[] origAt = orig;
+        int shown = Math.min(rowList.size(), Glance.LISTED);
         LinearLayout rowsBox = new LinearLayout(act);
         rowsBox.setOrientation(LinearLayout.VERTICAL);
         act.homeCol.addView(rowsBox, Views.full(-1, 0));
         View[] rowView = new View[shown];
         String[] hay = new String[shown];
         for (int i = 0; i < shown; i++) {
-            History.E e = list.get(i);
+            History.E e = rowList.get(i);
             hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs + " " + e.note + (e.mode >= 0 && e.mode < 3 ? " " + Train.NAMES[e.mode] : "")).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
         }
         java.util.function.IntFunction<View> makeRow = i -> {
-            History.E e = list.get(i);
+            History.E e = rowList.get(i);
             LinearLayout bw = new LinearLayout(act);
             bw.setOrientation(LinearLayout.VERTICAL);
             bw.setBackground(Emerald.button(Emerald.WIN));
             bw.setPadding(dp(14), dp(10), dp(14), dp(8));
             LinearLayout top = Emerald.hrow(act);
             TextView res = Views.text(act, e.result == 'W' ? "Won" : e.result == 'L' ? "Lost" : "Tie", 16,
-                    e.result == 'W' ? 0xFF2E9E4F : e.result == 'L' ? 0xFFE5484D : Emerald.DIM, true);
+                    e.result == 'W' ? Emerald.good() : e.result == 'L' ? Emerald.bad() : Emerald.DIM, true);
             top.addView(res, new LinearLayout.LayoutParams(-2, -2));
             TextView vs = Emerald.title(act, "  vs " + e.opp, 16);
             vs.setSingleLine(true);
@@ -390,9 +401,9 @@ final class HistoryPages {
             top.addView(vs, MainActivity.textWeight());
             if (e.elo >= 0) {
                 top.addView(Emerald.value(act, e.elo + " Elo", 14));
-                int dl = History.deltaAt(list, i); // how much this battle moved the rating
+                int dl = History.deltaAt(list, origAt == null ? i : origAt[i]); // how much this battle moved the rating
                 if (dl != History.NO_DELTA) {
-                    TextView dv = Views.text(act, dl > 0 ? "+" + dl : dl < 0 ? "−" + (-dl) : "±0", 13, dl > 0 ? 0xFF2E9E4F : dl < 0 ? 0xFFE5484D : Emerald.DIM, true);
+                    TextView dv = Views.text(act, dl > 0 ? "+" + dl : dl < 0 ? "−" + (-dl) : "±0", 13, dl > 0 ? Emerald.good() : dl < 0 ? Emerald.bad() : Emerald.DIM, true);
                     dv.setPadding(dp(6), 0, 0, 0);
                     top.addView(dv);
                 }
@@ -437,10 +448,10 @@ final class HistoryPages {
         // Search and Won / Lost narrow the battles (the record above stays for the whole format).
         String[][] words = {new String[0]};
         java.util.function.IntPredicate match = i -> {
-            char r = list.get(i).result;
-            History.E he = list.get(i);
+            char r = rowList.get(i).result;
+            History.E he = rowList.get(i);
             // To review: losses not yet put down to anything, and battles with starred turns whose replay hasn't been opened since
-            if (histResult == 3) { if (!((r == 'L' && he.why.isEmpty()) || (he.stars > 0 && !he.starSeen))) return false; }
+            if (histResult == 3) { if (!Glance.review(he)) return false; }
             else if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
             for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
             return true;
@@ -472,7 +483,9 @@ final class HistoryPages {
         drawChips[0] = () -> {
             hChips.removeAllViews();
             hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost", "To review"), histResult, ix -> {
+                boolean other = (ix == 3) != reviewing; // into or out of "To review": another set of battles, so the page is drawn again
                 histResult = ix;
+                if (other) { act.builtMode = -1; act.refresh(); return; }
                 drawChips[0].run();
                 filter.run();
             }));
@@ -484,7 +497,7 @@ final class HistoryPages {
             @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
         });
         filter.run();
-        if (list.size() > shown) act.homeCol.addView(Emerald.dim(act, "Showing the newest " + shown + " of " + list.size() + ".", 13), Views.full(-1, 8));
+        if (rowList.size() > shown) act.homeCol.addView(Emerald.dim(act, "Showing the newest " + shown + " of " + rowList.size() + (reviewing ? " to review." : "."), 13), Views.full(-1, 8));
         LinearLayout files = act.groupCard();
         act.addRow(files, act.listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> act.go(MainActivity.M_REPLAYS)));
         act.addWin(files, 16);

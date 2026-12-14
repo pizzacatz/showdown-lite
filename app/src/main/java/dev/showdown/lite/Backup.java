@@ -36,7 +36,7 @@ final class Backup {
 
     /** Settings that never go in a backup and are never replaced by one: the sign-in, per-phone permissions, caches. */
     static final Set<String> SKIP = new HashSet<>(java.util.Arrays.asList(
-            "sid", "replayTree", "formatsRaw", "usageCheckedAt"));
+            "sid", "replayTree", "formatsRaw", "usageCheckedAt", "restoreToken", "sentTeam"));
 
     /** Data files in the app's files folder (see History, Ledger, Train); "marks/" is a folder (Marks). */
     static final String[] FILES = {"history.jsonl", "moves.jsonl", "teamvers.jsonl", "calls.tsv"};
@@ -87,7 +87,7 @@ final class Backup {
             File[] marks = new File(filesDir, MARKS).listFiles();
             if (marks != null) {
                 java.util.Arrays.sort(marks);
-                for (File m : marks) if (m.isFile() && okName(m.getName())) put(z, "files/" + MARKS + "/" + m.getName(), read(m));
+                for (File m : marks) if (m.isFile() && okName(m.getName()) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(STAGED)) put(z, "files/" + MARKS + "/" + m.getName(), read(m));
             }
         }
     }
@@ -209,31 +209,132 @@ final class Backup {
     // ---- restoring the files (the settings are put back by the caller, which owns SharedPreferences)
 
     /**
-     * Makes the files folder match the backup: every known data file is replaced or, when the backup has none,
-     * removed. Each file is written beside its place and renamed in, so a failure part-way never leaves half a file.
+     * A restore's file changes, made but not yet final: every file that was replaced or removed is kept beside
+     * its place (name + ".undo") until finish(). rollback() puts them all back.
      */
-    static void restoreFiles(Data d, File filesDir) throws IOException {
+    static final class Swap {
+        private final List<File[]> moved = new ArrayList<>(); // {the file's place, where the old one is kept (null: there was none)}
+        private final File token;
+        private Swap(File token) { this.token = token; }
+
+        /** The restore stands: the kept old files go. */
+        void finish() {
+            for (File[] m : moved) if (m[1] != null) m[1].delete();
+            token.delete();
+        }
+
+        /** The restore is off: every place gets its old file back, or is emptied if it had none. */
+        void rollback() {
+            for (int i = moved.size() - 1; i >= 0; i--) {
+                File dst = moved.get(i)[0], old = moved.get(i)[1];
+                dst.delete();
+                if (old != null) old.renameTo(dst);
+            }
+            token.delete();
+        }
+    }
+
+    static final String UNDO = ".undo", STAGED = ".restore", TOKEN = "restore.token";
+    /** The setting that carries a finished restore's token (see recover). */
+    static final String TOKEN_PREF = "restoreToken";
+
+    /**
+     * Makes the files folder match the backup: every known data file is replaced or, when the backup has none,
+     * removed. Nothing is lost on the way: the new files are all written first, each old file is moved aside
+     * rather than deleted, and if any step fails everything is put back and the error is thrown. The caller
+     * then saves the settings and calls finish(), or rollback() if the settings could not be saved.
+     *
+     * token is written to files/restore.token first, and the caller saves the same token with the settings:
+     * if the app dies in between, recover() can tell on the next start whether the restore went through.
+     */
+    static Swap swapFiles(Data d, File filesDir, String token) throws IOException {
         File marks = new File(filesDir, MARKS);
-        // Write everything first; only then swap, so a full disk fails before anything is lost.
-        List<File[]> swaps = new ArrayList<>();
+        // 1. write everything first, so a full disk fails before anything is touched
+        List<File[]> staged = new ArrayList<>();
         try {
             for (Map.Entry<String, byte[]> e : d.files.entrySet()) {
                 if (!okFile(e.getKey())) continue;
                 File dst = new File(filesDir, e.getKey());
                 File dir = dst.getParentFile();
                 if (dir != null && !dir.isDirectory() && !dir.mkdirs()) throw new IOException("couldn't make " + dir.getName());
-                File tmp = new File(dst.getPath() + ".restore");
+                File tmp = new File(dst.getPath() + STAGED);
                 try (FileOutputStream o = new FileOutputStream(tmp)) { o.write(e.getValue()); o.getFD().sync(); }
-                swaps.add(new File[]{tmp, dst});
+                staged.add(new File[]{tmp, dst});
             }
         } catch (IOException e) {
-            for (File[] s : swaps) s[0].delete();
+            for (File[] s : staged) s[0].delete();
             throw e;
         }
-        for (String f : FILES) if (!d.files.containsKey(f)) new File(filesDir, f).delete();
-        File[] old = marks.listFiles();
-        if (old != null) for (File m : old) if (m.isFile() && !m.getName().endsWith(".restore") && !d.files.containsKey(MARKS + "/" + m.getName())) m.delete();
-        for (File[] s : swaps) if (!s[0].renameTo(s[1])) throw new IOException("couldn't replace " + s[1].getName());
+        File tf = new File(filesDir, TOKEN);
+        try (FileOutputStream o = new FileOutputStream(tf)) { o.write(token.getBytes(StandardCharsets.UTF_8)); o.getFD().sync(); }
+        catch (IOException e) { for (File[] s : staged) s[0].delete(); throw e; }
+        Swap swap = new Swap(tf);
+        try {
+            // 2. known files the backup doesn't have are moved aside
+            List<File> gone = new ArrayList<>();
+            for (String f : FILES) if (!d.files.containsKey(f)) gone.add(new File(filesDir, f));
+            File[] old = marks.listFiles();
+            if (old != null) for (File m : old)
+                if (m.isFile() && !m.getName().endsWith(STAGED) && !m.getName().endsWith(UNDO) && !d.files.containsKey(MARKS + "/" + m.getName())) gone.add(m);
+            for (File g : gone) {
+                if (!g.exists()) continue;
+                File keep = new File(g.getPath() + UNDO);
+                keep.delete();
+                if (!g.renameTo(keep)) throw new IOException("couldn't set aside " + g.getName());
+                swap.moved.add(new File[]{g, keep});
+            }
+            // 3. each new file takes its place, the old one kept beside it
+            for (File[] s : staged) {
+                File keep = null;
+                if (s[1].exists()) {
+                    keep = new File(s[1].getPath() + UNDO);
+                    keep.delete();
+                    if (!s[1].renameTo(keep)) throw new IOException("couldn't set aside " + s[1].getName());
+                }
+                swap.moved.add(new File[]{s[1], keep});
+                if (!s[0].renameTo(s[1])) throw new IOException("couldn't replace " + s[1].getName());
+            }
+        } catch (IOException e) {
+            swap.rollback();
+            for (File[] s : staged) s[0].delete();
+            throw e;
+        }
+        return swap;
+    }
+
+    /** The whole of swapFiles and finish() in one, for when there are no settings to save with it. */
+    static void restoreFiles(Data d, File filesDir) throws IOException {
+        swapFiles(d, filesDir, "").finish();
+    }
+
+    /**
+     * On start: tidies up after a restore the app did not live to finish. If the settings carry the restore's
+     * token the restore went through, and only the kept old files are left to remove; if not, the files go back
+     * to what they were, to match the settings that were never replaced. Returns what it did: 0 nothing to do,
+     * 1 finished a restore, -1 undid one.
+     */
+    static int recover(File filesDir, String settingsToken) {
+        File tf = new File(filesDir, TOKEN);
+        if (!tf.exists()) return 0;
+        String token = "";
+        try { token = new String(read(tf), StandardCharsets.UTF_8); } catch (IOException ignored) { }
+        boolean done = !token.isEmpty() && token.equals(settingsToken);
+        List<File> all = new ArrayList<>();
+        File[] top = filesDir.listFiles(), ms = new File(filesDir, MARKS).listFiles();
+        if (top != null) all.addAll(java.util.Arrays.asList(top));
+        if (ms != null) all.addAll(java.util.Arrays.asList(ms));
+        for (File f : all) {
+            String n = f.getPath();
+            if (n.endsWith(STAGED)) f.delete();
+            else if (n.endsWith(UNDO)) {
+                if (done) f.delete();
+                else { File dst = new File(n.substring(0, n.length() - UNDO.length())); dst.delete(); f.renameTo(dst); }
+            }
+        }
+        // a file the unfinished restore put where there was none before has no ".undo" to say so; the settings
+        // it belonged with were never saved, and the next full backup or restore replaces it
+        tf.delete();
+        return done ? 1 : -1;
     }
 
     private static byte[] read(File f) throws IOException {

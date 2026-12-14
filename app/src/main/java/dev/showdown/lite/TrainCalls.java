@@ -46,9 +46,11 @@ final class TrainCalls {
             host.switchRow("Call who moves first (among moves of the same priority)", "trOrder", false, false, null);
             host.switchRow("Call the damage you take (whether each of yours lasts the turn)", "trLive", false, false, null);
             host.switchRow("Call their lead (at team preview)", "trLead", true, false, null);
+            host.switchRow("Show each choice on its tab (in doubles: the move and target your first Pokémon has, above the second one's moves)", "trPickLine", true, false, null);
         } else if (m == Train.STUDY) {
             host.switchRow("Call their play (a move, Protect or a switch; graded like Train's)", "stPlay", false, false, null);
             host.switchRow("Call their lead (at team preview)", "stLead", false, false, null);
+            host.switchRow("Show each choice on its tab (in doubles: the move and target your first Pokémon has, above the second one's moves)", "stPickLine", true, false, null);
         }
         host.addOpt(host.optionRow("Training scorecard (how your calls have gone)", "›", null, v -> showScorecard()));
     }

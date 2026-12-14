@@ -35,6 +35,7 @@ final class Matchmaking {
             return false;
         }
         host.send("|/utm " + Team.toJson(sets));
+        Teams.noteSent(prefs, t);
         return true;
     }
 
