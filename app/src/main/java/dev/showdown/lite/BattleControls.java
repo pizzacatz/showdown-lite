@@ -843,11 +843,13 @@ final class BattleControls {
         }
         host.controls.addView(heads, Views.full(-1, 8));
         host.controls.addView(slots, Views.full(54, 3));
+        // The six as a grid of two columns, like the Switch tab: the battle page does not scroll, and six full
+        // rows under the places ran off the bottom of the screen. Colour says lead or back; the places say the order.
+        List<View> tiles = new ArrayList<>();
         for (int i = 0; i < total; i++) {
             int idx = i + 1;
             int pos = host.previewOrder.indexOf(idx);
-            String tag = pos < 0 ? "" : pos < leads ? "lead" : "back";
-            View b = monButton(mons.optJSONObject(i), tag, false, v -> {
+            View b = monButton(mons.optJSONObject(i), "", false, v -> {
                 if (host.previewOrder.contains(idx)) host.previewOrder.remove(Integer.valueOf(idx));
                 else if (host.previewOrder.size() < need) host.previewOrder.add(idx);
                 if (host.previewOrder.size() == need) {
@@ -864,8 +866,10 @@ final class BattleControls {
                 o.setStroke(dp(1.5f), backLine);
                 b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), o, null));
             }
-            host.controls.addView(b, Views.full(52, 6));
+            if (pos >= 0) b.setContentDescription(b.getContentDescription() + (pos < leads ? ", lead" : ", back"));
+            tiles.add(b);
         }
+        addGrid(tiles, 52);
     }
 
     /** Between games of a set: Showdown's "I'm ready" (the next game starts when both are, or after 40 s), and forfeiting the set. */

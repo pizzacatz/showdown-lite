@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.85.1
+
+- Team preview: your six are now tiles in two columns, like the Switch tab, not six full rows. The battle page does not scroll, and with Train's "Call their lead" row above them the last rows ran off the bottom of the screen and could not be tapped. All six now fit, with the four places above them.
+- A tile's colour says lead (filled blue) or back (outlined); the "lead" and "back" words on the rows are gone with the rows.
+
 ## 0.85.0
 
 - Team preview shows your picks as four places above the list: the leads, then the back. A lead is a filled blue tile and a back pick an outlined one, the same colours History uses for who led and who came in later. Tapping a filled place takes that Pokémon out, and the ones after it move up.
