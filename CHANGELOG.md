@@ -18,6 +18,21 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.0
+
+- **Back up everything.** Options → Your data has "Back up everything to a file" and "Restore everything
+  from a backup file". The backup is one zip with your teams (with their notes, and the ids that tie them to
+  their history), match history, team versions, game plans, replay notes and stars, training calls, friends
+  and options. The team backup in the Teams menu is unchanged: it is Showdown's own text format, which has no
+  room for notes or history.
+  - Left out: your sign-in, and saved replay files (they are in their own folder already).
+  - Restoring first shows what the backup holds beside what is on the phone, then replaces everything and
+    restarts the app. A file that isn't a backup, is damaged or comes from a newer version is refused and
+    nothing changes. Restore is off during a battle.
+- **Publishing checks.** `tools/publish_apk.sh` now refuses uncommitted changes, a `versionCode` that doesn't
+  match `versionName`, and a version with no section here; it runs the tests and lint before building, and
+  retries creating the release. A GitHub workflow runs the tests, lint and a build on every push.
+
 ## 0.81.2
 
 Reliability fixes from a code audit.

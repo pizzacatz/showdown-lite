@@ -7,8 +7,8 @@ android {
         applicationId 'dev.showdown.lite'
         minSdk 26
         targetSdk 36
-        versionCode 8102 // major*10000 + minor*100 + patch; bump with versionName (see CHANGELOG.md)
-        versionName '0.81.2'
+        versionCode 8200 // major*10000 + minor*100 + patch; bump with versionName (see CHANGELOG.md)
+        versionName '0.82.0'
     }
     buildTypes {
         release {

@@ -81,7 +81,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
 
     // home screens (Showdown Advance's window stack); M_LOG shows the chat/log full height
     private static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9, M_MORE = 10, M_REPORTS = 11, M_PLANS = 12, M_PLAN = 13;
-    private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45;
+    private static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45, REQ_FULL_BACKUP = 46, REQ_FULL_RESTORE = 47;
     private int homeMode = M_HOME, builtMode = -1;
     private boolean builtNamed;
     private int builtConn;
@@ -1443,6 +1443,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (req == REQ_BACKUP) writeBackup(data.getData()); else readBackup(data.getData());
             return;
         }
+        if ((req == REQ_FULL_BACKUP || req == REQ_FULL_RESTORE) && res == RESULT_OK && data != null && data.getData() != null) {
+            if (req == REQ_FULL_BACKUP) writeFullBackup(data.getData()); else readFullBackup(data.getData());
+            return;
+        }
         if (req == REQ_DECK) {
             if (res == RESULT_OK && data != null && data.getData() != null && deckJson != null)
                 try (java.io.OutputStream o = getContentResolver().openOutputStream(data.getData())) { o.write(deckJson.getBytes("UTF-8")); notice("Deck saved."); }
@@ -2199,8 +2203,108 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         switchRow("Stay signed in", "staySignedIn", true, false, () -> { if (!opt("staySignedIn", true)) prefs.edit().remove("sid").apply(); });
     }
 
+    // ---- full backup (Backup: one zip of the settings and data files) ----
+
+    private void fullBackup() {
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_CREATE_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("application/zip")
+                .putExtra(android.content.Intent.EXTRA_TITLE, "Showdown Lite backup " + new java.text.SimpleDateFormat("yyyy-MM-dd", java.util.Locale.US).format(new java.util.Date()) + ".zip");
+        try { startActivityForResult(i, REQ_FULL_BACKUP); } catch (Exception e) { notice("No file picker on this phone."); }
+    }
+
+    private void fullRestore() {
+        if (battle != null && !battle.ended) { notice("Finish your battle first."); return; }
+        android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT)
+                .addCategory(android.content.Intent.CATEGORY_OPENABLE).setType("*/*")
+                .putExtra(android.content.Intent.EXTRA_MIME_TYPES, new String[]{"application/zip", "application/x-zip-compressed", "application/octet-stream"});
+        try { startActivityForResult(i, REQ_FULL_RESTORE); } catch (Exception e) { notice("No file picker on this phone."); }
+    }
+
+    private static String plural(int n, String one) { return n + " " + one + (n == 1 ? "" : "s"); }
+
+    private void writeFullBackup(android.net.Uri uri) {
+        java.util.Map<String, ?> all = new java.util.HashMap<>(prefs.getAll());
+        int teams = Teams.all(prefs).size(), battles = History.all(prefs).size();
+        String ver = appVersion();
+        String made = new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm", java.util.Locale.US).format(new java.util.Date());
+        java.io.File dir = getFilesDir();
+        new Thread(() -> {
+            String m;
+            try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
+                if (o == null) throw new java.io.IOException("can't write there");
+                Backup.write(o, all, dir, ver, made);
+                m = "Backed up " + plural(teams, "team") + " and " + plural(battles, "battle") + ".";
+            } catch (Exception e) { m = "Couldn't save the backup: " + e.getMessage(); }
+            String mm = m;
+            main.post(() -> notice(mm));
+        }, "full-backup").start();
+    }
+
+    private void readFullBackup(android.net.Uri uri) {
+        new Thread(() -> {
+            Backup.Data data = null;
+            String err = null;
+            try (java.io.InputStream in = getContentResolver().openInputStream(uri)) {
+                if (in == null) throw new java.io.IOException("it can't be opened");
+                data = Backup.read(in);
+            } catch (Exception e) { err = e.getMessage(); }
+            Backup.Data d = data;
+            String e2 = err;
+            main.post(() -> {
+                if (destroyed) return;
+                if (d == null) { notice("Couldn't use that file: " + e2 + "."); return; }
+                new Sheet(this)
+                        .setTitle("Restore this backup?")
+                        .setMessage("Backup" + (d.made.isEmpty() ? "" : " from " + d.made) + (d.app.isEmpty() ? "" : ", version " + d.app) + ":\n"
+                                + plural(d.teams(), "team") + " and " + plural(d.battles(), "battle") + ".\n\n"
+                                + "On this phone now:\n" + plural(Teams.all(prefs).size(), "team") + " and " + plural(History.all(prefs).size(), "battle") + ".\n\n"
+                                + "Everything on this phone is replaced by the backup: teams, notes, history, game plans and options. "
+                                + "Your sign-in and saved replay files stay. The app then restarts.")
+                        .setPositiveButton("Restore", (dl, x) -> applyFullBackup(d))
+                        .setNegativeButton("Cancel", null).show();
+            });
+        }, "full-restore").start();
+    }
+
+    /** Replaces the data files and settings with the backup's, then restarts the app so nothing held in memory is written back over them. */
+    private void applyFullBackup(Backup.Data d) {
+        if (battle != null && !battle.ended) { notice("Finish your battle first."); return; }
+        java.io.File dir = getFilesDir();
+        android.content.Context app = getApplicationContext();
+        new Thread(() -> {
+            try {
+                Backup.restoreFiles(d, dir);
+            } catch (Exception e) {
+                String m = "Couldn't restore: " + e.getMessage() + ". Nothing was changed.";
+                main.post(() -> notice(m));
+                return;
+            }
+            android.content.SharedPreferences.Editor e = prefs.edit();
+            for (String k : prefs.getAll().keySet()) if (!Backup.SKIP.contains(k)) e.remove(k);
+            for (java.util.Map.Entry<String, Object> en : d.prefs.entrySet()) {
+                Object v = en.getValue();
+                if (v instanceof String) e.putString(en.getKey(), (String) v);
+                else if (v instanceof Boolean) e.putBoolean(en.getKey(), (Boolean) v);
+                else if (v instanceof Integer) e.putInt(en.getKey(), (Integer) v);
+                else if (v instanceof Long) e.putLong(en.getKey(), (Long) v);
+                else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
+                else if (v instanceof java.util.Set) { @SuppressWarnings("unchecked") java.util.Set<String> s = (java.util.Set<String>) v; e.putStringSet(en.getKey(), s); }
+            }
+            e.commit(); // on disk before the restart
+            android.content.Intent i = app.getPackageManager().getLaunchIntentForPackage(app.getPackageName());
+            if (i != null) {
+                i.addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK | android.content.Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                app.startActivity(i);
+            }
+            System.exit(0);
+        }, "full-restore-apply").start();
+    }
+
     /** The app's version, what changed, updates, and the usage data behind the "Most used" lists. */
     private void versionFooter() {
+        sectionHeader("Your data");
+        addOpt(optionRow("Back up everything to a file (teams, notes, history, game plans and options)", "›", null, v -> fullBackup()));
+        addOpt(optionRow("Restore everything from a backup file", "›", null, v -> fullRestore()));
         sectionHeader("About");
         View about = optionRow("Showdown Lite", appVersion(), null, null);
         about.setClickable(false);
