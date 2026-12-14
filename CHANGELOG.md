@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.85.0
+
+- Team preview shows your picks as four places above the list: the leads, then the back. A lead is a filled blue tile and a back pick an outlined one, the same colours History uses for who led and who came in later. Tapping a filled place takes that Pokémon out, and the ones after it move up.
+- The list rows are coloured the same way and say "lead" or "back".
+- The team is still sent on the fourth tap; there is no confirm step. The "Pick 4 in order" line is gone, since the places say it.
+
 ## 0.84.0
 
 Fixes from the second audit:

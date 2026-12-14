@@ -799,12 +799,54 @@ final class BattleControls {
             }
             return;
         }
-        int need = pick;
-        prompt("Pick " + need + " in order — first " + host.battle.activeCount + " lead  (" + host.previewOrder.size() + "/" + need + ")");
+        int need = pick, leads = Math.min(host.battle.activeCount, need);
+        // The picks as places: the leads, then the back. Coloured as History colours who led and who came in
+        // later: a lead is a filled tile, a back pick an outlined one. A tap on a filled place empties it.
+        int leadFill = Emerald.dark ? 0xFF27406B : 0xFFC9DAFA, backLine = Emerald.dark ? 0xFF4A5466 : 0xFF9AA0B5;
+        LinearLayout heads = new LinearLayout(host), slots = new LinearLayout(host);
+        for (int k = 0; k < need; k++) {
+            boolean lead = k < leads;
+            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(0, -2, 1);
+            if (k > 0) hp.leftMargin = dp(6);
+            heads.addView(Views.text(host, k == 0 ? (leads == 1 ? "Lead" : "Leads") : k == leads ? "Back" : "", 12, host.C_DIM, true), hp);
+            int idx = k < host.previewOrder.size() ? host.previewOrder.get(k) : 0;
+            JSONObject mon = idx > 0 ? mons.optJSONObject(idx - 1) : null;
+            LinearLayout slot = new LinearLayout(host);
+            slot.setOrientation(LinearLayout.VERTICAL);
+            slot.setGravity(Gravity.CENTER);
+            GradientDrawable g = Views.round(mon != null && lead ? leadFill : 0, 10);
+            if (mon == null) g.setStroke(dp(1.5f), backLine, dp(5), dp(4)); // an empty place: a dashed outline
+            else if (!lead) g.setStroke(dp(1.5f), backLine);
+            slot.setBackground(g);
+            if (mon == null) {
+                TextView num = Views.text(host, String.valueOf(k + 1), 13, host.C_DIM, true);
+                num.setGravity(Gravity.CENTER);
+                slot.addView(num, new LinearLayout.LayoutParams(-1, -2));
+            }
+            else {
+                String species = mon.optString("details").split(",")[0];
+                ImageView iv = new ImageView(host);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Icons.load(iv, species);
+                slot.addView(iv, new LinearLayout.LayoutParams(dp(34), dp(28)));
+                TextView nm = Views.text(host, Battle.shown(Battle.identName(mon.optString("ident")), species, true), 11, MainActivity.C_TEXT, true);
+                nm.setGravity(Gravity.CENTER);
+                nm.setMaxLines(1);
+                nm.setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
+                slot.addView(nm, new LinearLayout.LayoutParams(-1, dp(15)));
+                slot.setContentDescription((lead ? "Lead " : "Back ") + (k + 1) + ": " + nm.getText() + ". Tap to take it out.");
+                slot.setOnClickListener(v -> { host.previewOrder.remove(Integer.valueOf(idx)); host.refresh(); });
+            }
+            LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(54), 1);
+            if (k > 0) sp.leftMargin = dp(6);
+            slots.addView(slot, sp);
+        }
+        host.controls.addView(heads, Views.full(-1, 8));
+        host.controls.addView(slots, Views.full(54, 3));
         for (int i = 0; i < total; i++) {
             int idx = i + 1;
             int pos = host.previewOrder.indexOf(idx);
-            String tag = pos < 0 ? "" : (pos + 1) + (pos < host.battle.activeCount ? " · lead" : "");
+            String tag = pos < 0 ? "" : pos < leads ? "lead" : "back";
             View b = monButton(mons.optJSONObject(i), tag, false, v -> {
                 if (host.previewOrder.contains(idx)) host.previewOrder.remove(Integer.valueOf(idx));
                 else if (host.previewOrder.size() < need) host.previewOrder.add(idx);
@@ -816,7 +858,12 @@ final class BattleControls {
                     host.sendChoice("team " + s);
                 } else host.refresh();
             });
-            if (pos >= 0) b.setBackground(Views.ripple(Views.darken(MainActivity.C_ACCENT, 0.7f), 12));
+            if (pos >= 0 && pos < leads) b.setBackground(Views.ripple(leadFill, 12));
+            else if (pos >= 0) {
+                GradientDrawable o = Views.round(host.C_BTN, 12);
+                o.setStroke(dp(1.5f), backLine);
+                b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), o, null));
+            }
             host.controls.addView(b, Views.full(52, 6));
         }
     }
