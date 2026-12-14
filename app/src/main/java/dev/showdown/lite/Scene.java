@@ -81,6 +81,7 @@ final class Scene extends WebView {
             }
             @Override public void onLongPress(android.view.MotionEvent e) { tipAt(e.getX(), e.getY()); }
         });
+        //noinspection ClickableViewAccessibility -- a long press shows the tooltip for what is under the finger; the scene has no click
         setOnTouchListener((v, e) -> { gd.onTouchEvent(e); return true; });
     }
 

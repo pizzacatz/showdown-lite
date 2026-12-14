@@ -1723,6 +1723,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (atBottom) logStick = true;
             else if (logTouching) logStick = false;
         });
+        //noinspection ClickableViewAccessibility -- only notes that a finger is on the log (it stops following the newest line); it handles nothing
         logScroll.setOnTouchListener((v, ev) -> {
             int a = ev.getActionMasked();
             logTouching = a == android.view.MotionEvent.ACTION_DOWN || a == android.view.MotionEvent.ACTION_MOVE;

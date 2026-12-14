@@ -43,6 +43,7 @@ final class DragSort {
         DragSort d = new DragSort(box, scroll, rows, onDrop);
         for (View r : rows) {
             r.setOnLongClickListener(v -> { d.lift(v); return true; });
+            //noinspection ClickableViewAccessibility -- only follows a drag that a long press started; taps and clicks pass through untouched
             r.setOnTouchListener((v, e) -> d.touch(v, e));
         }
     }

@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.7
+
+- Replays: the turn slider and the speed slider now have spoken names for screen readers.
+- Lint's six touch warnings are settled: each is a gesture on a spot (a name in the log, a drag, the scene's long press), not a button, and says so in the code.
+- Measured, not changed: with 1,051 battles in the history, each page is rebuilt in 2 to 21 ms on average (33 ms at worst) and the battle controls in about 3 ms, so redrawing pages whole stays as it is.
+
 ## 0.82.6
 
 - Nothing changes in the app. Publishing is safer:

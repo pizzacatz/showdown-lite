@@ -324,6 +324,7 @@ final class PsLog {
                 return true;
             }
         });
+        //noinspection ClickableViewAccessibility -- a tap means the name, move or turn under the finger; the log as a whole has no click
         tv.setOnTouchListener((v, e) -> { gd.onTouchEvent(e); return true; });
     }
 

@@ -168,6 +168,7 @@ public final class ReplayActivity extends Activity {
         turnText.setOnClickListener(v -> pickTurn());
         r1.addView(turnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         seek = new SeekBar(this);
+        seek.setContentDescription("Turn: drag to move through the replay");
         seek.setPadding(dp(14), 0, dp(10), 0);
         seek.setProgressTintList(ColorStateList.valueOf(C_ACCENT));
         seek.setThumbTintList(ColorStateList.valueOf(C_ACCENT));
@@ -338,6 +339,7 @@ public final class ReplayActivity extends Activity {
         row.addView(speedText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT));
 
         speedBar = new SeekBar(this);
+        speedBar.setContentDescription("Playback speed");
         speedBar.setMax(SPEEDS.length - 1);
         speedBar.setPadding(dp(14), 0, dp(14), 0);
         android.graphics.drawable.GradientDrawable track = new android.graphics.drawable.GradientDrawable(
