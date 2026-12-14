@@ -2230,6 +2230,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         java.io.File dir = getFilesDir();
         new Thread(() -> {
             String m;
+            History.flush(); // a change made a moment ago is in the file before it is copied
             try (java.io.OutputStream o = getContentResolver().openOutputStream(uri, "wt")) {
                 if (o == null) throw new java.io.IOException("can't write there");
                 Backup.write(o, all, dir, ver, made);
@@ -3551,8 +3552,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                         .setPositiveButton("Add", (d, x) -> {
                             List<Teams.T> l = Teams.all(prefs);
                             l.addAll(0, add); // restored teams go to the top, like new ones
-                            Teams.save(prefs, l);
-                            Teams.setInUse(prefs, Teams.inUse(prefs) + add.size());
+                            Teams.save(prefs, l); // the team in use is remembered by id, so it stays in use
                             notice("Added " + add.size() + (add.size() == 1 ? " team." : " teams."));
                             builtMode = -1;
                             refresh();
@@ -3779,8 +3779,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         copy.notes = src.notes;
         copy.head = src.head; // its own team from here on, starting from the version the original was last played with
         l.add(0, copy); // the newest team goes to the top
-        Teams.save(prefs, l);
-        Teams.setInUse(prefs, Teams.inUse(prefs) + 1);
+        Teams.save(prefs, l); // the team in use is remembered by id, so it stays in use
         notice("Copied: now editing “" + src.name + " (copy)”.");
         startEdit(0, src.name + " (copy)", src.text);
         builtMode = -1;

@@ -18,6 +18,20 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.82.1
+
+More from the code audit. Nothing looks different.
+
+- **The team in use is remembered by the team itself**, not by its place in the list. Adding, copying,
+  deleting, reordering or restoring teams can no longer leave a different team in use. The first start after
+  updating carries your current choice over.
+- **Saving the match history no longer holds up the screen.** Starring a turn, writing a review or opening a
+  starred replay rewrote the whole history (up to 10,000 battles) as text before the screen could move on.
+  That work now happens in the background, and a rewrite that a later one replaces is skipped.
+- **Tests.** 41 unit tests now, with new ones for the saved teams, the match history file, reading and
+  writing team text, the type an ability gives a move, and a first real battle log run through the battle
+  reader (`app/src/test/resources/battles`).
+
 ## 0.82.0
 
 - **Back up everything.** Options → Your data has "Back up everything to a file" and "Restore everything

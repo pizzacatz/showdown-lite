@@ -61,26 +61,47 @@ final class Teams {
         p.edit().putString("teams", a.toString()).apply();
     }
 
-    static int inUse(SharedPreferences p) {
-        int n = all(p).size();
-        int i = p.getInt("teamInUse", 0);
-        return n == 0 ? -1 : Math.max(0, Math.min(n - 1, i));
+    /**
+     * The team in use, as a place in the list (-1 with no teams). It is remembered by the team's permanent id
+     * ("teamInUseId"), so adding, deleting, reordering or restoring teams never changes which team it is. The
+     * place ("teamInUse") is what builds before 0.82.1 kept; it is still written, and used when the id is
+     * missing or its team is gone.
+     */
+    static int inUse(SharedPreferences p) { return inUse(p, all(p)); }
+
+    static int inUse(SharedPreferences p, List<T> teams) {
+        int n = teams.size();
+        if (n == 0) return -1;
+        String id = p.getString("teamInUseId", "");
+        if (!id.isEmpty()) for (int i = 0; i < n; i++) if (teams.get(i).id.equals(id)) return i;
+        // No id yet (data from before 0.82.1), or its team is gone: go by the place, and remember that team's id
+        // now, so the next change to the list can't move the choice to another team.
+        int i = Math.max(0, Math.min(n - 1, p.getInt("teamInUse", 0)));
+        p.edit().putString("teamInUseId", teams.get(i).id).putInt("teamInUse", i).apply();
+        return i;
     }
 
-    static void setInUse(SharedPreferences p, int i) { p.edit().putInt("teamInUse", i).apply(); }
+    /** Puts the team at this place of the saved list in use. Call it after saving a changed list, not before. */
+    static void setInUse(SharedPreferences p, int i) {
+        List<T> teams = all(p);
+        SharedPreferences.Editor e = p.edit().putInt("teamInUse", i);
+        if (i >= 0 && i < teams.size()) e.putString("teamInUseId", teams.get(i).id); else e.remove("teamInUseId");
+        e.apply();
+    }
 
     /**
      * Where the team in use sits once the team at {@code deleted} is gone, both as positions in the list
      * before the delete. A team below the deleted one moves up a place; deleting the one in use hands over
-     * to the team above it (or the new first team).
+     * to the team above it (or the new first team). Only deleting the team in use needs this now that the
+     * team in use is remembered by id.
      */
     static int inUseAfterDelete(int inUse, int deleted) {
         return inUse >= deleted && inUse > 0 ? inUse - 1 : inUse;
     }
 
     static T current(SharedPreferences p) {
-        List<T> all = all(p);
-        int i = inUse(p);
+        List<T> all = all(p); // read once: the place is worked out from this same list
+        int i = inUse(p, all);
         return i < 0 ? null : all.get(i);
     }
 

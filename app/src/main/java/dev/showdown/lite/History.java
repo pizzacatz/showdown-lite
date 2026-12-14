@@ -170,6 +170,12 @@ final class History {
         }, "history-load").start();
     }
 
+    /** Tests: starts over with this file, with no Android around. */
+    static void useFile(java.io.File f) {
+        flush();
+        synchronized (History.class) { file = f; cache = null; }
+    }
+
     private static void load(SharedPreferences p) {
         synchronized (History.class) {
             if (cache != null) return;
@@ -251,13 +257,28 @@ final class History {
 
     /** Replaces the list (after a change to battles already in it): the file is rewritten in the background. */
     static void save(SharedPreferences p, List<E> list) {
-        String text;
+        final ArrayList<E> snap;
+        final int gen;
         synchronized (History.class) {
             cache = new ArrayList<>(list.size() > MAX ? list.subList(0, MAX) : list);
-            text = text(cache);
+            snap = cache; // never changed in place: add() and save() swap in a new list
+            gen = ++saveGen;
         }
         teamSummary(p);
-        IO.execute(() -> write(text));
+        // Turning thousands of battles into text is the slow part, so it happens on the writer thread. A battle
+        // holds only numbers and strings, so reading it there is safe. A rewrite that a later one will replace
+        // is skipped: nothing between them can be lost, since the later one holds the whole list.
+        IO.execute(() -> {
+            synchronized (History.class) { if (gen != saveGen) return; }
+            write(text(snap));
+        });
+    }
+
+    private static int saveGen; // under History.class
+
+    /** Waits for the writes asked for so far (tests; and before the file is copied into a backup). */
+    static void flush() {
+        try { IO.submit(() -> { }).get(10, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception ignored) { }
     }
 
     /** Adds a finished battle (once per battle room). */
