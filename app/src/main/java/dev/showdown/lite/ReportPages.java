@@ -87,13 +87,15 @@ final class ReportPages {
     static final int CELL = 62;
 
     /** The column titles over a table's cells. */
-    View statHead(String... cols) {
+    View statHead(String... cols) { return statHead(CELL, cols); }
+
+    View statHead(int cell, String... cols) {
         LinearLayout r = Emerald.hrow(act);
         r.addView(new View(act), MainActivity.textWeight());
         for (String s : cols) {
             TextView t = Views.text(act, s, 11, Emerald.DIM, true);
             t.setGravity(Gravity.CENTER);
-            r.addView(t, new LinearLayout.LayoutParams(dp(CELL), -2));
+            r.addView(t, new LinearLayout.LayoutParams(dp(cell), -2));
         }
         return r;
     }
@@ -697,6 +699,14 @@ final class ReportPages {
         }
         // One row of filters: format, team, opposing Pokémon, period. (The format used to have a row of its own.)
         LinearLayout pills = Emerald.hrow(act);
+        if (repFilter.four != null) { // set by tapping a row of "Your fours": shown first, so it can't be on unnoticed
+            TextView fourPill = filterPill("One four", true, v -> { repFilter.four = null; repChanged(); });
+            fourPill.setText("One four  ✕");
+            fourPill.setContentDescription("Only one four's battles. Tap to show every battle.");
+            LinearLayout.LayoutParams fl = new LinearLayout.LayoutParams(-2, dp(34));
+            fl.rightMargin = fmts.size() > 1 ? dp(8) : 0; // the format pill has no gap of its own; the others bring theirs
+            pills.addView(fourPill, fl);
+        }
         if (fmts.size() > 1) {
             List<String> fmtNames = new ArrayList<>();
             fmtNames.add("All formats");
@@ -1044,18 +1054,18 @@ final class ReportPages {
         boolean megas = false;
         for (Ledger.Mon m : r.mine) if (m.mega.n > 0) megas = true;
         if (!r.mine.isEmpty()) {
-            LinearLayout w = section("mine", "Your Pokémon", "Win rate when brought, when leading" + (megas ? " and when Mega Evolved." : "."));
-            w.addView(megas ? statHead("Brought", "Led", "Mega") : statHead("Brought", "Led"), Views.full(-1, 8));
+            LinearLayout w = section("mine", "Your Pokémon", "How often each came (bar: filled led, outlined in back), and your win rate when brought, when leading and when waiting in back.");
+            w.addView(statHead(USE_CELL, "Brought", "Led", "Back"), Views.full(-1, 8));
             List<View> rows = new ArrayList<>();
             for (Ledger.Mon m : r.mine) {
                 if (m.brought.n == 0 && m.team.n == 0) continue;
-                rows.add(megas ? statRow(java.util.Collections.singletonList(m.name), m.name, m.brought, m.led, m.mega)
-                        : statRow(java.util.Collections.singletonList(m.name), m.name, m.brought, m.led));
+                rows.add(usageRow(m));
             }
             sectionRows(w, rows, 6);
             act.addWin(w, 12);
         }
         pairSection("leads", "Your leads", r.leads);
+        fourSection(r);
         pairSection("backs", "Your back pairs", r.backs);
         }
 
@@ -1159,6 +1169,97 @@ final class ReportPages {
         row.setBackground(Emerald.rowRipple());
         row.setOnClickListener(v -> { repTab = tab; repChanged(); act.homeScroll.scrollTo(0, 0); });
         return row;
+    }
+
+    /**
+     * One of your Pokémon: under its name a bar of how often it came (filled = led, outlined = in back, the
+     * empty rest = left at home) and that share in words, then the win rate when brought, led and in back.
+     */
+    static final int USE_CELL = 54; // narrower than CELL: the name's column also holds the usage line
+
+    LinearLayout usageRow(Ledger.Mon m) {
+        LinearLayout r = Emerald.hrow(act);
+        r.setMinimumHeight(dp(52));
+        r.addView(monIcons(java.util.Collections.singletonList(m.name), 36, 32));
+        LinearLayout col = new LinearLayout(act);
+        col.setOrientation(LinearLayout.VERTICAL);
+        col.setPadding(dp(6), 0, dp(8), 0);
+        TextView n = Views.text(act, m.name, 13.5f, Emerald.TTL, false);
+        col.addView(n);
+        Views.fitWords(n);
+        int of = Math.max(m.team.n, m.brought.n), led = Math.min(m.led.n, m.brought.n);
+        if (of > 0) {
+            LinearLayout bar = new LinearLayout(act);
+            bar.setBackground(Views.round(Emerald.dark ? 0x1FFFFFFF : 0x14000000, 3)); // the whole bar is every battle it could have come to
+            View a = new View(act), b = new View(act), rest = new View(act);
+            a.setBackground(Views.round(Emerald.dark ? 0xFF5B8BE6 : 0xFF4A6FC4, 3));
+            GradientDrawable o = Views.round(0x00000000, 3);
+            o.setStroke(dp(1.5f), Emerald.dark ? 0xFF7D8798 : 0xFF9AA0B5);
+            b.setBackground(o);
+            if (led > 0) bar.addView(a, new LinearLayout.LayoutParams(0, -1, led));
+            if (m.brought.n > led) bar.addView(b, new LinearLayout.LayoutParams(0, -1, m.brought.n - led));
+            if (of > m.brought.n) bar.addView(rest, new LinearLayout.LayoutParams(0, -1, of - m.brought.n));
+            col.addView(bar, Views.full(6, 3));
+            int share = Math.round(100f * m.brought.n / of);
+            for (String line : new String[]{share + "% of battles", m.mega.n > 0 ? "Mega " + m.mega.pct() + "%, " + m.mega.w + "/" + m.mega.n : null}) {
+                if (line == null) continue;
+                TextView u = Views.text(act, line, 11, Emerald.DIM, false);
+                col.addView(u, Views.full(-1, 2));
+                Views.fitLine(u, 15, true); // one line, smaller if the column is tight
+            }
+            r.setContentDescription(m.name + ", brought to " + m.brought.n + " of " + of + " battles, led " + led);
+        }
+        r.addView(col, MainActivity.textWeight());
+        for (Ledger.WL wl : new Ledger.WL[]{m.brought, m.led, m.back}) r.addView(statCell(wl), new LinearLayout.LayoutParams(dp(USE_CELL), -2));
+        return r;
+    }
+
+    /** "Your fours": the four you brought together, most brought first, with the record. Tapping one filters the reports to it. */
+    void fourSection(Ledger.Report r) {
+        if (r.fours.isEmpty()) return;
+        boolean one = repFilter.four != null;
+        LinearLayout w = section("fours", "Your fours", one ? "Only the battles you brought this four to. Tap it to show every battle again."
+                : "The four you brought, from " + Glance.MIN + " battles up. Filled led it most, outlined waited in back. " + r.fours.size() + (r.fours.size() == 1 ? " four in " : " different fours in ") + r.fourGames + " battles. Tap one to see only those battles.");
+        List<View> rows = new ArrayList<>();
+        for (Ledger.Four f : r.fours) {
+            if (!one && f.wl.n < Glance.MIN) continue;
+            LinearLayout row = Emerald.hrow(act);
+            row.setMinimumHeight(dp(48));
+            for (int i = 0; i < f.mons.size(); i++) {
+                LinearLayout cell = new LinearLayout(act);
+                cell.setGravity(Gravity.CENTER);
+                if (i < 2) cell.setBackground(Views.round(Emerald.dark ? 0xFF27406B : 0xFFC9DAFA, 9));
+                else {
+                    GradientDrawable o = Views.round(0x00000000, 9);
+                    o.setStroke(dp(1.5f), Emerald.dark ? 0xFF4A5466 : 0xFF9AA0B5);
+                    cell.setBackground(o);
+                }
+                ImageView iv = new ImageView(act);
+                iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
+                Icons.load(iv, f.mons.get(i));
+                iv.setContentDescription(f.mons.get(i));
+                cell.addView(iv, new LinearLayout.LayoutParams(dp(34), dp(30)));
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(40), dp(38));
+                lp.rightMargin = dp(5);
+                row.addView(cell, lp);
+            }
+            TextView early = Views.text(act, f.wl.n >= Glance.MIN && f.wl.n < 10 ? "early" : "", 11, Emerald.DIM, false);
+            early.setPadding(dp(4), 0, 0, 0);
+            row.addView(early, MainActivity.textWeight());
+            row.addView(statCell(f.wl), new LinearLayout.LayoutParams(dp(CELL), -2));
+            row.setBackground(Emerald.rowRipple());
+            row.setContentDescription(String.join(", ", f.mons) + ": won " + f.wl.w + " of " + f.wl.n);
+            row.setOnClickListener(v -> { repFilter.four = one ? null : new ArrayList<>(f.mons); repChanged(); act.homeScroll.scrollTo(0, 0); });
+            rows.add(row);
+        }
+        if (rows.isEmpty()) w.addView(Emerald.dim(act, "No four has been brought " + Glance.MIN + " times yet.", 13), Views.full(-1, 6));
+        sectionRows(w, rows, 5);
+        Ledger.Mon home = Glance.leftHome(r);
+        if (home != null && !one) {
+            TextView t = Views.text(act, "Left at home most: " + home.name + ", " + (home.team.n - home.brought.n) + " of " + home.team.n + " battles", 13, Emerald.DIM, false);
+            w.addView(t, Views.full(-1, 8));
+        }
+        act.addWin(w, 12);
     }
 
     void pairSection(String key, String title, List<Ledger.Pair> pairs) {

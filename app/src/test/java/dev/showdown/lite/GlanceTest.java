@@ -85,6 +85,51 @@ public class GlanceTest {
         for (int i = 1; i < order.size(); i++) assertTrue(order.get(i - 1).brought.pct() <= order.get(i).brought.pct());
     }
 
+    static History.E four(char result, String leads, String back) {
+        History.E x = e(result, "f", -1, History.E.NO_DELTA);
+        x.mine = "A,B,C,D,E,F"; x.myLeads = leads; x.myBrought = leads + "," + back; x.theirs = "X";
+        return x;
+    }
+
+    /** A four is the same four whoever led; it is listed with the pair that led it most first. */
+    @Test public void foursAreCountedWhateverTheLead() {
+        List<History.E> l = new ArrayList<>();
+        for (int i = 0; i < 4; i++) l.add(four(i < 3 ? 'W' : 'L', "C,D", "A,B"));
+        for (int i = 0; i < 2; i++) l.add(four('L', "A,B", "D,C"));
+        for (int i = 0; i < 3; i++) l.add(four('W', "A,E", "B,F"));
+        l.add(four('T', "A,E", "B,F")); // a tie is in no win rate
+        Ledger.Report r = Ledger.report(l);
+        assertEquals(2, r.fours.size());
+        assertEquals(9, r.fourGames);
+        Ledger.Four f = r.fours.get(0);
+        assertEquals(java.util.Arrays.asList("C", "D", "A", "B"), f.mons);
+        assertEquals(6, f.wl.n);
+        assertEquals(3, f.wl.w);
+        // the filter keeps the battles of one four only, in any order
+        Ledger.Filter flt = new Ledger.Filter();
+        flt.four = java.util.Arrays.asList("B", "A", "D", "C");
+        assertEquals(6, Ledger.filter(l, flt).size());
+        assertTrue(flt.any());
+    }
+
+    @Test public void backRateAndThePokemonLeftAtHome() {
+        List<History.E> l = new ArrayList<>();
+        for (int i = 0; i < 4; i++) l.add(four(i < 3 ? 'W' : 'L', "C,D", "A,B"));
+        for (int i = 0; i < 3; i++) l.add(four('L', "A,E", "B,F"));
+        Ledger.Report r = Ledger.report(l);
+        Ledger.Mon a = null, f = null;
+        for (Ledger.Mon m : r.mine) { if (m.name.equals("A")) a = m; if (m.name.equals("F")) f = m; }
+        assertEquals(7, a.brought.n);
+        assertEquals(3, a.led.n);
+        assertEquals(4, a.back.n);
+        assertEquals(75, a.back.pct());
+        assertEquals(3, f.back.n);
+        // E and F came to 3 of 7, C and D to 4 of 7: one of the least brought is named
+        Ledger.Mon home = Glance.leftHome(r);
+        assertEquals(3, home.brought.n);
+        assertNull(Glance.leftHome(Ledger.report(l.subList(0, 3)))); // under 5 battles: nothing to say
+    }
+
     @Test public void callsCountGradedOnesOfTheWeekOutsideStudy() {
         List<String[]> rows = Arrays.asList(
                 new String[]{"1000", "f", "dmg", "s", "c", "a", "right", "", "", "1"},

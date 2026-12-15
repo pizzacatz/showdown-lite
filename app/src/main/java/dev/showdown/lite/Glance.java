@@ -59,6 +59,19 @@ final class Glance {
         return out;
     }
 
+    /**
+     * The Pokémon you leave at home most: on your team in at least MIN battles and brought to the fewest of
+     * them, by share. Null when everything on the team always comes, or nothing has MIN battles.
+     */
+    static Ledger.Mon leftHome(Ledger.Report r) {
+        Ledger.Mon most = null;
+        for (Ledger.Mon m : r.mine) {
+            if (m.team.n < MIN || m.brought.n >= m.team.n) continue;
+            if (most == null || (long) m.brought.n * most.team.n < (long) most.brought.n * m.team.n) most = m;
+        }
+        return most;
+    }
+
     /** Your graded calls since a time, Study's left out as on the scorecard: {right, graded}. */
     static int[] calls(List<String[]> rows, long since) {
         int right = 0, n = 0;

@@ -501,8 +501,9 @@ final class Ledger {
         String version = "";  // only battles played with this exact version of a team; "" for any
         int days; // 0 = all time
         char result; // 0 = any, 'W' or 'L'
+        List<String> four; // only battles you brought exactly these four to; null for any
 
-        boolean any() { return !team.isEmpty() || !vs.isEmpty() || days > 0 || result != 0; }
+        boolean any() { return !team.isEmpty() || !vs.isEmpty() || days > 0 || result != 0 || four != null; }
     }
 
     static List<String> csv(String s) {
@@ -522,6 +523,7 @@ final class Ledger {
             if (e.time < since) continue;
             if (f.result != 0 && e.result != f.result) continue;
             if (!f.vs.isEmpty() && !csv(e.theirs).contains(f.vs)) continue;
+            if (f.four != null && !sameTeam(myBrought(e), f.four)) continue;
             out.add(e);
         }
         return out;
@@ -539,6 +541,14 @@ final class Ledger {
     static final class Mon {
         String name;
         final WL team = new WL(), brought = new WL(), led = new WL(), mega = new WL();
+        final WL back = new WL(); // brought and not led, in battles whose leads are known
+    }
+
+    /** Four Pokémon you brought together, whoever led: how often, and how it went. */
+    static final class Four {
+        final List<String> mons = new ArrayList<>(); // the pair that led it most first, then the other two
+        final WL wl = new WL();
+        private final Map<String, Integer> leadCount = new LinkedHashMap<>();
     }
 
     static final class Pair {
@@ -565,6 +575,8 @@ final class Ledger {
         final List<Mon> mine = new ArrayList<>(), foes = new ArrayList<>();
         final List<Pair> leads = new ArrayList<>(), backs = new ArrayList<>(), foeLeads = new ArrayList<>();
         final List<SetRec> sets = new ArrayList<>();
+        final List<Four> fours = new ArrayList<>(); // most brought first
+        int fourGames; // battles whose four is known
         int setsWon, setsLost;
         boolean anyPreview, anyOts;
     }
@@ -586,6 +598,7 @@ final class Ledger {
         Map<String, Mon> mine = new LinkedHashMap<>(), foes = new LinkedHashMap<>();
         Map<String, Pair> leads = new LinkedHashMap<>(), backs = new LinkedHashMap<>(), foeLeads = new LinkedHashMap<>();
         Map<String, SetRec> sets = new LinkedHashMap<>();
+        Map<String, Four> fours = new LinkedHashMap<>();
         long tw = 0, tl = 0;
         int nw = 0, nl = 0;
         for (History.E e : list) {
@@ -624,7 +637,28 @@ final class Ledger {
             if (oppLeads.size() == 2) pair(foeLeads, oppLeads).wl.add(win);
             List<String> bk = back(e);
             if (bk.size() == 2) pair(backs, bk).wl.add(win);
+            if (!myLeads.isEmpty()) for (String sp : bk) mon(mine, sp).back.add(win);
+            List<String> four = myBrought(e);
+            if (four.size() == 4) {
+                List<String> key = new ArrayList<>(four);
+                java.util.Collections.sort(key);
+                Four f = fours.computeIfAbsent(String.join(",", key), k -> { Four x = new Four(); x.mons.addAll(key); return x; });
+                f.wl.add(win);
+                r.fourGames++;
+                if (myLeads.size() == 2) {
+                    List<String> ld = new ArrayList<>(myLeads);
+                    java.util.Collections.sort(ld);
+                    f.leadCount.merge(String.join(",", ld), 1, Integer::sum);
+                }
+            }
         }
+        for (Four f : fours.values()) {
+            String top = null;
+            for (Map.Entry<String, Integer> en : f.leadCount.entrySet()) if (top == null || en.getValue() > f.leadCount.get(top)) top = en.getKey();
+            if (top != null) { List<String> ld = csv(top); f.mons.removeAll(ld); f.mons.addAll(0, ld); }
+            r.fours.add(f);
+        }
+        r.fours.sort((x, y) -> y.wl.n != x.wl.n ? y.wl.n - x.wl.n : y.wl.pct() - x.wl.pct());
         if (nw > 0) r.turnsWin = tw / (float) nw;
         if (nl > 0) r.turnsLoss = tl / (float) nl;
         r.mine.addAll(mine.values());

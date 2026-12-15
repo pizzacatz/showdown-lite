@@ -1,5 +1,5 @@
 {
- "app_version": "0.86.1",
+ "app_version": "0.87.0",
  "device": "Android emulator, 945 x 1943 px, default text size, dark theme unless a screen says light",
  "data": "tools/screens/gen_fixtures.py (seeded, invented) and tools/screens/fixtures/battle.json (one recorded battle)",
  "regenerate": "tools/screens/capture.sh",
@@ -110,7 +110,7 @@
    "file": "11-reports-your-team.png",
    "title": "Reports: Your team",
    "reached_by": "Reports → Your team",
-   "shows": "Each of your Pokémon with win rate when brought and when leading (count under each rate), then your lead pairs and back pairs.",
+   "shows": "Each of your Pokémon: a bar of how often it came (filled = led, outlined = in back, empty = left at home) with the share under it, then win rate when brought, when leading and when in back (count under each rate). Below: your lead pairs, 'Your fours' (the four brought together, most brought first; tapping one filters every report to it) and your back pairs.",
    "source": [
     "ReportPages.java",
     "Ledger.java"

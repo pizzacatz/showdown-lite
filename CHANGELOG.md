@@ -18,6 +18,15 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.87.0
+
+- Reports → Your team, "Your Pokémon": each row now shows how often the Pokémon came. A bar under the name is filled for the battles it led and outlined for the battles it waited in back; the empty rest is the battles it stayed home. The share is written under it ("81% of battles").
+  - A third column, "Back", gives your win rate when it was brought and did not lead.
+  - The Mega win rate moved from its own column to a line under the name, for the Pokémon that Mega Evolved.
+- Reports → Your team, new card "Your fours": the four Pokémon you brought together, most brought first, with the record. A four is the same four whoever led; the two shown filled are the pair that led it most. Listed from 5 battles up; 5 to 9 is marked "early".
+  - Tapping a four shows only its battles in every report. A "One four ✕" filter appears first in the filter row; tapping it, or the four again, shows every battle again.
+  - A line under the list names the Pokémon you leave at home most.
+
 ## 0.86.2
 
 - Reports: a long Pokémon name in a three-column row ("Amoonguss" in Opponents) is no longer broken across two lines in the middle of the word. The name is drawn a little smaller so the word fits; two names still wrap between words.

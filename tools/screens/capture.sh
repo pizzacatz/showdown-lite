@@ -173,7 +173,7 @@ adb shell input swipe 470 700 470 1700 200; sleep 1; adb shell input swipe 470 7
 
 tap "Your team"
 shot reports-your-team "Reports: Your team" "Reports → Your team" \
-  "Each of your Pokémon with win rate when brought and when leading (count under each rate), then your lead pairs and back pairs." \
+  "Each of your Pokémon: a bar of how often it came (filled = led, outlined = in back, empty = left at home) with the share under it, then win rate when brought, when leading and when in back (count under each rate). Below: your lead pairs, 'Your fours' (the four brought together, most brought first; tapping one filters every report to it) and your back pairs." \
   "ReportPages.java Ledger.java"
 tap "Opponents"
 shot reports-opponents "Reports: Opponents" "Reports → Opponents" \

@@ -1,6 +1,6 @@
 # Screens
 
-What Showdown Lite 0.86.1 looks like, screen by screen, for anyone (or any agent) who needs to see the app without running it. Each screenshot has a note on how you reach it, what it shows and which source files draw it. The same notes are in [`screens.json`](screens.json) for tools.
+What Showdown Lite 0.87.0 looks like, screen by screen, for anyone (or any agent) who needs to see the app without running it. Each screenshot has a note on how you reach it, what it shows and which source files draw it. The same notes are in [`screens.json`](screens.json) for tools.
 
 The data is invented: the player "Alder", the opponents, the teams, the 127 battles and the calls come from a seeded generator, and the battle is one recording replayed by a stand-in server. None of it is anyone's real play.
 
@@ -122,7 +122,7 @@ To record a different battle, see `tools/screens/record_battle.py` (it needs a l
 
 - **File:** `11-reports-your-team.png`
 - **Reached by:** Reports → Your team
-- **Shows:** Each of your Pokémon with win rate when brought and when leading (count under each rate), then your lead pairs and back pairs.
+- **Shows:** Each of your Pokémon: a bar of how often it came (filled = led, outlined = in back, empty = left at home) with the share under it, then win rate when brought, when leading and when in back (count under each rate). Below: your lead pairs, 'Your fours' (the four brought together, most brought first; tapping one filters every report to it) and your back pairs.
 - **Source:** [`ReportPages.java`](../../app/src/main/java/dev/showdown/lite/ReportPages.java), [`Ledger.java`](../../app/src/main/java/dev/showdown/lite/Ledger.java)
 
 ### Reports: Opponents
