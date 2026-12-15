@@ -451,8 +451,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (opt("autoUpdate", true) && !updating && System.currentTimeMillis() - lastUpdateCheck > 3600_000L) checkForUpdate(false);
     }
 
+    private Runnable onHistory; // what this screen gave History.onLoaded, if anything
+
     @Override protected void onDestroy() {
         destroyed = true;
+        if (History.onLoaded == onHistory) History.onLoaded = null; // nothing static may keep this screen after it is closed
+        PsLog.forget(battle);
         BattleService.stop(this);
         if (scene != null) scene.destroy();
         if (ws != null) ws.close();
@@ -478,7 +482,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (signIn == null) signIn = new SignIn(this, prefs);
         if (matchmaking == null) matchmaking = new Matchmaking(this, prefs);
         // Home's team record comes from a summary until the battles are read; redraw if they were read after it was drawn.
-        History.onLoaded = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
+        if (!History.loaded()) History.onLoaded = onHistory = () -> main.post(() -> { if (!destroyed && battle == null && (homeMode == M_HOME || homeMode == M_TEAMS)) { builtMode = -1; refresh(); } });
         Backup.recover(getFilesDir(), prefs.getString(Backup.TOKEN_PREF, "")); // a restore the app did not live to finish
         History.init(this, prefs);
         ws = new WebSocket(prefs.getString("server", DEFAULT_SERVER), this);

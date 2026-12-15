@@ -153,6 +153,7 @@ final class History {
     private static volatile ArrayList<E> cache; // newest first; changed only under History.class
     /** Run (on the loading thread) when reading the file changed the team records, so a page drawn before that can redraw. */
     static volatile Runnable onLoaded;
+    static boolean loaded() { return cache != null; }
     /** One thread writes the file, so an append and a rewrite can't cross. */
     private static final java.util.concurrent.ExecutorService IO = java.util.concurrent.Executors.newSingleThreadExecutor();
 
@@ -166,6 +167,7 @@ final class History {
             load(p);
             boolean changed = teamSummary(p);
             Runnable r = onLoaded;
+            onLoaded = null; // it is called this once: kept, it would hold the screen that set it for as long as the app lives
             if (changed && r != null) r.run();
         }, "history-load").start();
     }

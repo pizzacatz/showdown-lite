@@ -18,6 +18,18 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.87.1
+
+Nothing visible: three things that could hold on to memory are closed off.
+
+- A start-up callback kept the app's first screen in memory after Android had closed and rebuilt it (a theme or font-size change, say), for as long as the app stayed open. It is now dropped once it has run, and when the screen closes.
+- After an update check that went as far as installing, the installer's listener stayed registered with the screen that started it. It now lets go after the installer's last answer.
+- The log's colouring kept the last battle after its screen closed. It lets go with the screen.
+- The win-rate chart no longer makes a small throwaway object on every redraw.
+- Lint's one "static field leak" warning was a false alarm (the app-wide context, not a screen) and is marked as such.
+
+Measured on the emulator before the change: 8 battles in a row and 40 page switches left the app's memory and view count where they were after the first battle.
+
 ## 0.87.0
 
 - Reports → Your team, "Your Pokémon": each row now shows how often the Pokémon came. A bar under the name is filled for the battles it led and outlined for the battles it waited in back; the empty rest is the battles it stayed home. The share is written under it ("81% of battles").

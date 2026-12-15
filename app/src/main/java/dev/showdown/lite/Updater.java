@@ -193,12 +193,16 @@ final class Updater {
                             try { c.startActivity(confirm); } catch (Exception ignored) { }
                         }
                         p.on("Confirm the update on the next screen.");
-                    } else if (st == PackageInstaller.STATUS_SUCCESS) {
-                        p.on("Updated."); // the app restarts into the new version
                     } else {
-                        String m = in.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
-                        p.on(st == PackageInstaller.STATUS_FAILURE_ABORTED ? "Update cancelled."
-                                : "Update failed" + (m == null ? "." : ": " + m));
+                        if (st == PackageInstaller.STATUS_SUCCESS) p.on("Updated."); // the app restarts into the new version
+                        else {
+                            String m = in.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+                            p.on(st == PackageInstaller.STATUS_FAILURE_ABORTED ? "Update cancelled."
+                                    : "Update failed" + (m == null ? "." : ": " + m));
+                        }
+                        // the last answer: the receiver (and the screen its messages go to) is let go
+                        try { app.unregisterReceiver(this); } catch (Exception ignored) { }
+                        if (receiver == this) receiver = null;
                     }
                 }
             };

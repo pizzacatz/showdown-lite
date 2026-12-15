@@ -36,6 +36,7 @@ final class Icons {
     private static volatile HashMap<String, Integer> index;
     private static File sheet;
     private static BitmapRegionDecoder decoder;
+    @android.annotation.SuppressLint("StaticFieldLeak") // the application's own context (see init), which lives as long as the app: never a screen
     private static Context app;
 
     private Icons() { }

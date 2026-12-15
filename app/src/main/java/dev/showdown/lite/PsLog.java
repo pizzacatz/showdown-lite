@@ -222,6 +222,8 @@ final class PsLog {
     // ---- colour on Showdown's wording (the default log): nothing is reworded ----
     static final int ME = 0xFF8FB8FF, FOE = 0xFFFF9D96, GOOD = 0xFF5FD98A, BAD = 0xFFF0655C, WARN = 0xFFFFD34D, DIM = 0xFF8D96A6;
     private static Battle ctx;
+    /** Lets go of a battle when its screen closes, unless another screen's battle has been drawn since. */
+    static void forget(Battle b) { if (ctx == b) ctx = null; }
     /** What the next turn band says instead of the battle's current field state (a replay sets it per turn), or null. */
     static String band;
     private static final java.util.regex.Pattern USED = java.util.regex.Pattern.compile(" used ([^!]+)!"),

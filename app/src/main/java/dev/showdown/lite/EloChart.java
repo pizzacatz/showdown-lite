@@ -46,7 +46,8 @@ final class EloChart extends View {
         if (fixed) { lo = 0; hi = 100; }
         else if (hi - lo < 20) { int mid = (hi + lo) / 2; lo = mid - 10; hi = mid + 10; }
         float left = label.measureText("0000" + suffix) + dp(8), right = getWidth() - dp(8), top = dp(10), bottom = getHeight() - dp(10);
-        for (int v : new int[]{lo, hi}) {
+        for (int k = 0; k < 2; k++) {
+            int v = k == 0 ? lo : hi;
             float y = bottom - (v - lo) * (bottom - top) / (hi - lo);
             cv.drawLine(left, y, right, y, grid);
             cv.drawText(v + suffix, 0, y + dp(4), label);
