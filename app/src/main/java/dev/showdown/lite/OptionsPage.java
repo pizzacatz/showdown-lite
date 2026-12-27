@@ -57,6 +57,9 @@ final class OptionsPage {
         act.switchRow("Rematch button (offer and answer rematches)", "rematch", true, false, null);
         act.switchRow("Add friend button", "addFriend", true, false, null);
         act.switchRow("Search again (finds another battle in the same format by itself)", "findAgain", false, false, null);
+        act.switchRow(act.serverMessages.ladderBots.accountFlagged
+                ? "Match with ladder bots (Showdown has marked this account as a bot, so off may not work: open a help ticket on its website, \"I've been wrongly flagged as a bot\")"
+                : "Match with ladder bots (a change applies from your next search)", "allowBots", false, false, act.serverMessages::syncBots);
 
         act.sectionHeader("Log and chat");
         act.switchRow("Compact battle log (one line per action during a turn; Full log keeps Showdown's wording)", "compactLog", false, false, null);
@@ -67,7 +70,6 @@ final class OptionsPage {
         act.switchRow("Spectators' chat", "ignoreSpects", false, true, act::sendSceneOpts);
         act.switchRow("Battle chat (off hides all chat in the log)", "hideChat", false, true, act::sendSceneOpts);
         act.switchRow("Streaming (hides your name on screen)", "streaming", false, false, act::sendSceneOpts);
-        act.switchRow("Messages from bots (ladder bots may message or challenge you)", "allowBots", true, false, () -> { if (act.named) act.send("|/noreply " + (act.opt("allowBots", true) ? "/allowbots" : "/blockbots")); });
 
         act.sectionHeader("Replays");
         act.switchRow("Save replays (a file after each battle)", "replaySave", false, false, null);

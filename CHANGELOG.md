@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.88.2
+
+Matching with ladder bots can be switched off again:
+
+- It is off unless you turn it on, and Showdown is told so at each sign-in. Showdown had started switching it on by itself.
+- The switch is now called "Match with ladder bots", in Options under "When a battle ends". It was called "Messages from bots", which isn't what it does.
+- If Showdown has marked your account as a bot, which makes it ignore the opt-out, the app says so when you sign in.
+
 ## 0.88.1
 
 Damage estimates with Mega switched on for the turn:

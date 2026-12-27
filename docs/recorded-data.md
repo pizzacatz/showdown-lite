@@ -199,9 +199,9 @@ Little coaching value; listed for completeness.
 - **Modes and training:** `mode`, `trDmg`, `trPlay`, `trLead`, `trLive`, `trOrder`, `stPlay`, `stLead`.
 - **Battle aids:** `calc`, `speedCheck`, `turnSummary`, `theirMoves`, `timer`, `timerBuzz`.
 - **Display and sound:** `dark`, `anim`, `fastAnim`, `musicVol`, `seVol`, `vibration`, `tapHaptic`, `startBuzz`, `alertSound`.
-- **Log and chat:** `compactLog`, `richLog`, `chatBox`, `ignoreNicks`, `ignoreOpp`, `ignoreSpects`, `hideChat`, `streaming`, `allowBots`.
+- **Log and chat:** `compactLog`, `richLog`, `chatBox`, `ignoreNicks`, `ignoreOpp`, `ignoreSpects`, `hideChat`, `streaming`.
 - **Replays:** `replaySave`, `replayUpload`, `replayTree`, `replayCompact`, `replayNotes`, `replaySpeed2`, `replayMusic`.
-- **Other options:** `rematch`, `addFriend`, `findAgain`, `notify`, `bgBattles`, `staySignedIn`, `autoUpdate`, `homeFormats`, `homeRegMD`, `lastFormat`, `archMatch`, `teCov`, `server`.
+- **Other options:** `rematch`, `addFriend`, `findAgain`, `allowBots`, `notify`, `bgBattles`, `staySignedIn`, `autoUpdate`, `homeFormats`, `homeRegMD`, `lastFormat`, `archMatch`, `teCov`, `server`.
 - **Caches:** `formatsRaw`, `fn_<format>`, `usageCheckedAt`, usage stats, sprites, icons and web files.
 - **Temporary:** `sentTeam` (last team sent), `restoreToken`, and `crash.txt` (one crash report, shown at the next start, then deleted).
 

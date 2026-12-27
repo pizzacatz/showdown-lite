@@ -54,6 +54,8 @@ final class SignIn {
         if (r.assertion != null) {
             trnPending = true;
             host.send("|/trn " + r.username + ",0," + r.assertion);
+            host.serverMessages.ladderBots.accountFlagged = LadderBots.flagged(r.assertion);
+            if (host.serverMessages.ladderBots.accountFlagged && !host.opt("allowBots", false)) host.notice(LadderBots.FLAG_NOTICE);
             SharedPreferences.Editor e = prefs.edit().putString("name", r.username);
             if (r.sid != null && host.opt("staySignedIn", true)) e.putString("sid", r.sid);
             e.apply();

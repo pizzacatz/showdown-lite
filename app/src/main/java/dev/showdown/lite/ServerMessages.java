@@ -98,6 +98,14 @@ final class ServerMessages {
 
     long connectedAt;
 
+    final LadderBots ladderBots = new LadderBots();
+
+    /** Opts in to or out of ladder bots when the server's setting isn't the option's. Before any search, which keeps the setting it started with. */
+    void syncBots() {
+        String c = host.named ? ladderBots.command(host.opt("allowBots", false)) : null;
+        if (c != null) host.send(c);
+    }
+
     void onGlobal(String line) {
         if (line.startsWith("|challstr|")) {
             host.challstr = line.substring(10);
@@ -114,7 +122,8 @@ final class ServerMessages {
             host.signIn.trnPending = false;
             if (host.pendingSearch != null && System.currentTimeMillis() - host.signIn.pendingSearchAt > 60000) host.pendingSearch = null; // asked for too long ago to still be wanted
             host.sendSceneOpts();
-            if (host.named && !host.opt("allowBots", true)) host.send("|/noreply /blockbots");
+            ladderBots.onUpdateUser(line, host.named);
+            syncBots();
             if (host.named && host.pendingSearch != null) { String f = host.pendingSearch; host.pendingSearch = null; host.matchmaking.search(f); }
             host.fetchRatings();
             if (host.named) host.matchmaking.queryFriends();
