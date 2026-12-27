@@ -286,6 +286,25 @@ final class Dex {
         return r;
     }
 
+    /** Species whose Mega isn't named after them: "Floette-Eternal" becomes "Floette-Mega". Id -> the Mega's id without "mega". */
+    private static final HashMap<String, String> MEGA_OF = new HashMap<>();
+    static {
+        MEGA_OF.put("floetteeternal", "floette");
+        MEGA_OF.put("greninjabond", "greninja");
+        MEGA_OF.put("meowstic", "meowsticm");
+        MEGA_OF.put("tatsugiri", "tatsugiricurly");
+        MEGA_OF.put("zygardecomplete", "zygarde");
+    }
+
+    /** The Mega forme this Pokémon takes with this stone, or null when the stone isn't its own (or the Mega isn't in the data). */
+    static Mon megaForm(String species, String stoneId) {
+        String bases = megaStoneFor(stoneId), id = Login.toId(species);
+        if (bases == null || !("," + bases + ",").contains("," + id + ",")) return null;
+        String mega = (MEGA_OF.containsKey(id) ? MEGA_OF.get(id) : id) + "mega";
+        Mon lettered = mon(mega + stoneId.substring(stoneId.length() - 1)); // tells Charizardite X from Y
+        return lettered != null ? lettered : mon(mega);
+    }
+
     /** For a Mega Stone, the base species ids it Mega Evolves ("charizard"); null for other items. */
     static String megaStoneFor(String itemId) {
         HashMap<String, String> m = megaStoneFor;

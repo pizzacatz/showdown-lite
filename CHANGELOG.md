@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.88.1
+
+Damage estimates with Mega switched on for the turn:
+
+- Floette, Greninja, Meowstic and Tatsugiri now use their Mega's stats and ability. The switch did nothing for them before.
+- The weather or terrain the Mega's ability sets now counts, such as the sun from Charizard Y. So does Fairy Aura, for every Fairy move while it is on the field. The speed line and a move's shown type and power follow it too.
+- Type coverage on the Teams page uses the right Mega for the same Pokémon.
+
 ## 0.88.0
 
 - Private coaching records include submitted choices, targets, timing, team and review data, even when a move never appears in the replay.

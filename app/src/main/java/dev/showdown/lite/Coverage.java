@@ -23,16 +23,7 @@ final class Coverage {
 
     /** The forme a set battles as: its Mega if it holds its own Mega Stone. */
     static String battleSpecies(Team.Set s) {
-        String stone = Login.toId(s.item);
-        String base = Dex.megaStoneFor(stone);
-        if (base == null || !base.equals(Login.toId(s.species))) return s.species;
-        String last = stone.substring(stone.length() - 1);
-        Dex.Mon to = null;
-        for (Dex.Mon c : Dex.mons()) {
-            if (!c.id.startsWith(base + "mega")) continue;
-            String suf = c.id.substring(base.length() + 4);
-            if (suf.isEmpty() ? to == null : suf.equals(last)) to = c;
-        }
+        Dex.Mon to = Dex.megaForm(s.species, Login.toId(s.item));
         return to == null ? s.species : to.name;
     }
 

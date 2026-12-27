@@ -60,6 +60,7 @@ final class Calc {
         boolean reflect, lightScreen, veil; // on the defending side
         /** Ruin abilities on the field (tabletsofruin, vesselofruin, swordofruin, beadsofruin). */
         java.util.Set<String> ruin = new java.util.HashSet<>();
+        boolean fairyAura; // Fairy Aura is on the field: everyone's Fairy moves are stronger
     }
 
     static final class Result {
@@ -124,15 +125,7 @@ final class Calc {
 
     /** As mine(), Mega Evolved for this turn's preview: the Mega's stats, types and ability. */
     static Poke asMega(Poke p) {
-        String base = Dex.megaStoneFor(p.item);
-        if (base == null) return p;
-        Dex.Mon from = Dex.mon(p.species), to = null;
-        String last = p.item.substring(p.item.length() - 1);
-        for (Dex.Mon c : Dex.mons()) {
-            if (!c.id.startsWith(base + "mega")) continue;
-            String suf = c.id.substring(base.length() + 4);
-            if (suf.isEmpty() ? to == null : suf.equals(last)) to = c;
-        }
+        Dex.Mon from = Dex.mon(p.species), to = Dex.megaForm(p.species, p.item);
         if (from == null || to == null) return p;
         Poke q = copy(p);
         q.species = to.name;
@@ -339,7 +332,22 @@ final class Calc {
                 String ab = m.ability != null ? Login.toId(m.ability) : "";
                 if (ab.isEmpty()) { Dex.Mon dm = Dex.mon(m.species); if (dm != null && dm.abilities.length == 1) ab = Login.toId(dm.abilities[0]); }
                 if (ab.endsWith("ofruin")) f.ruin.add(ab);
+                if (ab.equals("fairyaura")) f.fairyAura = true;
             }
+        return f;
+    }
+
+    /** What Mega Evolving brings to the field before anyone moves: the weather or terrain its ability sets, or its aura. */
+    static Field megaField(Field f, Poke mega) {
+        switch (mega.ability) {
+            case "drought": f.weather = "sun"; break;
+            case "drizzle": f.weather = "rain"; break;
+            case "sandstream": f.weather = "sand"; break;
+            case "snowwarning": f.weather = "snow"; break;
+            case "electricsurge": f.terrain = "electric"; break;
+            case "fairyaura": f.fairyAura = true; break;
+            default: break;
+        }
         return f;
     }
 
@@ -643,6 +651,7 @@ final class Calc {
         if (aAb.equals("punkrock") && m.flags.contains("d")) bm = chain(bm, 5325);
         if (aAb.equals("sandforce") && f.weather.equals("sand") && (type.equals("Rock") || type.equals("Ground") || type.equals("Steel"))) bm = chain(bm, 5325);
         if (dAb.equals("dryskin") && type.equals("Fire")) bm = chain(bm, 5120);
+        if (type.equals("Fairy") && (f.fairyAura || aAb.equals("fairyaura") || dAb.equals("fairyaura"))) bm = chain(bm, 5448);
         String ti = TYPE_ITEM.get(a.item);
         if (ti != null && ti.equals(type)) bm = chain(bm, 4915);
         if (physical && a.item.equals("muscleband")) bm = chain(bm, 4505);

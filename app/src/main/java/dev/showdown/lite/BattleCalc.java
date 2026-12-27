@@ -32,7 +32,15 @@ final class BattleCalc {
     Calc.Poke calcAtk;
     Calc.Poke[] calcFoes = new Calc.Poke[0];
     int calcSlot;
+    /** Mega Evolve is picked for this turn: calcAtk is the Mega, and its ability is on the field. */
+    boolean calcMega;
     Calc.Poke calcAlly; String calcAllyName = "";
+
+    /** The field a move of yours meets this turn, with what your Mega Evolution brings when it is picked. */
+    Calc.Field field() {
+        Calc.Field f = Calc.field(host.battle, host.battle.foe());
+        return calcMega && calcAtk != null ? Calc.megaField(f, calcAtk) : f;
+    }
 
     /**
      * A move's type as the Pokémon being chosen for would use it now: Liquid Voice, Pixilate and its kind,
@@ -41,23 +49,25 @@ final class BattleCalc {
      */
     String shownType(String moveId, Dex.Move d) {
         if (calcAtk == null || host.battle == null || d.cat == '-') return d.type;
-        try { return Calc.moveType(calcAtk, Login.toId(moveId), d, Calc.field(host.battle, host.battle.foe())); } catch (RuntimeException e) { return d.type; }
+        try { return Calc.moveType(calcAtk, Login.toId(moveId), d, field()); } catch (RuntimeException e) { return d.type; }
     }
 
     /** A move's power as it is now, whatever the target (Calc.power): the button shows this, as the estimate uses it. */
     int shownPower(String moveId, Dex.Move d) {
         if (calcAtk == null || host.battle == null || d.cat == '-') return d.bp;
-        try { return Calc.power(calcAtk, Login.toId(moveId), d, Calc.field(host.battle, host.battle.foe())); } catch (RuntimeException e) { return d.bp; }
+        try { return Calc.power(calcAtk, Login.toId(moveId), d, field()); } catch (RuntimeException e) { return d.bp; }
     }
 
     void prepareCalc(int slot, JSONObject self, String gimmickCmd, String teraType) {
         calcAtk = null;
+        calcMega = false;
         calcFoes = new Calc.Poke[0];
         if (self == null || !Dex.loaded() || host.battle == null) return;
         try {
             Battle.Mon me = host.battle.mine().mon(Battle.identName(self.optString("ident")));
             Calc.Poke p = Calc.mine(me, self);
             if ("terastallize".equals(gimmickCmd) && teraType != null && !teraType.isEmpty()) p.tera = teraType;
+            Calc.Poke base = p;
             if ("mega".equals(gimmickCmd)) p = Calc.asMega(p);
             String f = host.battle.formatId();
             boolean champ = f.contains("champions"), random = f.contains("random");
@@ -68,6 +78,7 @@ final class BattleCalc {
                 foes[j] = m == null || m.fainted ? null : Calc.foe(m, champ, random, host.battle.foe().shownFor(m.species));
             }
             calcAtk = p;
+            calcMega = p != base;
             calcFoes = foes;
             calcSlot = slot;
         } catch (RuntimeException e) {
@@ -91,7 +102,7 @@ final class BattleCalc {
         if (calcAtk == null || j < 0 || j >= calcFoes.length || calcFoes[j] == null) return null;
         Dex.Move d = Dex.move(mv.optString("id"), host.battle != null && host.battle.formatId().contains("champions"));
         String target = mv.optString("target", d == null ? "normal" : d.target);
-        Calc.Field fl = Calc.field(host.battle, host.battle.foe());
+        Calc.Field fl = field();
         fl.spread = fl.doubles && isSpread(target) && targetsHit(target) > 1;
         try { return Calc.damage(calcAtk, calcFoes[j], mv.optString("id"), fl); } catch (RuntimeException e) { return null; }
     }
@@ -148,14 +159,16 @@ final class BattleCalc {
             if (!seen.isEmpty()) b.append("\nSeen: ").append(seen);
             if (!foe.assumed.isEmpty()) b.append("\nAssumed: ").append(foe.assumed);
         }
-        Calc.Field fl = Calc.field(host.battle, host.battle.foe());
+        Calc.Field fl = field();
         List<String> cond = new ArrayList<>();
-        if (!fl.weather.isEmpty()) cond.add(host.battle.weather);
+        if (!fl.weather.isEmpty()) cond.add(fl.weather.equals(Calc.field(host.battle, host.battle.foe()).weather) ? host.battle.weather
+                : fl.weather.equals("sun") ? "SunnyDay" : fl.weather.equals("rain") ? "RainDance" : fl.weather.equals("sand") ? "Sandstorm" : "Snowscape");
         if (!fl.terrain.isEmpty()) cond.add(fl.terrain.substring(0, 1).toUpperCase(java.util.Locale.ROOT) + fl.terrain.substring(1) + " Terrain");
         if (fl.reflect) cond.add("Reflect");
         if (fl.lightScreen) cond.add("Light Screen");
         if (fl.veil) cond.add("Aurora Veil");
         for (String r : fl.ruin) cond.add(Dex.abilityName(r));
+        if (fl.fairyAura) cond.add("Fairy Aura");
         String mineState = calcState(calcAtk);
         if (!mineState.isEmpty()) cond.add("yours: " + mineState);
         for (int j = 0; j < calcFoes.length; j++) {
@@ -185,7 +198,7 @@ final class BattleCalc {
     /** Above the moves: whether this Pokémon moves before each foe (priority aside), from its Speed and theirs. */
     void speedCheck() {
         if (calcAtk == null) return;
-        Calc.Field fl = Calc.field(host.battle, host.battle.foe());
+        Calc.Field fl = field();
         boolean myTw = host.battle.mine().conditions.contains("Tailwind"), foeTw = host.battle.foe().conditions.contains("Tailwind");
         int mine = Calc.speed(calcAtk, fl, myTw, calcAtk.stats[5]);
         SpannableStringBuilder sb = new SpannableStringBuilder();

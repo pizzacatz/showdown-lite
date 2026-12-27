@@ -1058,7 +1058,7 @@ final class BattleControls {
             String guard = null;
             for (Battle.Mon m : host.battle.foe().active) { String g = knownGuard(m); if (g != null) guard = g; }
             Calc.Poke def = j < host.battleCalc.calcFoes.length ? host.battleCalc.calcFoes[j] : null;
-            return Calc.priorityBlocked(atk, id, d, def, guard, Calc.field(host.battle, host.battle.foe()));
+            return Calc.priorityBlocked(atk, id, d, def, guard, host.battleCalc.field());
         } catch (RuntimeException e) { return null; }
     }
 
