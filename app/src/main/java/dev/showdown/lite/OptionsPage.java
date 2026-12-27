@@ -147,8 +147,8 @@ final class OptionsPage {
                         .setMessage("Backup" + (d.made.isEmpty() ? "" : " from " + d.made) + (d.app.isEmpty() ? "" : ", version " + d.app) + ":\n"
                                 + plural(d.teams(), "team") + " and " + plural(d.battles(), "battle") + ".\n\n"
                                 + "On this phone now:\n" + plural(Teams.all(prefs).size(), "team") + " and " + plural(History.all(prefs).size(), "battle") + ".\n\n"
-                                + "Everything on this phone is replaced by the backup: teams, notes, history, game plans and options. "
-                                + "Your sign-in and saved replay files stay. The app then restarts.")
+                                + "Everything on this phone is replaced by the backup: teams, notes, history, coaching files, game plans and options. "
+                                + "Coaching uploads turn off. Your sign-in and saved replay files stay. The app then restarts.")
                         .setPositiveButton("Restore", (dl, x) -> applyFullBackup(d))
                         .setNegativeButton("Cancel", null).show();
             });
@@ -163,9 +163,11 @@ final class OptionsPage {
         new Thread(() -> {
             String token = Long.toHexString(System.nanoTime()) + Long.toHexString(new java.util.Random().nextLong());
             Backup.Swap swap;
+            CoachStore.pauseForRestore();
             try {
                 swap = Backup.swapFiles(d, dir, token);
             } catch (Exception e) {
+                CoachStore.reset();
                 String m = "Couldn't restore: " + e.getMessage() + ". Nothing was changed.";
                 act.main.post(() -> act.notice(m));
                 return;
@@ -181,6 +183,7 @@ final class OptionsPage {
                 else if (v instanceof Float) e.putFloat(en.getKey(), (Float) v);
                 else if (v instanceof java.util.Set) { @SuppressWarnings("unchecked") java.util.Set<String> s = (java.util.Set<String>) v; e.putStringSet(en.getKey(), s); }
             }
+            e.remove("coachUrl").remove("coachLast").remove("coachError").remove("coachPending");
             e.putString(Backup.TOKEN_PREF, token); // says, with the files' own token, that both halves of the restore are in
             if (!e.commit()) {
                 // The settings are not on disk, so the files go back too. What is in memory is the backup's by now:
@@ -200,8 +203,9 @@ final class OptionsPage {
 
     /** The app's version, what changed, updates, and the usage data behind the "Most used" lists. */
     void versionFooter() {
+        CoachSettings.show(act, prefs);
         act.sectionHeader("Your data");
-        act.addOpt(act.optionRow("Back up app data to a file (teams, notes, history, game plans and options; not saved replays or the sign-in)", "›", null, v -> fullBackup()));
+        act.addOpt(act.optionRow("Back up app data to a file (teams, notes, history, coaching files, game plans and options; not saved replays or the sign-in)", "›", null, v -> fullBackup()));
         act.addOpt(act.optionRow("Restore everything from a backup file", "›", null, v -> fullRestore()));
         act.sectionHeader("About");
         View about = act.optionRow("Showdown Lite", act.appVersion(), null, null);

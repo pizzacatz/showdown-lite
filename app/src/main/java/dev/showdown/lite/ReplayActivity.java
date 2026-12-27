@@ -79,6 +79,10 @@ public final class ReplayActivity extends Activity {
         super.onCreate(b);
         Views.density = getResources().getDisplayMetrics().density;
         prefs = getSharedPreferences("sd", MODE_PRIVATE);
+        // Android can recreate just the viewer after the process was killed.
+        Backup.recover(getFilesDir(), prefs.getString(Backup.TOKEN_PREF, ""));
+        History.init(this, prefs);
+        CoachStore.init(getApplicationContext(), prefs);
         Scene.noTips = false; // a replay is review: details on a hold, whatever the mode
         room = getIntent().getStringExtra("room") == null ? "" : getIntent().getStringExtra("room");
         userKey = getIntent().getIntExtra("keyTurn", 0);
@@ -206,7 +210,7 @@ public final class ReplayActivity extends Activity {
                         + (noted ? "it has a note." : "you named it as the turn that decided the battle."), Toast.LENGTH_LONG).show();
             }
             History.E e = History.lookup(prefs, room, null);
-            if (e != null) { e.stars = Marks.starTurns(marks).size(); History.save(prefs, History.all(prefs)); }
+            if (e != null) { e.stars = Marks.starTurns(marks).size(); History.save(prefs, History.all(prefs)); CoachStore.changed(e.room); }
             renderStars();
             loadText();
         });

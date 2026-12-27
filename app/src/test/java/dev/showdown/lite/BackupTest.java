@@ -297,10 +297,96 @@ public class BackupTest {
         assertFalse(Backup.read(new ByteArrayInputStream(bo.toByteArray())).prefs.containsKey("restoreToken"));
     }
 
+    private static List<String> coach(File dir) {
+        String[] n = new File(dir, "coach").list();
+        List<String> out = new ArrayList<>();
+        if (n != null) out.addAll(Arrays.asList(n));
+        java.util.Collections.sort(out);
+        return out;
+    }
+
+    @Test public void coachFilesAndTheirQueueRoundTrip() throws Exception {
+        Backup.Data d = backupOf("coach/battle-1.json", "{\"rev\":2}", "coach/battle-1.jsonl", "J\n", "coach/battle-1.status", "S",
+                "coach/battle-1.json.tmp", "HALF", "coach/battle-2.json.undo", "OLD", "coach/battle-3.json.restore", "HALF", "coach/battle-4.json.new", "");
+        assertEquals(new HashSet<>(Arrays.asList("coach/battle-1.json", "coach/battle-1.jsonl", "coach/battle-1.status")), d.files.keySet());
+        File phone = tmp.newFolder("phone");
+        put(phone, "coach/battle-1.json", "{\"rev\":1}");
+        put(phone, "coach/battle-old.json", "OLD");
+        put(phone, "coach/battle-old.status", "OLD-S");
+        Backup.swapFiles(d, phone, "tok").finish();
+        assertEquals(Arrays.asList("battle-1.json", "battle-1.jsonl", "battle-1.status"), coach(phone));
+        assertEquals("{\"rev\":2}", get(phone, "coach/battle-1.json"));
+        assertEquals("J\n", get(phone, "coach/battle-1.jsonl"));
+        assertEquals("S", get(phone, "coach/battle-1.status"));
+    }
+
+    @Test public void anUnfinishedRestorePutsCoachFilesBack() throws Exception {
+        Backup.Data d = backupOf("coach/battle-1.json", "NEW", "coach/battle-new.status", "NEW-S");
+        for (boolean died : new boolean[]{false, true}) {
+            File phone = tmp.newFolder();
+            put(phone, "coach/battle-1.json", "OLD");
+            put(phone, "coach/battle-old.status", "OLD-S");
+            Backup.Swap swap = Backup.swapFiles(d, phone, "tok");
+            if (died) assertEquals(-1, Backup.recover(phone, "")); else swap.rollback();
+            assertEquals(Arrays.asList("battle-1.json", "battle-old.status"), coach(phone));
+            assertEquals("OLD", get(phone, "coach/battle-1.json"));
+            assertEquals("OLD-S", get(phone, "coach/battle-old.status"));
+        }
+    }
+
+    @Test public void recoverFinishesARestoreOfCoachFiles() throws Exception {
+        Backup.Data d = backupOf("coach/battle-1.json", "NEW", "coach/battle-new.json", "NEW-2");
+        File phone = tmp.newFolder("phone");
+        put(phone, "coach/battle-1.json", "OLD");
+        put(phone, "coach/battle-old.status", "OLD-S");
+        Backup.swapFiles(d, phone, "tok");
+        assertEquals(1, Backup.recover(phone, "tok"));
+        assertEquals(Arrays.asList("battle-1.json", "battle-new.json"), coach(phone));
+        assertEquals("NEW", get(phone, "coach/battle-1.json"));
+    }
+
+    /** A backup from before coaching records restores as ever: like any data it has none of, the phone's go with the history they belong to. */
+    @Test public void aBackupFromBeforeCoachFilesStillRestores() throws Exception {
+        Backup.Data d = Backup.read(new ByteArrayInputStream(zip("manifest.json", MANIFEST, "prefs.json", "[]", "files/history.jsonl", "H\n")));
+        File phone = tmp.newFolder("phone");
+        put(phone, "coach/battle-old.json", "OLD");
+        put(phone, "coach/battle-old.status", "OLD-S");
+        Backup.swapFiles(d, phone, "tok").rollback();
+        assertEquals(Arrays.asList("battle-old.json", "battle-old.status"), coach(phone));
+        Backup.swapFiles(d, phone, "tok").finish();
+        assertEquals(Arrays.asList(), coach(phone));
+        assertEquals("H\n", get(phone, "history.jsonl"));
+    }
+
+    @Test public void theCoachAddressAndStatusStayOutOfBackups() throws Exception {
+        Map<String, Object> p = prefs();
+        p.put("coachUrl", "https://coach.example/x");
+        p.put("coachLast", 5L);
+        p.put("coachPending", 2);
+        p.put("coachError", "offline");
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        Backup.write(bo, p, tmp.newFolder(), "v", "t");
+        Backup.Data d = Backup.read(new ByteArrayInputStream(bo.toByteArray()));
+        for (String k : Arrays.asList("coachUrl", "coachLast", "coachPending", "coachError")) assertFalse(k, d.prefs.containsKey(k));
+        Backup.Data planted = Backup.read(new ByteArrayInputStream(zip("manifest.json", MANIFEST,
+                "prefs.json", "[{\"k\":\"coachUrl\",\"t\":\"s\",\"v\":\"https://elsewhere.example\"}]",
+                "files/coach/../evil.json", "x", "files/coach/.hidden.json", "x", "files/coach/run.sh", "x")));
+        assertFalse("a backup can't say where records are sent", planted.prefs.containsKey("coachUrl"));
+        assertTrue(planted.files.isEmpty());
+    }
+
     @Test public void countsLines() {
         assertEquals(0, Backup.lines(null));
         assertEquals(0, Backup.lines(new byte[0]));
         assertEquals(2, Backup.lines("a\nb\n".getBytes(StandardCharsets.UTF_8)));
         assertEquals(2, Backup.lines("a\n\nb".getBytes(StandardCharsets.UTF_8)));
+    }
+    @Test public void restoringAnOlderBattleKeepsRevisionNumbersIncreasing() throws Exception {
+        Backup.Data d = backupOf("coach/battle-1.json", "{\"rev\":2}", "coach/battle-1.status", "{\"sent\":2}");
+        File phone = tmp.newFolder();
+        put(phone, "coach/battle-1.json", "{\"rev\":5}");
+        Backup.swapFiles(d, phone, "tok").finish();
+        assertEquals(6, new org.json.JSONObject(get(phone, "coach/battle-1.json")).getInt("rev"));
+        assertEquals(0, new org.json.JSONObject(get(phone, "coach/battle-1.status")).optInt("sent"));
     }
 }

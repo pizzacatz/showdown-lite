@@ -308,6 +308,7 @@ final class History {
             if (e.setWon == won) return false;
             e.setWon = won;
             save(p, l);
+            CoachStore.changed(e.room);
             return true;
         }
         return false;
@@ -357,7 +358,7 @@ final class History {
             if (!seen.add(e.format)) continue; // only the newest battle of each format
             if (e.elo >= 0 || e.gamesBefore < 0) continue;
             Ratings.R r = Ratings.get(userid, e.format);
-            if (r != null && r.w + r.l > e.gamesBefore) { e.elo = r.elo; changed = true; }
+            if (r != null && r.w + r.l > e.gamesBefore) { e.elo = r.elo; changed = true; CoachStore.changed(e.room); }
         }
         if (changed) save(p, l);
         return changed;

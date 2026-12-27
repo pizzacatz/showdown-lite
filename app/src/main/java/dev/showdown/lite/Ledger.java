@@ -458,8 +458,9 @@ final class Ledger {
         return out;
     }
 
-    /** Forgets the moves and team versions kept for the history (when the history itself is deleted). */
+    /** Forgets the moves, team versions and coaching records kept for the history (when the history itself is deleted). */
     static void clear(Context c) {
+        CoachStore.clear(); // its records, journals and queue, on its own thread
         synchronized (Ledger.class) {
             new File(c.getFilesDir(), "moves.jsonl").delete();
             new File(c.getFilesDir(), "teamvers.jsonl").delete();

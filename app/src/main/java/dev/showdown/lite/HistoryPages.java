@@ -509,7 +509,7 @@ final class HistoryPages {
         act.addRow(files, act.listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> act.go(MainActivity.M_REPLAYS)));
         act.addWin(files, 16);
         act.addWin(act.winButton("Delete match history", v -> new Sheet(act)
-                .setMessage("Delete all " + all.size() + " battles from the match history? Saved replays aren't touched.")
+                .setMessage("Delete all " + all.size() + " battles and all local coaching files, including unsent updates? Saved replays aren't touched.")
                 .setPositiveButton("Delete", (d, x) -> { History.save(prefs, new ArrayList<>()); Ledger.clear(act); act.builtMode = -1; act.refresh(); })
                 .setNegativeButton("Cancel", null).show()), 16);
     }
@@ -524,7 +524,7 @@ final class HistoryPages {
         replayStars = e == null ? 0 : e.stars;
         if (e != null) {
             in.putExtra("room", e.room).putExtra("keyTurn", e.keyTurn);
-            if (e.stars > 0 && !e.starSeen) { e.starSeen = true; History.save(prefs, History.all(prefs)); act.builtMode = -1; }
+            if (e.stars > 0 && !e.starSeen) { e.starSeen = true; History.save(prefs, History.all(prefs)); CoachStore.changed(e.room); act.builtMode = -1; }
         }
         act.startActivity(in);
     }

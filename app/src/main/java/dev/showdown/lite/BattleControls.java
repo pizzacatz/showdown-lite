@@ -83,6 +83,7 @@ final class BattleControls {
     }
 
     void addPick(String choice) {
+        if (host.capture != null) host.capture.select();
         host.picks.add(choice);
         host.targetMove = -1;
         host.showSwitch = false;
@@ -91,6 +92,7 @@ final class BattleControls {
     }
 
     void undoPick() {
+        if (host.capture != null) host.capture.change();
         host.targetMove = -1;
         host.showSwitch = false;
         host.gimmick = false;
@@ -246,6 +248,7 @@ final class BattleControls {
                 host.controls.addView(host.historyPages.chipRow(names, sel, ix -> {
                     lost.why = ix == was ? "" : Ledger.WHY[ix][0];
                     History.save(prefs, History.all(prefs));
+                    CoachStore.changed(lost.room);
                     host.refresh();
                 }, 9, 6), Views.full(-2, 4));
                 // …and explained in your own words. The box opens the review sheet, so nothing typed is lost
@@ -274,7 +277,9 @@ final class BattleControls {
         if (host.battle.waiting) {
             waitingSummary(req);
             host.controls.addView(Views.button(host, "Change my choice", host.C_BTN, v -> {
-                host.send(host.battle.room + "|/undo");
+                final CoachCapture cap = host.capture;
+                if (cap != null) cap.undo();
+                host.send(host.battle.room + "|/undo", cap == null ? null : cap::undoRefused);
                 host.battle.waiting = false;
                 host.pickRqid = Integer.MIN_VALUE; // start this request's picks over
                 host.callsSent = Integer.MIN_VALUE;
@@ -313,7 +318,10 @@ final class BattleControls {
             boolean allPass = true;
             for (String p : host.picks) if (!p.equals("pass")) { allPass = false; break; }
             if (allPass && fs == null) { prompt("Waiting…"); return; }
-            if (fs == null && host.trainCalls.callStep(mons, act)) return;
+            if (fs == null && host.trainCalls.callStep(mons, act)) {
+                if (host.capture != null) host.capture.training(true);
+                return;
+            }
             host.sendChoice(TextUtils.join(", ", host.picks));
             return;
         }
@@ -637,6 +645,7 @@ final class BattleControls {
                     return;
                 }
                 if (ts.size() == 1) { addPick(base + " " + ts.get(0).loc + gSuffix); return; }
+                if (host.capture != null) host.capture.select();
                 host.targetMove = idx;
                 pendingSuffix = gSuffix;
                 host.refresh();
@@ -791,7 +800,10 @@ final class BattleControls {
             host.controls.addView(fr, Views.full(-1, 4));
         }
         if (host.mode() != Train.EVENT) { host.reportPages.renderPlanAtPreview(req, mons, pick); host.reportPages.renderMonNotes(); }
-        if ((host.mode() == Train.TRAIN && host.opt("trLead", true)) || (host.mode() == Train.STUDY && host.opt("stLead", false))) host.trainCalls.renderLeadCall();
+        if ((host.mode() == Train.TRAIN && host.opt("trLead", true)) || (host.mode() == Train.STUDY && host.opt("stLead", false))) {
+            host.trainCalls.renderLeadCall();
+            if (host.capture != null && host.battle.foe().preview.size() >= 2 && host.leadRoom.equals(host.battle.room)) host.capture.askedLead(); // when renderLeadCall asks
+        }
         if (pick == 0) {
             prompt("Choose your lead");
             for (int i = 0; i < total; i++) {
@@ -836,7 +848,7 @@ final class BattleControls {
                 nm.setAutoSizeTextTypeUniformWithConfiguration(7, 11, 1, android.util.TypedValue.COMPLEX_UNIT_DIP);
                 slot.addView(nm, new LinearLayout.LayoutParams(-1, dp(15)));
                 slot.setContentDescription((lead ? "Lead " : "Back ") + (k + 1) + ": " + nm.getText() + ". Tap to take it out.");
-                slot.setOnClickListener(v -> { host.previewOrder.remove(Integer.valueOf(idx)); host.refresh(); });
+                slot.setOnClickListener(v -> { if (host.capture != null) host.capture.change(); host.previewOrder.remove(Integer.valueOf(idx)); host.refresh(); });
             }
             LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(0, dp(54), 1);
             if (k > 0) sp.leftMargin = dp(6);
@@ -851,6 +863,7 @@ final class BattleControls {
             int idx = i + 1;
             int pos = host.previewOrder.indexOf(idx);
             View b = monButton(mons.optJSONObject(i), "", false, v -> {
+                if (host.capture != null) { if (host.previewOrder.contains(idx)) host.capture.change(); else host.capture.select(); }
                 if (host.previewOrder.contains(idx)) host.previewOrder.remove(Integer.valueOf(idx));
                 else if (host.previewOrder.size() < need) host.previewOrder.add(idx);
                 if (host.previewOrder.size() == need) {

@@ -25,6 +25,14 @@ A fast, portrait-first Android client for [Pokémon Showdown](https://pokemonsho
 - **Challenge and friends:** challenge a player by name in any of your formats, and keep a friends list that shows who's online; tap a friend to challenge them.
 - **Turn summary** (**Options → Turn summary**): what changed last turn (HP, KOs, status, stat stages, items) above the move buttons.
 
+## Private coaching
+
+The app keeps a private record of your submitted choices, timing and team in every mode. This includes actions that never appeared in the battle log. These records stay separate from saved and uploaded replays.
+
+Sending is off by default. In **Options → Private coaching**, enter the HTTPS address of a receiver you trust. Saving sends waiting records and future updates, including private notes and both player names. **Send now** retries pending deliveries. Clear the address to stop future sends. Backups contain private records, so store them carefully. Deleting match history removes local coaching files, including unsent updates. It cannot recall files already delivered.
+
+See [What Showdown Lite records](docs/recorded-data.md) for the file format, limitations and receiver contract.
+
 ## Also
 - Connect to the main server (`sim3.psim.us`), auto-reconnect with backoff.
 - One tap to play: pick a format and you get a random guest name, or log in with your own name/password. Only a session cookie is saved, never the password.

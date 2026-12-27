@@ -1,0 +1,71 @@
+{
+    "v": 1,
+    "app": "0.88.0",
+    "rev": 2,
+    "room": "battle-example-1",
+    "start": 1798255826,
+    "side": "p1",
+    "p1": "Alder",
+    "p2": "Bianca",
+    "team": {},
+    "choices": [
+        {
+            "rqid": 4,
+            "turn": 1,
+            "kind": "turn",
+            "raw": "move 2 1, switch 3",
+            "at": 1798255839000,
+            "ms": 4300,
+            "firstSelectionMs": 1500,
+            "calls": false,
+            "selectionChanges": 0,
+            "interrupted": false,
+            "mode": 2,
+            "state": "sent",
+            "slots": [
+                {
+                    "mon": "Garchomp",
+                    "do": "move",
+                    "move": "Dragon Claw",
+                    "target": "foe-1",
+                    "mega": false
+                },
+                {
+                    "mon": "Whimsicott",
+                    "do": "switch",
+                    "to": "Basculegion"
+                }
+            ]
+        }
+    ],
+    "history": {
+        "t": 1798255840000,
+        "room": "battle-example-1",
+        "f": "",
+        "fn": "",
+        "o": "Bianca",
+        "team": "",
+        "rp": "",
+        "r": "W",
+        "m": "",
+        "th": "",
+        "turns": 1,
+        "elo": -1,
+        "gb": -1,
+        "up": false,
+        "d": -2147483648,
+        "mb": "",
+        "ob": "",
+        "ml": "",
+        "ol": "",
+        "md": 2
+    },
+    "marks": [
+        [
+            1,
+            "note",
+            "Preserve my switch option"
+        ]
+    ],
+    "calls": []
+}

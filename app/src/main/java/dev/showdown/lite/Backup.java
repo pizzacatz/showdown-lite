@@ -24,26 +24,30 @@ import java.util.zip.ZipOutputStream;
 /**
  * A full backup of what the app keeps on this phone, as one zip file: every saved setting (teams with their
  * notes and ids, game plans, friends, options…) and the data files (match history, team versions, opponents'
- * moves, training calls, replay marks). Left out: the sign-in, caches that download again, and saved replay
- * files (they live in their own folder and can be large).
+ * moves, training calls, replay marks, coaching records with what is still to be sent). Left out: the sign-in,
+ * the coaching address, caches that download again, and saved replay files (they live in their own folder and
+ * can be large).
  *
  * The zip holds "manifest.json", "prefs.json" and "files/…". Nothing here touches Android beyond java.io, so
- * the whole round trip runs in a unit test.
+ * the whole round trip runs in a unit test (CoachStore.flush() does nothing when there is no store).
  */
 final class Backup {
     static final String FORMAT = "showdown-lite-backup";
     static final int VERSION = 1;
 
-    /** Settings that never go in a backup and are never replaced by one: the sign-in, per-phone permissions, caches. */
+    /** Settings that never go in a backup and are never replaced by one: the sign-in, the coaching address and its status, per-phone permissions, caches. */
     static final Set<String> SKIP = new HashSet<>(java.util.Arrays.asList(
-            "sid", "replayTree", "formatsRaw", "usageCheckedAt", "restoreToken", "sentTeam"));
+            "sid", "replayTree", "formatsRaw", "usageCheckedAt", "restoreToken", "sentTeam",
+            "coachUrl", "coachLast", "coachPending", "coachError"));
 
-    /** Data files in the app's files folder (see History, Ledger, Train); "marks/" is a folder (Marks). */
+    /** Data files in the app's files folder (see History, Ledger, Train); "marks/" (Marks) and "coach/" (CoachStore) are folders. */
     static final String[] FILES = {"history.jsonl", "moves.jsonl", "teamvers.jsonl", "calls.tsv"};
-    static final String MARKS = "marks";
+    static final String MARKS = "marks", COACH = "coach";
+    private static final String[] FOLDERS = {MARKS, COACH};
 
     private static final long MAX_ENTRY = 64L << 20, MAX_TOTAL = 256L << 20;
-    private static final int MAX_ENTRIES = 20000;
+    /** Room for a full history (History.MAX) with a marks file and three coaching files for every battle. */
+    private static final int MAX_ENTRIES = 60000;
 
     private Backup() { }
 
@@ -74,6 +78,7 @@ final class Backup {
     // ---- writing
 
     static void write(OutputStream out, Map<String, ?> prefs, File filesDir, String appVersion, String made) throws IOException {
+        CoachStore.flush(); // a choice recorded a moment ago is in its file before it is copied
         try (ZipOutputStream z = new ZipOutputStream(out)) {
             try {
                 put(z, "manifest.json", new JSONObject().put("format", FORMAT).put("version", VERSION)
@@ -84,13 +89,23 @@ final class Backup {
                 File x = new File(filesDir, f);
                 if (x.isFile()) put(z, "files/" + f, read(x));
             }
-            File[] marks = new File(filesDir, MARKS).listFiles();
-            if (marks != null) {
-                java.util.Arrays.sort(marks);
-                for (File m : marks) if (m.isFile() && okName(m.getName()) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(STAGED) && !m.getName().endsWith(NEW)) put(z, "files/" + MARKS + "/" + m.getName(), read(m));
+            for (String folder : FOLDERS) {
+                File[] in = new File(filesDir, folder).listFiles();
+                if (in == null) continue;
+                java.util.Arrays.sort(in);
+                for (File m : in) {
+                    if (!m.isFile() || leftover(m.getName()) || !okFile(folder + "/" + m.getName())) continue;
+                    byte[] b;
+                    try { b = read(m); }
+                    catch (IOException e) { if (!m.exists()) continue; throw e; } // gone since the folder was listed (a queue file, once sent)
+                    put(z, "files/" + folder + "/" + m.getName(), b);
+                }
             }
         }
     }
+
+    /** One of a restore's own files, kept beside the real ones while it runs. */
+    private static boolean leftover(String name) { return name.endsWith(UNDO) || name.endsWith(STAGED) || name.endsWith(NEW); }
 
     static JSONArray prefsJson(Map<String, ?> prefs) throws org.json.JSONException {
         JSONArray a = new JSONArray();
@@ -200,10 +215,12 @@ final class Backup {
         return !n.isEmpty() && n.length() <= 200 && !n.startsWith(".") && n.matches("[A-Za-z0-9._ -]+");
     }
 
-    /** A path this version restores: one of FILES, or a plain name inside marks/. */
+    /** A path this version restores: one of FILES, a plain name inside marks/, or a record, journal or queue file inside coach/. */
     static boolean okFile(String f) {
         for (String k : FILES) if (k.equals(f)) return true;
-        return f.startsWith(MARKS + "/") && okName(f.substring(MARKS.length() + 1));
+        if (f.startsWith(MARKS + "/")) return okName(f.substring(MARKS.length() + 1));
+        return f.startsWith(COACH + "/") && okName(f.substring(COACH.length() + 1))
+                && (f.endsWith(".json") || f.endsWith(".jsonl") || f.endsWith(".status"));
     }
 
     // ---- restoring the files (the settings are put back by the caller, which owns SharedPreferences)
@@ -251,11 +268,27 @@ final class Backup {
      * if the app dies in between, recover() can tell on the next start whether the restore went through.
      */
     static Swap swapFiles(Data d, File filesDir, String token) throws IOException {
-        File marks = new File(filesDir, MARKS);
+        CoachStore.flush(); // writes still waiting land now, on the old files, not later on the restored ones
+        // Stage an older snapshot as a fresh revision. Never roll back a number already known on this phone.
+        Map<String, byte[]> incoming = new LinkedHashMap<>(d.files);
+        for (String key : d.files.keySet()) {
+            if (!key.startsWith(COACH + "/") || !key.endsWith(".json") || !okFile(key)) continue;
+            File local = new File(filesDir, key);
+            if (!local.isFile()) continue;
+            try {
+                JSONObject current = new JSONObject(new String(read(local), StandardCharsets.UTF_8));
+                JSONObject restored = new JSONObject(new String(d.files.get(key), StandardCharsets.UTF_8));
+                if (current.optInt("rev") <= restored.optInt("rev")) continue;
+                int next = current.getInt("rev") + 1;
+                incoming.put(key, restored.put("rev", next).toString().getBytes(StandardCharsets.UTF_8));
+                incoming.put(key.substring(0, key.length() - 5) + ".status",
+                        new JSONObject().put("rev", next).toString().getBytes(StandardCharsets.UTF_8));
+            } catch (org.json.JSONException ignored) { } // leave unknown files unchanged
+        }
         // 1. write everything first, so a full disk fails before anything is touched
         List<File[]> staged = new ArrayList<>();
         try {
-            for (Map.Entry<String, byte[]> e : d.files.entrySet()) {
+            for (Map.Entry<String, byte[]> e : incoming.entrySet()) {
                 if (!okFile(e.getKey())) continue;
                 File dst = new File(filesDir, e.getKey());
                 File dir = dst.getParentFile();
@@ -275,10 +308,12 @@ final class Backup {
         try {
             // 2. known files the backup doesn't have are moved aside
             List<File> gone = new ArrayList<>();
-            for (String f : FILES) if (!d.files.containsKey(f)) gone.add(new File(filesDir, f));
-            File[] old = marks.listFiles();
-            if (old != null) for (File m : old)
-                if (m.isFile() && !m.getName().endsWith(STAGED) && !m.getName().endsWith(UNDO) && !m.getName().endsWith(NEW) && !d.files.containsKey(MARKS + "/" + m.getName())) gone.add(m);
+            for (String f : FILES) if (!incoming.containsKey(f)) gone.add(new File(filesDir, f));
+            for (String folder : FOLDERS) {
+                File[] old = new File(filesDir, folder).listFiles();
+                if (old != null) for (File m : old)
+                    if (m.isFile() && !leftover(m.getName()) && !incoming.containsKey(folder + "/" + m.getName())) gone.add(m);
+            }
             for (File g : gone) {
                 if (!g.exists()) continue;
                 File keep = new File(g.getPath() + UNDO);
@@ -326,9 +361,12 @@ final class Backup {
         try { token = new String(read(tf), StandardCharsets.UTF_8); } catch (IOException ignored) { }
         boolean done = !token.isEmpty() && token.equals(settingsToken);
         List<File> all = new ArrayList<>();
-        File[] top = filesDir.listFiles(), ms = new File(filesDir, MARKS).listFiles();
+        File[] top = filesDir.listFiles();
         if (top != null) all.addAll(java.util.Arrays.asList(top));
-        if (ms != null) all.addAll(java.util.Arrays.asList(ms));
+        for (String folder : FOLDERS) {
+            File[] in = new File(filesDir, folder).listFiles();
+            if (in != null) all.addAll(java.util.Arrays.asList(in));
+        }
         for (File f : all) {
             String n = f.getPath();
             if (n.endsWith(STAGED)) f.delete();

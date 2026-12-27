@@ -249,6 +249,7 @@ final class ServerMessages {
             if (host.battle != null && !again) host.send("|/leave " + host.battle.room); // the finished battle (a rematch starting from its screen)
             host.battle = new Battle(room);
             host.battle.myName = host.username;
+            if (host.capture == null || !host.capture.room.equals(room)) host.capture = CoachCapture.live(room, prefs); // the same room again keeps its clocks
             host.train = new Train();
             host.calls = new ArrayList<>();
             host.callsKey = "";
@@ -267,6 +268,7 @@ final class ServerMessages {
             if (host.overlay != MainActivity.OV_NONE && !again) host.closeOverlay();
         }
         if (lines.length > start && lines[start].startsWith("|deinit")) {
+            if (!host.battle.ended && host.battle.request != null) CoachStore.changed(room); // closed without a result
             host.battle = null;
             if (host.scene != null) host.scene.stop();
             host.refresh();
@@ -284,6 +286,7 @@ final class ServerMessages {
         boolean graded = false;
         if (host.train != null) for (int i = start; i < lines.length; i++) graded |= host.train.line(lines[i]);
         host.battle.feed(lines, start, (t, k) -> host.styleLine(chunk, t, k), text);
+        if (host.capture != null) host.capture.update(host.battle, lines, start, init, host.resumed);
         if (graded && host.mode() != Train.EVENT) Train.save(host, host.battle.formatId(), host.train.last, room, host.train.lastTurn, host.mode());
         final RichLog.Note[] notes = host.richLog == null ? null : host.richLog.notes(text.size());
         // What the training tools add to the turn that just played: kept beside the battle for its replay,
@@ -357,7 +360,10 @@ final class ServerMessages {
         }
         if (b.ended && host.scene != null) host.scene.quiet(); // the music and sounds stop with the match
         int[] rc = b.ended && player ? b.ratingChange.get(Login.toId(host.username)) : null;
-        if (rc != null && History.setRating(prefs, b.room, rc[0], rc[1]) && host.homeMode == MainActivity.M_HISTORY) host.builtMode = -1;
+        if (rc != null && History.setRating(prefs, b.room, rc[0], rc[1])) {
+            CoachStore.changed(b.room);
+            if (host.homeMode == MainActivity.M_HISTORY) host.builtMode = -1;
+        }
         if (!wasEnded && b.ended && player) {
             host.main.postDelayed(host::fetchRatings, 4000);
             host.main.postDelayed(host::fetchRatings, 20000); // the ladder can take a moment: the history's Elo needs the new rating
@@ -365,6 +371,7 @@ final class ServerMessages {
             String replayName = host.opt("replaySave", false) ? ReplayFiles.fileName(b) : "";
             if (!replayName.isEmpty()) host.saveReplay(b, replayName);
             host.recordHistory(b, replayName);
+            CoachStore.changed(b.room);
             if (!host.resumed && host.opt("notify", false)) Notify.show(host, "Battle over", b.winner == null ? "Tie" : host.shownName(b.winner) + " won");
             if (host.opt("findAgain", false) && !midSet(b)) {
                 String f = b.formatId();

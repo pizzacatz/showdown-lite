@@ -455,6 +455,7 @@ final class TrainCalls {
         e.stars = Marks.starTurns(Marks.load(host, room)).size();
         e.starSeen = false;
         History.save(prefs, History.all(prefs));
+        CoachStore.changed(e.room);
         host.builtMode = -1;
     }
 

@@ -622,6 +622,7 @@ final class ReportPages {
             e.keyTurn = key[0];
             e.why = why[0];
             History.save(prefs, History.all(prefs));
+            CoachStore.changed(e.room);
             writeReviewNote(e.time);
             act.builtMode = -1;
             act.refresh();
@@ -1735,6 +1736,7 @@ final class ReportPages {
             }
             if (pick > 0 && order.size() == want.size() && !want.isEmpty() && want.size() <= pick) {
                 TextView use = Views.button(act, "Use", MainActivity.C_ACCENT, v -> {
+                    if (act.capture != null) { if (act.previewOrder.isEmpty()) act.capture.select(); else act.capture.change(); }
                     act.previewOrder.clear();
                     act.previewOrder.addAll(order);
                     if (act.previewOrder.size() == pick) {

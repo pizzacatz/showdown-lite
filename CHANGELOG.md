@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.88.0
+
+- Private coaching records include submitted choices, targets, timing, team and review data, even when a move never appears in the replay.
+- Options → Private coaching can send battle records and later corrections to your own HTTPS receiver. Sending starts off. Check the last success and waiting count or retry from Options.
+- App backups include coaching files. Deleting match history clears the local records and queue. Replay files stay separate.
+
 ## 0.87.1
 
 Nothing visible: three things that could hold on to memory are closed off.

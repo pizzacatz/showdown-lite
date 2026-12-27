@@ -73,6 +73,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     String challstr, username = "", pendingSearch;
     private int reconnectDelay = 1000;
     Battle battle;
+    CoachCapture capture; // records the choices of the battle room last joined; kept through a reconnect
     String lastFormat = "";
     JSONObject challengesFrom;
     /** Your outgoing challenge (Showdown allows one at a time): the challenged user's name and the format, or null. */
@@ -150,6 +151,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         super.onCreate(b);
         recordCrashes();
         connect(); // network first: the socket handshake overlaps with UI construction
+        CoachStore.init(getApplicationContext(), prefs); // after connect(): it finishes an interrupted restore first
         keepTick = System.currentTimeMillis();
         main.postDelayed(keepAlive, 15000);
         watchNetwork();
@@ -420,6 +422,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onPause() {
         super.onPause();
         resumed = false;
+        if (capture != null) capture.interrupt();
         if (battle == null && (homeMode == M_EDIT || homeMode == M_SET)) teamPages.autosaveTeam(false); // leaving the app mid-edit
         if (scene != null) scene.onPause();
         syncService(); // still allowed to start it here, just before the app goes to the background
@@ -439,6 +442,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     @Override protected void onResume() {
         super.onResume();
         resumed = true;
+        CoachStore.retry(); // what couldn't be sent before; also runs when the app is opened
         applyMode(); // the replay viewer turns tooltips back on for itself
         if (historyPages.replayOf != null) {
             if (historyPages.replayOf.stars != historyPages.replayStars) { builtMode = -1; refresh(); }
@@ -584,6 +588,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     }
 
     private void lost(String reason) {
+        if (capture != null) capture.interrupt();
         if (connected && named && battle != null && !battle.ended && lostAt == 0) { // named: not a connection made only to log in again
             lostAt = System.currentTimeMillis();
             lostWhy = reason == null ? "" : reason;
@@ -660,7 +665,10 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
      */
     private long sendAt;
 
-    void send(String msg) {
+    void send(String msg) { send(msg, null); }
+
+    /** failed (may be null) runs on the main thread when the message could not be sent. */
+    void send(String msg, Runnable failed) {
         WebSocket w = ws;
         sendQ.execute(() -> {
             long now = System.currentTimeMillis(), wait = sendAt - now - 3 * 600;
@@ -669,7 +677,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             try {
                 if (w == null) throw new IOException("Not connected");
                 w.send(msg);
-            } catch (IOException | RuntimeException e) { main.post(() -> notice("Not connected yet. The dot turns green when it is.")); }
+            } catch (IOException | RuntimeException e) { main.post(() -> { if (failed != null) failed.run(); notice("Not connected yet. The dot turns green when it is."); }); }
         });
     }
 
@@ -716,12 +724,15 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     void sendChoice(String choice) {
         if (battle == null) return;
         noteChoice(choice);
-        send(battle.room + "|/choose " + choice + "|" + battle.rqid);
+        final CoachCapture cap = capture;
+        final CoachCapture.Attempt sent = cap == null ? null : cap.submit(battle, choice, mode(), Focus.text(prefs), Focus.key(prefs));
+        send(battle.room + "|/choose " + choice + "|" + battle.rqid, sent == null ? null : () -> cap.unsent(sent));
         battle.waiting = true;
         refresh();
     }
 
     void leaveBattle() {
+        if (battle != null && !battle.ended && battle.request != null) CoachStore.changed(battle.room); // left before its end: what was played still counts
         if (battle != null) send("|/leave " + battle.room);
         if (battle != null && battle.bestOfRoom != null && serverMessages.setOver(battle)) send("|/leave " + battle.bestOfRoom);
         battle = null;
