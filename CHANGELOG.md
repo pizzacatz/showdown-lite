@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.89.1
+
+- Replays, compact log: a turn's training notes start on a line of their own. The first one ran on from the end of the turn's last move.
+
 ## 0.89.0
 
 "Turn N, looking back" names the moves, in the battle log and in replays:

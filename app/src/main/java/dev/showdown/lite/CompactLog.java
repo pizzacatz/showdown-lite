@@ -83,6 +83,12 @@ final class CompactLog {
         return out;
     }
 
+    /** Where the last line of text[from, to) starts (its own closing line break doesn't count). */
+    static int lastLine(CharSequence text, int from, int to) {
+        for (int k = to - 2; k >= from; k--) if (text.charAt(k) == '\n') return k + 1;
+        return from;
+    }
+
     // ---- small helpers ----
     private static String key(String ident) {
         int c = ident.indexOf(':');

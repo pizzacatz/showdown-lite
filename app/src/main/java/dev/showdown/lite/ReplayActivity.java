@@ -700,9 +700,14 @@ public final class ReplayActivity extends Activity {
             int prev = 0;
             for (int i = 0; i < compactEnds.length; i++) {
                 int end = Math.min(compactEnds[i], compactText.length());
-                if (add[0][i] != null) res.append(add[0][i]);
-                if (end > prev) res.append(compactText.subSequence(prev, end));
-                if (add[1][i] != null) res.append(add[1][i]);
+                // A line of the compact log is only closed when the next one starts, so what is new here can begin
+                // with the end of the line above: a note goes after that, on a line of its own.
+                if (end > prev && compactText.charAt(prev) == '\n' && endsLine(res)) prev++; // a note closed it already
+                int cut = add[0][i] == null ? prev : CompactLog.lastLine(compactText, prev, end);
+                if (cut > prev) res.append(compactText.subSequence(prev, cut));
+                if (add[0][i] != null) { if (!endsLine(res)) res.append('\n'); res.append(add[0][i]); }
+                if (end > cut) res.append(compactText.subSequence(cut, end));
+                if (add[1][i] != null) { if (!endsLine(res)) res.append('\n'); res.append(add[1][i]); }
                 prev = Math.max(prev, end);
                 compactEnds[i] = res.length();
             }
@@ -868,6 +873,8 @@ public final class ReplayActivity extends Activity {
         }
         return any ? out : null;
     }
+
+    private static boolean endsLine(CharSequence t) { return t.length() == 0 || t.charAt(t.length() - 1) == '\n'; }
 
     private static void put(CharSequence[] arr, int i, CharSequence t) {
         if (i < 0 || i >= arr.length) return;
