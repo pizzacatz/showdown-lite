@@ -107,6 +107,17 @@ final class PsLog {
         }
     }
 
+    /** The move a training note names, in its type's colour like the log's own moves; a tap says what it does. at: where the line starts in sb. */
+    static void noteMove(SpannableStringBuilder sb, int at, String line, boolean champ) {
+        int[] r = Train.moveIn(line);
+        if (r == null) return;
+        String name = line.substring(r[0], r[1]);
+        Dex.Move mv = Dex.move(Login.toId(name), champ);
+        if (mv == null) return;
+        sb.setSpan(new Chip(Views.darken(Dex.typeColor(mv.type), 0.78f), 0xFFFFFFFF, true), at + r[0], at + r[1], X);
+        sb.setSpan(new Hit(H_MOVE, name, null), at + r[0], at + r[1], X);
+    }
+
     /** Text with its arrows drawn: for lines shown outside the logs (the call panel, the review sheet). */
     static CharSequence drawn(CharSequence t) {
         SpannableStringBuilder sb = new SpannableStringBuilder(t);

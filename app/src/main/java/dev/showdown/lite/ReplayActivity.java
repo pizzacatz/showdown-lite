@@ -818,7 +818,7 @@ public final class ReplayActivity extends Activity {
         nextStarBtn.setText("★ " + st.size() + " ▶");
     }
 
-    private static CharSequence markText(String line, int head) {
+    private CharSequence markText(String line, int head) {
         SpannableStringBuilder sb = new SpannableStringBuilder("  " + line + "\n");
         final int E = android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE;
         sb.setSpan(new android.text.style.ForegroundColorSpan(0xFF9AA3AE), 0, sb.length(), E);
@@ -827,6 +827,7 @@ public final class ReplayActivity extends Activity {
             sb.setSpan(new android.text.style.ForegroundColorSpan(head), 2, 2 + sp, E);
             sb.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 2, 2 + sp, E);
         }
+        PsLog.noteMove(sb, 2, line, champs);
         PsLog.arrows(sb, 0); // a call's "Iron Head → Oranguru": drawn, like the log's own arrows
         return sb;
     }

@@ -378,6 +378,7 @@ final class TrainCalls {
                 sb.setSpan(new ForegroundColorSpan(col), st + 2, st + 2 + sp, E);
                 sb.setSpan(new StyleSpan(Typeface.BOLD), st + 2, st + 2 + sp, E);
             }
+            PsLog.noteMove(sb, st + 2, l, host.battle != null && host.battle.formatId().contains("champions"));
         }
         PsLog.arrows(sb, 0); // "Iron Head → Oranguru": drawn, like the log's own arrows
         return sb;

@@ -18,6 +18,13 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.89.0
+
+"Turn N, looking back" names the moves, in the battle log and in replays:
+
+- A call about their play says which move they used: "Ninetales-Alola · Move Blizzard" instead of "Ninetales-Alola · Move". Battles already played keep the old wording.
+- Every move named there is in its type's colour, like the moves in the rest of the log.
+
 ## 0.88.2
 
 Matching with ladder bots can be switched off again:

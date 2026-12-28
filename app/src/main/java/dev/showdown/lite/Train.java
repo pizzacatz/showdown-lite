@@ -51,6 +51,7 @@ final class Train {
         float before = -1, lo = -1, hi = -1;
         // their play / damage you take: the slot it is about
         String slot = "";
+        String used = ""; // their play: the move they used, by name
         boolean done() { return !grade.isEmpty(); }
         boolean counts() { return grade.equals("right") || grade.equals("wrong"); }
     }
@@ -62,6 +63,7 @@ final class Train {
     // What the grader follows through a turn
     private final Map<String, Float> pct = new HashMap<>();     // "p2a" → HP percent
     private final Map<String, String> first = new HashMap<>();  // slot → its first action this turn: "move", "protect", "switch", "none"
+    private final Map<String, String> firstMove = new HashMap<>(); // slot → the name of that action's move
     private final Set<String> fainted = new HashSet<>(), left = new HashSet<>();
     private String curAtk = "", curTgt = "";
     private Call cur;
@@ -107,7 +109,7 @@ final class Train {
                 if (a.length < 3) break;
                 closeHit();
                 String s = slotOf(a[1]), id = Login.toId(a[2]);
-                if (!first.containsKey(s)) first.put(s, PROTECT.contains(id) ? "protect" : "move");
+                if (!first.containsKey(s)) { first.put(s, PROTECT.contains(id) ? "protect" : "move"); firstMove.put(s, a[2]); }
                 curAtk = s;
                 curTgt = a.length > 3 ? slotOf(a[3]) : "";
                 boolean spread = l.contains("[spread]");
@@ -144,6 +146,7 @@ final class Train {
                 boolean graded = finish();
                 upkeep = false;
                 first.clear();
+                firstMove.clear();
                 left.clear();
                 try { if (a[0].equals("turn")) turn = Integer.parseInt(a[1].trim()); } catch (NumberFormatException ignored) { }
                 return graded;
@@ -188,6 +191,7 @@ final class Train {
                     String f = first.get(c.slot);
                     if (f == null || f.equals("none")) { c.grade = "void"; break; }
                     c.actual = f.equals("protect") ? "Protect" : f.equals("switch") ? "Switch" : "Move";
+                    if (firstMove.containsKey(c.slot)) c.used = firstMove.get(c.slot);
                     c.grade = c.call.equals(c.actual) ? "right" : "wrong";
                     break;
                 }
@@ -243,13 +247,29 @@ final class Train {
 
     static void clear(Context ctx) { file(ctx).delete(); }
 
-    /** A graded call in words, for the log and the replay: "✓ Iron Head → Oranguru · Less · estimate 27–32%". */
+    /** A graded call in words, for the log and the replay: "✓ Iron Head → Oranguru · Less · estimate 27–32%", "✓ Ninetales-Alola · Move Blizzard". */
     static String text(Call c) {
         StringBuilder sb = new StringBuilder(mark(c.grade)).append(' ').append(c.label).append(" · ").append(c.call);
         if (!c.actual.isEmpty() && !c.actual.equals(c.call)) sb.append(" · was ").append(c.actual);
+        if (!c.used.isEmpty() && !c.used.equals(c.actual)) sb.append(' ').append(c.used); // what they did ends the line, so its move follows it
         if (c.grade.equals("void")) sb.append(" · not put to the test");
         if (!c.shown.isEmpty() && c.kind.equals(K_DMG)) sb.append(" · estimate ").append(c.shown);
         return sb.toString();
+    }
+
+    private static final java.util.regex.Pattern[] MOVE_IN = {
+            java.util.regex.Pattern.compile("^(?:Turn \\d+ · )?(?:✓|✗|roll|open|–) (.+?) → "),
+            java.util.regex.Pattern.compile("^(?:Turn \\d+ · )?(?:✓|✗) .+ · (?:was )?(?:Move|Protect) ([^·]+)$"),
+            java.util.regex.Pattern.compile("^(?:Turn \\d+ · )?Learned: .+ can no longer use (.+)$"),
+            java.util.regex.Pattern.compile("^(?:Turn \\d+ · )?Learned: .+ used (.+) again: ")};
+
+    /** Where a line of the training notes names a move: {start, end}, or null when it names none. */
+    static int[] moveIn(String line) {
+        for (java.util.regex.Pattern p : MOVE_IN) {
+            java.util.regex.Matcher m = p.matcher(line);
+            if (m.find()) return new int[]{m.start(1), m.end(1)};
+        }
+        return null;
     }
 
     static String mark(String grade) {
