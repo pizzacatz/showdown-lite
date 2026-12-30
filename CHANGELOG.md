@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.90.0
+
+- Sign in works with the phone's password manager: it can fill the name and password, and offer to save them after you sign in. The app itself still never stores the password.
+
 ## 0.89.1
 
 - Replays, compact log: a turn's training notes start on a line of their own. The first one ran on from the end of the turn's last move.

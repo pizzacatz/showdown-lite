@@ -1179,6 +1179,9 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // sign-in widgets live on the Account page; kept as fields so typing survives refreshes
         nameIn = field("Username", false);
         passIn = field("Password (optional)", true);
+        // Tells the phone's password manager which box is which, so it can fill them and offer to save them.
+        nameIn.setAutofillHints(View.AUTOFILL_HINT_USERNAME);
+        passIn.setAutofillHints(View.AUTOFILL_HINT_PASSWORD);
         nameIn.setText(prefs.getString("name", ""));
         loginInfo = Views.text(this, "", 13, Emerald.ERR, false);
     }

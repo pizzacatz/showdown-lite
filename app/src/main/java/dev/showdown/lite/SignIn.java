@@ -1,6 +1,7 @@
 package dev.showdown.lite;
 
 import android.content.SharedPreferences;
+import android.view.autofill.AutofillManager;
 import java.util.function.Supplier;
 
 /** Signing in: the remembered session on start, a name with or without a password, and the result. Works on MainActivity's state. */
@@ -60,6 +61,10 @@ final class SignIn {
             if (r.sid != null && host.opt("staySignedIn", true)) e.putString("sid", r.sid);
             e.apply();
             host.loginInfo.setText("");
+            if (!auto) { // the password manager may offer to save this login: before the box is emptied, or it sees no password
+                AutofillManager af = host.getSystemService(AutofillManager.class);
+                if (af != null) af.commit();
+            }
             host.passIn.setText("");
         } else if (r.needsPassword) {
             host.loginInfo.setText("“" + r.username + "” is registered — enter its password.");
