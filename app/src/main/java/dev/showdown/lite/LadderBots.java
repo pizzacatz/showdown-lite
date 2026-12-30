@@ -42,7 +42,13 @@ final class LadderBots {
      * challenge,userid,type,date,host;signature). It matches those with bots without looking at the opt-out.
      */
     static boolean flagged(String assertion) {
+        return Boolean.TRUE.equals(label(assertion));
+    }
+
+    /** As flagged(), but null when the answer doesn't say what type the account is. */
+    static Boolean label(String assertion) {
+        if (assertion == null) return null;
         String[] f = assertion.split(";", 2)[0].split(",");
-        return f.length > 2 && f[2].equals("10");
+        return f.length > 2 && f[2].matches("\\d+") ? f[2].equals("10") : null;
     }
 }

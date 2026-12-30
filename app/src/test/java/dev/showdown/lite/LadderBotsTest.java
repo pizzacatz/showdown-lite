@@ -50,5 +50,10 @@ public class LadderBotsTest {
         assertTrue(LadderBots.flagged("4|abc,someone,10,1700000000,sim3.psim.us;ff00"));
         assertFalse(LadderBots.flagged("4|abc,someone,4,1700000000,sim3.psim.us;ff00"));
         assertFalse(LadderBots.flagged(""));
+        // The Account page's check tells "not a bot" from "no usable answer".
+        assertEquals(Boolean.TRUE, LadderBots.label("4|abc,someone,10,1700000000,sim3.psim.us;ff00"));
+        assertEquals(Boolean.FALSE, LadderBots.label("4|abc,someone,4,1700000000,sim3.psim.us;ff00"));
+        assertNull(LadderBots.label(";;Your session has expired"));
+        assertNull(LadderBots.label(null));
     }
 }

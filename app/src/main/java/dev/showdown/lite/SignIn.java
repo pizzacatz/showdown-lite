@@ -80,6 +80,38 @@ final class SignIn {
         host.refresh();
     }
 
+    private boolean checkingBot;
+
+    /**
+     * Asks the login server again whether this account is labelled a bot, and shows the answer. It only reads:
+     * the sign-in on the game server and the saved session stay as they are, whatever comes back.
+     */
+    void checkBotLabel() {
+        String cs = host.challstr, sid = prefs.getString("sid", null), me = host.username;
+        if (cs == null || !host.connected) { host.toast("Still connecting…"); return; }
+        if (checkingBot) return;
+        checkingBot = true;
+        host.toast("Checking…");
+        host.loginQ.execute(() -> {
+            // Without a saved session only a name with no password gets an answer.
+            Login.Result r = sid != null ? Login.resume(sid, cs) : Login.guestName(me, cs);
+            host.main.post(() -> {
+                checkingBot = false;
+                if (host.destroyed || !host.named || !Login.toId(me).equals(Login.toId(host.username))) return;
+                boolean same = r.username != null && Login.toId(r.username).equals(Login.toId(me));
+                Boolean bot = same && r.error == null ? LadderBots.label(r.assertion) : null;
+                if (bot != null) host.serverMessages.ladderBots.accountFlagged = bot;
+                String title = bot == null ? "Couldn't check" : bot ? "Labelled as a bot" : "Not labelled as a bot";
+                String msg = bot == null ? (r.needsPassword || "Session expired".equals(r.error)
+                                ? "There is no saved session for this account. Sign in again with \"Stay signed in\" on in Options, then check again."
+                                : "Showdown's login server didn't give a usable answer. Try again in a moment.")
+                        : bot ? LadderBots.FLAG_NOTICE
+                        : "Showdown's login server doesn't list " + me + " as a bot right now.";
+                new Sheet(host).setTitle(title).setMessage(msg).setPositiveButton("OK", null).show();
+            });
+        });
+    }
+
     void onLoginClicked() {
         String name = host.nameIn.getText().toString().trim(), pass = host.passIn.getText().toString();
         if (host.challstr == null) { host.toast("Still connecting…"); return; }

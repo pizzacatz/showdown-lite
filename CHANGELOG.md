@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.91.0
+
+- Account has a "Check for bot label" button: it asks Showdown's login server whether your account is marked as a bot right now, and says so either way.
+
 ## 0.90.0
 
 - Sign in works with the phone's password manager: it can fill the name and password, and offer to save them after you sign in. The app itself still never stores the password.

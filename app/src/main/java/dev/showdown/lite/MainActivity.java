@@ -2098,6 +2098,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 refresh();
             });
             w.addView(change, Views.full(50, 14));
+            w.addView(winButton("Check for bot label", v -> signIn.checkBotLabel()), Views.full(50, 8));
             addWin(w, connected ? 4 : 12);
             // Ratings (the old Trainer card), on the same page.
             LinearLayout rw = Emerald.win(this);
