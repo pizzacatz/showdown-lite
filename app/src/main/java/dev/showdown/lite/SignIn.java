@@ -101,12 +101,12 @@ final class SignIn {
                 boolean same = r.username != null && Login.toId(r.username).equals(Login.toId(me));
                 Boolean bot = same && r.error == null ? LadderBots.label(r.assertion) : null;
                 if (bot != null) host.serverMessages.ladderBots.accountFlagged = bot;
-                String title = bot == null ? "Couldn't check" : bot ? "Labelled as a bot" : "Not labelled as a bot";
+                String title = bot == null ? "Couldn't check" : bot ? "Labelled as a bot" : me + " is a human";
                 String msg = bot == null ? (r.needsPassword || "Session expired".equals(r.error)
                                 ? "There is no saved session for this account. Sign in again with \"Stay signed in\" on in Options, then check again."
                                 : "Showdown's login server didn't give a usable answer. Try again in a moment.")
                         : bot ? LadderBots.FLAG_NOTICE
-                        : "Showdown's login server doesn't list " + me + " as a bot right now.";
+                        : "That's what Showdown's login server says right now.";
                 new Sheet(host).setTitle(title).setMessage(msg).setPositiveButton("OK", null).show();
             });
         });

@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.92.0
+
+- The bot label check has no button any more: press and hold your name on the Account page. If the account isn't marked as a bot, it says you are a human.
+
 ## 0.91.0
 
 - Account has a "Check for bot label" button: it asks Showdown's login server whether your account is marked as a bot right now, and says so either way.
