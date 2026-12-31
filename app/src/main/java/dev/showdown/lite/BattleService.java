@@ -21,6 +21,10 @@ public final class BattleService extends Service {
     private static final String CHANNEL = "background";
     private static final int ID = 2;
     private static boolean running;
+    /** Starts Android has not delivered yet. Stopping the service before then makes Android close the whole app. */
+    private static int pending;
+    /** Stop was asked for while a start was on its way: the service stops itself once it has come up. */
+    private static boolean drop;
     /** Keeps the processor (and so the connection) going with the screen off; held only while the service runs. */
     private android.os.PowerManager.WakeLock wake;
 
@@ -32,6 +36,8 @@ public final class BattleService extends Service {
             Intent i = new Intent(c, BattleService.class).putExtra("text", text);
             if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
             running = true;
+            pending++;
+            drop = false;
             return true;
         } catch (RuntimeException e) {
             return false;
@@ -40,10 +46,12 @@ public final class BattleService extends Service {
 
     static void stop(Context c) {
         running = false;
+        if (pending > 0) { drop = true; return; }
         try { c.stopService(new Intent(c, BattleService.class)); } catch (RuntimeException ignored) { }
     }
 
     @Override public int onStartCommand(Intent intent, int flags, int startId) {
+        if (pending > 0) pending--;
         String text = intent == null ? null : intent.getStringExtra("text");
         NotificationManager nm = getSystemService(NotificationManager.class);
         if (nm != null) nm.createNotificationChannel(new NotificationChannel(CHANNEL, "Staying connected", NotificationManager.IMPORTANCE_MIN));
@@ -64,6 +72,11 @@ public final class BattleService extends Service {
             running = false;
             stopSelf();
         }
+        if (drop && pending == 0) { // the search ended before this came up
+            drop = false;
+            stopSelf();
+            return START_NOT_STICKY;
+        }
         try {
             if (wake == null) {
                 android.os.PowerManager pm = getSystemService(android.os.PowerManager.class);
@@ -75,7 +88,7 @@ public final class BattleService extends Service {
     }
 
     @Override public void onDestroy() {
-        running = false;
+        if (pending == 0) running = false; // otherwise it has been started again already
         try { if (wake != null && wake.isHeld()) wake.release(); } catch (RuntimeException ignored) { }
         super.onDestroy();
     }

@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.95.1
+
+- Fixed: the app could close by itself when a search ended the instant it began (a very fast match or cancel) with Background battles on. This was there since 0.28.0.
+
 ## 0.95.0
 
 - Android's Back goes one step back everywhere. In a battle it closes the full log first, then the target picker or the Switch tab; once the battle is over, the next Back goes to the main menu, like "Back to menu". While a battle is still being played, Back never leaves it: with nothing left to close, the app goes to the background, as before.

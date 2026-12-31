@@ -2,6 +2,16 @@
 
 Bugs found after release: what happened, the cause, the fix, and anything learned. Newest first.
 
+## The app closed when a search ended the instant it began (fixed in 0.95.1)
+
+- **Symptom:** the app closed by itself just after a format was tapped. Seen on the emulator, with a
+  stand-in server that ends the search at once; possible since 0.28.0 with Background battles on.
+- **Cause:** `BattleService.stop` could run before Android had delivered the start. Android closes an app
+  whose foreground service is stopped before it has called `startForeground`
+  (`ForegroundServiceDidNotStartInTimeException`).
+- **Fix:** a stop that comes that early is remembered, and the service stops itself once it is up.
+- **Checked:** tapping a format while the app starts, 0.95.0 crashed in 2 of 8 runs, 0.95.1 in 0 of 32.
+
 ## Replays ended without showing the winner (fixed in 0.14.1, 0.14.2 and 0.15.1)
 
 - **Symptom:** a replay played up to the last turn and then stopped. No "X won the battle!" in the
