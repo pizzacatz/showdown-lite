@@ -120,6 +120,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     LinearLayout root, home, battleView, controls, chatRow;
     private LinearLayout singleField, doubleField, previewField, previewGrid, overlayBox, overlayList, fieldBox;
     android.widget.FrameLayout fieldWrap;
+    private TextView skipPill; // over the scene while a turn plays
     LinearLayout sheetOver, movesOver;
     String movesKey = "";
     TextView sheetPill;
@@ -362,6 +363,21 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         for (String l : all) if (l.startsWith("|turn|")) { scene.catchUp(); break; }
     }
 
+    private final Runnable skipCheck = this::watchScene;
+
+    /** Shows Skip turn while the scene is animating, and looks again until it has finished. Called whenever the scene gets something to play. */
+    void watchScene() {
+        main.removeCallbacks(skipCheck);
+        if (destroyed || skipPill == null) return;
+        if (!resumed || !opt("skipTurn", true) || !sceneLive()) { skipPill.setVisibility(View.GONE); return; }
+        scene.call("psBusy()", json -> {
+            boolean busy = "true".equals(json) && !destroyed && opt("skipTurn", true) && sceneLive();
+            skipPill.setVisibility(busy ? View.VISIBLE : View.GONE);
+            main.removeCallbacks(skipCheck);
+            if (busy) main.postDelayed(skipCheck, 250);
+        });
+    }
+
     private boolean sceneLive() { return scene != null && !scene.failed() && animOn() && battle != null && scene.isFor(battle.room); }
 
     //noinspection GestureBackNavigation -- Android 13+ gets back through the OnBackInvokedCallback set in onCreate; this is for older ones
@@ -450,7 +466,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }
         Notify.clear(this);
         showSystemBars();
-        if (scene != null) { scene.onResume(); scene.catchUp(); }
+        if (scene != null) { scene.onResume(); scene.catchUp(); watchScene(); }
         if (ws == null || ws.isClosed()) main.post(this::reconnectIfNeeded);
         if (opt("autoUpdate", true) && !updating && System.currentTimeMillis() - lastUpdateCheck > 3600_000L) checkForUpdate(false);
     }
@@ -738,6 +754,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         battle = null;
         homeMode = M_HOME;
         if (scene != null) scene.stop();
+        watchScene();
         refresh();
     }
 
@@ -1270,6 +1287,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         // The field sits in a frame so the other side's team sheet can lie over it at team preview.
         fieldWrap = new android.widget.FrameLayout(this);
         fieldWrap.addView(fieldBox, new android.widget.FrameLayout.LayoutParams(-1, -2));
+        skipPill = Views.text(this, "Skip turn", 12, C_TEXT, true);
+        skipPill.setGravity(Gravity.CENTER);
+        skipPill.setSingleLine();
+        skipPill.setBackground(Views.ripple(0xD90F1115, 18));
+        skipPill.setVisibility(View.GONE);
+        skipPill.setOnClickListener(v -> {
+            skipPill.setVisibility(View.GONE);
+            if (scene != null) scene.catchUp();
+            watchScene();
+        });
+        android.widget.FrameLayout.LayoutParams kl = new android.widget.FrameLayout.LayoutParams(dp(58), dp(36), Gravity.BOTTOM | Gravity.END); // fits the strip under their team icons, clear of the messages
+        kl.bottomMargin = dp(6);
+        kl.rightMargin = dp(3);
+        fieldWrap.addView(skipPill, kl);
         sheetOver = new LinearLayout(this);
         sheetOver.setOrientation(LinearLayout.VERTICAL);
         sheetOver.setGravity(Gravity.CENTER_VERTICAL);

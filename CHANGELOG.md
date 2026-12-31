@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.93.0
+
+- A "Skip turn" button sits on the battle scene while a turn plays: tap it to jump straight to where the battle stands now. Options → Scene and sound → "Skip turn button" turns it off.
+
 ## 0.92.0
 
 - The bot label check has no button any more: press and hold your name on the Account page. If the account isn't marked as a bot, it says you are a human.

@@ -38,6 +38,7 @@ final class OptionsPage {
         act.sectionHeader("Scene and sound");
         act.switchRow("Battle scene (the animated battle; off shows compact cards)", "anim", true, false, () -> { if (act.animOn()) { act.warmScene(); act.replayScene(); } });
         act.switchRow("Fast animations (shorter moves and messages)", "fastAnim", false, false, act::sendSceneOpts);
+        act.switchRow("Skip turn button (on the battle scene while a turn plays; jumps to its end)", "skipTurn", true, false, act::watchScene);
         sliderRow("Music volume", "musicVol");
         sliderRow("Sound effects", "seVol");
 

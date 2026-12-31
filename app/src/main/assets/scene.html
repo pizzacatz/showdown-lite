@@ -134,6 +134,8 @@ function psAdd(lines) {
   for (var i = 0; i < lines.length; i++) B.add(nickLine(lines[i]));
   pace();
 }
+// Is a turn still being animated? (Java shows the Skip turn button while it is.)
+function psBusy() { return !!(B && !B.atQueueEnd && B.seeking === null); }
 function psCatchUp() { if (B && !B.atQueueEnd) B.seekTurn(Infinity); }
 // Adaptive speed: if animations fall 2+ turns behind the live battle, play fast until caught up.
 var fast = false;

@@ -13,8 +13,8 @@ android {
         applicationId = 'dev.showdown.lite'
         minSdk = 26
         targetSdk = 36
-        versionCode = 9200 // major*10000 + minor*100 + patch; bump with versionName (see CHANGELOG.md)
-        versionName = '0.92.0'
+        versionCode = 9300 // major*10000 + minor*100 + patch; bump with versionName (see CHANGELOG.md)
+        versionName = '0.93.0'
     }
     signingConfigs {
         release {

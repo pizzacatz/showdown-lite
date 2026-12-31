@@ -334,6 +334,7 @@ final class ServerMessages {
                 host.scene.view(host.battle.me);
                 host.scene.feed(room, lines, start, host.battle.me);
             }
+            host.watchScene();
         }
         if (host.scene != null && !host.scene.failed() && !text.isEmpty()) {
             // Showdown's own text parser (in the scene page) gives the exact Showdown log; the native
