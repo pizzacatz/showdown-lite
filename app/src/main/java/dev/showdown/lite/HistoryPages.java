@@ -239,10 +239,78 @@ final class HistoryPages {
         }, "replay-list").start();
     }
 
-    /** The match history page's format filter ("" = all formats), its search text and All / Won / Lost (0/1/2). */
-    String histFmt = "";
-    String histQuery = "";
-    int histResult = 0;
+    /** What the History page shows. Its format is also the one Reports uses. */
+    final HistoryFilter filter = new HistoryFilter();
+    final ReportSteps steps = new ReportSteps();
+    private ReportSteps.View shown; // the view on screen
+
+    private ReportSteps.View view() {
+        ReportSteps.View v = new ReportSteps.View();
+        v.format = filter.format;
+        v.player = filter.player;
+        v.team = filter.team;
+        v.days = filter.days;
+        v.tab = filter.result;
+        v.query = filter.query;
+        return v;
+    }
+
+    /** A filter was changed by a tap: remember the view it was made from, and draw the new one. */
+    private void changed(boolean toTop) {
+        if (shown != null) {
+            shown.query = queryBefore != null ? queryBefore : filter.query;
+            shown.scroll = act.homeScroll.getScrollY();
+            steps.move(shown, view());
+        }
+        queryBefore = null;
+        redraw();
+        if (toTop) act.homeScroll.scrollTo(0, 0);
+    }
+
+    private String queryBefore; // the search text a tap is about to clear
+
+    private void redraw() {
+        act.hideKeyboard();
+        act.builtMode = -1;
+        act.refresh();
+    }
+
+    /** Back on History: undoes the last tap that changed a filter. False when there is none left. */
+    boolean undo() {
+        ReportSteps.View v = steps.back(view());
+        if (v == null) return false;
+        filter.format = v.format;
+        filter.player = v.player;
+        filter.team = v.team;
+        filter.days = v.days;
+        filter.result = v.tab;
+        filter.query = v.query;
+        act.returning = true; // as many cards as before, so its place can be found again
+        cardsDrawn = v.cards;
+        redraw();
+        act.returning = false;
+        act.scrollBack(MainActivity.M_HISTORY, v.scroll);
+        return true;
+    }
+
+    /** Every battle of one player in this format, with the record on top. */
+    private void onlyPlayer(String name) {
+        queryBefore = filter.query;
+        filter.player = name;
+        filter.team = "";
+        filter.query = "";
+        filter.days = filter.result = 0;
+        changed(true);
+    }
+
+    /** Opens History on every battle that waits for review, with no other filter left on. */
+    void toReview() {
+        filter.player = filter.team = filter.query = "";
+        filter.days = 0;
+        filter.result = 3;
+        act.builtMode = -1;
+        act.go(MainActivity.M_HISTORY);
+    }
 
     /** A row of filter chips (like the pickers' sort chips); onPick gets the chosen index. */
     View chipRow(List<String> names, int sel, java.util.function.IntConsumer onPick) { return chipRow(names, sel, onPick, 12, 8); }
@@ -277,9 +345,15 @@ final class HistoryPages {
         return w + "–" + l + (t > 0 ? "–" + t : "") + (n > 0 ? "  ·  " + Math.round(100f * w / n) + "% won" : "");
     }
 
+    private static void addPill(LinearLayout pills, TextView pill) {
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, dp(34));
+        if (pills.getChildCount() > 0) p.leftMargin = dp(8);
+        pills.addView(pill, p);
+    }
+
     private int cardsDrawn; // battles on the History page now; it draws more as it is scrolled
 
-    /** Account → Match history: your record per format and team, your Elo over time, and every battle. */
+    /** Account → Match history: every battle, narrowed by filters and a search, with the record over what they leave, and your Elo over time. */
     void buildHistory() {
         List<History.E> all = History.all(prefs);
         act.pageHeader("History", all.size() + (all.size() == 1 ? " battle" : " battles"));
@@ -297,39 +371,83 @@ final class HistoryPages {
         for (History.E e : all) { count.merge(e.format, 1, Integer::sum); if (!names.containsKey(e.format)) names.put(e.format, e.fmtName()); }
         List<String> fmts = new ArrayList<>(count.keySet());
         fmts.sort((a, b) -> count.get(b) - count.get(a));
-        if (!histFmt.isEmpty() && !count.containsKey(histFmt)) histFmt = "";
-        if (fmts.size() == 1) histFmt = fmts.get(0);
-        List<String> chipNames = new ArrayList<>();
-        if (fmts.size() > 1) chipNames.add("All formats");
-        for (String f : fmts) chipNames.add(names.get(f));
-        int sel = fmts.size() > 1 ? (histFmt.isEmpty() ? 0 : fmts.indexOf(histFmt) + 1) : 0;
-        act.homeCol.addView(chipRow(chipNames, sel, i -> {
-            histFmt = fmts.size() > 1 ? (i == 0 ? "" : fmts.get(i - 1)) : fmts.get(0);
-            act.builtMode = -1;
-            act.refresh();
-        }), Views.full(-2, 10));
+        if (!filter.format.isEmpty() && !count.containsKey(filter.format)) filter.format = "";
+        if (fmts.size() == 1) filter.format = fmts.get(0);
+        List<History.E> inFmt = new ArrayList<>();
+        for (History.E e : all) if (filter.format.isEmpty() || e.format.equals(filter.format)) inFmt.add(e);
+        java.util.Map<String, HistoryFilter.Foe> foes = HistoryFilter.foes(all, filter.format);
+        if (!filter.player.isEmpty() && !foes.containsKey(HistoryFilter.id(filter.player))) filter.player = "";
+        // Teams by their permanent id, named as they are now (or, no longer saved, as in their newest battle)
+        java.util.LinkedHashMap<String, String> teams = new java.util.LinkedHashMap<>();
+        for (History.E e : inFmt) { String k = Ledger.teamKey(prefs, e); if (!k.isEmpty() && !teams.containsKey(k)) teams.put(k, e.team); }
+        for (Teams.T x : Teams.all(prefs)) if (teams.containsKey(x.id)) teams.put(x.id, x.name);
+        if (!filter.team.isEmpty() && !teams.containsKey(filter.team)) filter.team = "";
+        shown = view();
 
-        List<History.E> list = new ArrayList<>();
-        for (History.E e : all) if (histFmt.isEmpty() || e.format.equals(histFmt)) list.add(e);
-        int w = 0, l = 0, t = 0, w10 = 0, l10 = 0;
-        for (int i = 0; i < list.size(); i++) {
-            char r = list.get(i).result;
-            if (r == 'W') w++; else if (r == 'L') l++; else t++;
-            if (i < 10) { if (r == 'W') w10++; else if (r == 'L') l10++; }
+        // One row of filters, as in Reports: player, format, team, period
+        LinearLayout pills = Emerald.hrow(act);
+        if (filter.player.isEmpty()) addPill(pills, act.reportPages.filterPill("Any player", false, v -> {
+            List<Picker.Entry> es = new ArrayList<>();
+            for (HistoryFilter.Foe f : foes.values())
+                es.add(new Picker.Entry(f.name, f.name, f.record() + "  ·  " + f.games() + (f.games() == 1 ? " battle" : " battles")));
+            Picker.show(act, "Battles against", es, true, name -> { filter.player = name; changed(true); });
+        }));
+        else {
+            TextView pl = act.reportPages.filterPill("", true, v -> { filter.player = ""; changed(true); });
+            pl.setText("vs " + filter.player + "  ✕");
+            pl.setContentDescription("Only battles against " + filter.player + ". Tap to show every player.");
+            addPill(pills, pl);
         }
+        if (fmts.size() > 1) {
+            List<String> fmtNames = new ArrayList<>();
+            fmtNames.add("All formats");
+            for (String f : fmts) fmtNames.add(names.get(f));
+            addPill(pills, act.reportPages.filterPill(filter.format.isEmpty() ? "All formats" : names.get(filter.format), !filter.format.isEmpty(), v -> new Sheet(act).setTitle("Format")
+                    .setItems(fmtNames.toArray(new String[0]), (d, i) -> { filter.format = i == 0 ? "" : fmts.get(i - 1); changed(true); }).show()));
+        }
+        if (teams.size() > 1 || !filter.team.isEmpty()) {
+            List<String> ids = new ArrayList<>(teams.keySet()), items = new ArrayList<>();
+            items.add("Any team");
+            for (String k : ids) items.add(teams.get(k));
+            addPill(pills, act.reportPages.filterPill(filter.team.isEmpty() ? "Any team" : teams.get(filter.team), !filter.team.isEmpty(), v -> new Sheet(act).setTitle("Team")
+                    .setItems(items.toArray(new String[0]), (d, i) -> { filter.team = i == 0 ? "" : ids.get(i - 1); changed(true); }).show()));
+        }
+        String[] periods = {"All time", "Last 7 days", "Last 30 days", "Last 90 days"};
+        int[] days = {0, 7, 30, 90};
+        int pi = filter.days == 7 ? 1 : filter.days == 30 ? 2 : filter.days == 90 ? 3 : 0;
+        addPill(pills, act.reportPages.filterPill(periods[pi], filter.days > 0, v -> new Sheet(act).setTitle("Period")
+                .setItems(periods, (d, i) -> { filter.days = days[i]; changed(true); }).show()));
+        android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(act);
+        hs.setHorizontalScrollBarEnabled(false);
+        hs.setHorizontalFadingEdgeEnabled(true); // fades out at the right: there is more to scroll to
+        hs.setFadingEdgeLength(dp(44));
+        hs.addView(pills);
+        act.homeCol.addView(hs, Views.full(-2, 10));
+        EditText hq = act.field("Search: player, Pokémon, team or format", false);
+        if (Emerald.dark) hq.setBackground(Views.round(Emerald.BTN, 10));
+        hq.setText(filter.query);
+        act.homeCol.addView(hq, Views.full(46, 10));
+
+        // The record of the battles the filters and the search leave (Won / Lost only choose what is listed)
         LinearLayout sw = Emerald.win(act);
-        sw.addView(Emerald.label(act, "Record"));
-        sw.addView(Emerald.value(act, record(w, l, t), 20), Views.full(-1, 4));
-        if (list.size() > 10) sw.addView(Emerald.dim(act, "Last 10: " + record(w10, l10, 0), 14), Views.full(-1, 4));
+        TextView recLabel = Emerald.label(act, "");
+        recLabel.setSingleLine(true);
+        recLabel.setEllipsize(TextUtils.TruncateAt.END);
+        sw.addView(recLabel);
+        TextView rec = Emerald.value(act, "", 20), rec10 = Emerald.dim(act, "", 14);
+        sw.addView(rec, Views.full(-1, 4));
+        sw.addView(rec10, Views.full(-1, 4));
         act.addWin(sw, 12);
 
-        // Elo over time (rated battles of one format)
+        // Elo over time (rated battles of one format); it is the format's, so it goes when one player, a team or a search is looked at
+        LinearLayout ew = null;
+        long since = filter.days > 0 ? System.currentTimeMillis() - filter.days * 86_400_000L : 0;
         boolean anyRated = false;
-        for (History.E e : list) if (e.gamesBefore >= 0 || e.elo >= 0) anyRated = true;
-        if (!histFmt.isEmpty() && anyRated) {
+        for (History.E e : inFmt) if (e.time >= since && (e.gamesBefore >= 0 || e.elo >= 0)) anyRated = true;
+        if (!filter.format.isEmpty() && anyRated && filter.player.isEmpty() && filter.team.isEmpty()) {
             List<Integer> elo = new ArrayList<>();
-            for (int i = list.size() - 1; i >= 0; i--) if (list.get(i).elo >= 0) elo.add(list.get(i).elo);
-            LinearLayout ew = Emerald.win(act);
+            for (int i = inFmt.size() - 1; i >= 0; i--) if (inFmt.get(i).elo >= 0 && inFmt.get(i).time >= since) elo.add(inFmt.get(i).elo);
+            ew = Emerald.win(act);
             ew.addView(Emerald.label(act, "Elo"));
             if (elo.size() >= 2) {
                 int[] a = new int[elo.size()];
@@ -345,19 +463,20 @@ final class HistoryPages {
             }
             act.addWin(ew, 12);
         }
+        final View eloWin = ew;
 
-        // Battles, newest first: a search box and All / Won / Lost above them, as in Saved replay files
+        // The battles: All / Won / Lost / To review, and their order
         act.homeCol.addView(Emerald.label(act, "Battles"), Views.full(-1, 18));
-        EditText hq = act.field("Search: player, Pokémon, team or format", false);
-        if (Emerald.dark) hq.setBackground(Views.round(Emerald.BTN, 10));
-        hq.setText(histQuery);
-        act.homeCol.addView(hq, Views.full(46, 8));
         LinearLayout hChips = new LinearLayout(act);
         act.homeCol.addView(hChips, Views.full(-2, 8));
         TextView hCount = Emerald.dim(act, "", 13);
-        act.homeCol.addView(hCount, Views.full(-1, 8));
+        LinearLayout countRow = Emerald.hrow(act);
+        countRow.addView(hCount, MainActivity.textWeight());
+        countRow.addView(act.reportPages.filterPill(HistoryFilter.ORDERS[filter.order], filter.order > 0, v -> new Sheet(act).setTitle("Order")
+                .setItems(HistoryFilter.ORDERS, (d, i) -> { filter.order = i; redraw(); }).show()), new LinearLayout.LayoutParams(-2, dp(34)));
+        act.homeCol.addView(countRow, Views.full(-1, 8));
         boolean anyTeams = false;
-        for (History.E e : list) if (!e.mine.isEmpty()) { anyTeams = true; break; }
+        for (History.E e : inFmt) if (!e.mine.isEmpty()) { anyTeams = true; break; }
         if (anyTeams) {
             TextView key = Emerald.dim(act, "Behind an icon: a filled tile led, an outlined tile came in later, no tile stayed on the bench. Hold a battle to review it: why you lost, and a note.", 12);
             key.setSingleLine(false);
@@ -366,29 +485,12 @@ final class HistoryPages {
         }
         // A battle's card is only made when it is about to scroll into view: making all of them at once is
         // what used to hold the page back for half a second.
-        // "To review" looks through every battle, however old; the other views draw the newest only.
-        boolean reviewing = histResult == 3;
-        List<History.E> rows = list;
-        int[] orig = null; // a row's place in list, when rows is a selection from it
-        if (reviewing) {
-            rows = new ArrayList<>();
-            orig = new int[list.size()];
-            for (int i = 0; i < list.size(); i++) if (Glance.review(list.get(i))) { orig[rows.size()] = i; rows.add(list.get(i)); }
-        }
-        final List<History.E> rowList = rows;
-        final int[] origAt = orig;
-        int shown = rowList.size(); // search looks through every battle; only the cards drawn are limited (Glance.LISTED)
         LinearLayout rowsBox = new LinearLayout(act);
         rowsBox.setOrientation(LinearLayout.VERTICAL);
         act.homeCol.addView(rowsBox, Views.full(-1, 0));
-        View[] rowView = new View[shown];
-        String[] hay = new String[shown];
-        for (int i = 0; i < shown; i++) {
-            History.E e = rowList.get(i);
-            hay[i] = (e.opp + " " + e.fmtName() + " " + e.team + " " + e.mine + " " + e.theirs + " " + e.note + (e.mode >= 0 && e.mode < 3 ? " " + Train.NAMES[e.mode] : "")).toLowerCase(java.util.Locale.ROOT).replace(",", " ");
-        }
+        View[] rowView = new View[all.size()]; // by a battle's place in all
         java.util.function.IntFunction<View> makeRow = i -> {
-            History.E e = rowList.get(i);
+            History.E e = all.get(i);
             LinearLayout bw = new LinearLayout(act);
             bw.setOrientation(LinearLayout.VERTICAL);
             bw.setBackground(Emerald.button(Emerald.WIN));
@@ -403,7 +505,7 @@ final class HistoryPages {
             top.addView(vs, MainActivity.textWeight());
             if (e.elo >= 0) {
                 top.addView(Emerald.value(act, e.elo + " Elo", 14));
-                int dl = History.deltaAt(list, origAt == null ? i : origAt[i]); // how much this battle moved the rating
+                int dl = History.deltaAt(all, i); // how much this battle moved the rating
                 if (dl != History.NO_DELTA) {
                     TextView dv = Views.text(act, dl > 0 ? "+" + dl : dl < 0 ? "−" + (-dl) : "±0", 13, dl > 0 ? Emerald.good() : dl < 0 ? Emerald.bad() : Emerald.DIM, true);
                     dv.setPadding(dp(6), 0, 0, 0);
@@ -417,7 +519,7 @@ final class HistoryPages {
                 top.addView(rp);
             }
             bw.addView(top);
-            String sub = (histFmt.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
+            String sub = (filter.format.isEmpty() ? e.fmtName() + "  ·  " : "") + (e.team.isEmpty() ? "" : e.team + "  ·  ")
                     // the date and the turn count stay together when the line wraps (non-breaking spaces)
                     + (shortDate(e.time) + (e.turns > 0 ? " · " + e.turns + (e.turns == 1 ? " turn" : " turns") : "")).replace(' ', '\u00A0')
                     + (e.mode >= 0 && e.mode < 3 ? "  ·  " + Train.NAMES[e.mode] : "") + (e.stars > 0 ? "  ·  ★\u00A0" + e.stars : "")
@@ -436,79 +538,77 @@ final class HistoryPages {
             bw.setClickable(true);
             // A tap opens the replay; holding reviews the battle: why you lost it, and a note of your own.
             Runnable note = () -> act.reportPages.reviewBattle(e);
+            LinearLayout foot = Emerald.hrow(act);
             if (e.result == 'L') { // a loss says what it was put down to, or asks
                 TextView wy = Views.text(act, e.why.isEmpty() ? "Why did you lose?" : "Lost to: " + Ledger.whyName(e.why).toLowerCase(java.util.Locale.ROOT),
                         13, e.why.isEmpty() ? Emerald.VAL : Emerald.DIM, e.why.isEmpty());
                 wy.setPadding(0, dp(6), dp(12), dp(4));
                 wy.setOnClickListener(v -> note.run());
-                bw.addView(wy, new LinearLayout.LayoutParams(-2, -2));
+                foot.addView(wy, new LinearLayout.LayoutParams(-2, -2));
             }
+            // Someone met more than once: your record against them, which opens those battles
+            HistoryFilter.Foe foe = foes.get(HistoryFilter.id(e.opp));
+            if (foe != null && foe.games() > 1 && filter.player.isEmpty()) {
+                foot.addView(new View(act), new LinearLayout.LayoutParams(0, 1, 1));
+                TextView h2h = Views.text(act, foe.record() + " vs them  ›", 13, Emerald.VAL, true);
+                h2h.setPadding(dp(12), dp(6), 0, dp(4));
+                h2h.setContentDescription("Your record against " + e.opp + ": " + foe.record() + ". Tap for all " + foe.games() + " battles.");
+                h2h.setOnClickListener(v -> onlyPlayer(e.opp));
+                foot.addView(h2h, new LinearLayout.LayoutParams(-2, -2));
+            }
+            if (foot.getChildCount() > 0) bw.addView(foot, Views.full(-1, 0));
             bw.setOnClickListener(v -> { if (hasReplay) openHistoryReplay(e); else note.run(); });
             bw.setOnLongClickListener(v -> { note.run(); return true; });
             return bw;
         };
-        // Search and Won / Lost narrow the battles (the record above stays for the whole format).
-        String[][] words = {new String[0]};
-        java.util.function.IntPredicate match = i -> {
-            char r = rowList.get(i).result;
-            History.E he = rowList.get(i);
-            // To review: losses not yet put down to anything, and battles with starred turns whose replay hasn't been opened since
-            if (histResult == 3) { if (!Glance.review(he)) return false; }
-            else if (histResult != 0 && r != (histResult == 1 ? 'W' : 'L')) return false;
-            for (String wd : words[0]) if (!wd.isEmpty() && !hay[i].contains(wd) && !hay[i].replace("-", " ").contains(wd)) return false;
-            return true;
-        };
+        List<Integer> rows = new ArrayList<>(); // the battles listed, in order, as places in all
         int[] next = {0}; // the first battle not yet looked at for a card
         int[] drawn = {0};
         Runnable more = () -> {
-            for (int added = 0; next[0] < shown && added < 6 && drawn[0] < Glance.LISTED; ) {
-                int i = next[0]++;
-                if (!match.test(i)) continue;
+            for (int added = 0; next[0] < rows.size() && added < 6 && drawn[0] < Glance.LISTED; ) {
+                int i = rows.get(next[0]++);
                 if (rowView[i] == null) rowView[i] = makeRow.apply(i);
                 rowsBox.addView(rowView[i], Views.full(-1, 10));
                 added++;
                 drawn[0]++;
             }
-            cardsDrawn = drawn[0];
+            cardsDrawn = shown.cards = drawn[0];
         };
         TextView capNote = Emerald.dim(act, "", 13);
         capNote.setSingleLine(false);
-        Runnable filter = () -> {
-            words[0] = histQuery.trim().toLowerCase(java.util.Locale.ROOT).split("\\s+");
-            int n = 0;
-            for (int i = 0; i < shown; i++) if (match.test(i)) n++;
-            hCount.setText(n == shown ? shown + (shown == 1 ? " battle" : " battles") : n + " of " + shown + " battles");
+        Runnable fill = () -> {
+            List<Integer> counted = filter.counted(prefs, all);
+            int[] r = HistoryFilter.record(all, counted, Integer.MAX_VALUE), r10 = HistoryFilter.record(all, counted, 10);
+            String q = filter.query.trim();
+            recLabel.setText((filter.player.isEmpty() ? "Record" : "Record vs " + filter.player) + (q.isEmpty() ? "" : "  ·  “" + q + "”"));
+            rec.setText(counted.isEmpty() ? "No battles" : record(r[0], r[1], r[2]));
+            rec10.setVisibility(counted.size() > 10 ? View.VISIBLE : View.GONE);
+            rec10.setText("Last 10: " + record(r10[0], r10[1], r10[2]));
+            if (eloWin != null) eloWin.setVisibility(q.isEmpty() ? View.VISIBLE : View.GONE);
+            rows.clear();
+            rows.addAll(filter.listed(all, counted));
+            int n = rows.size(), of = inFmt.size();
+            hCount.setText(n == of ? of + (of == 1 ? " battle" : " battles") : n + " of " + of + " battles");
             rowsBox.removeAllViews();
             next[0] = 0;
             drawn[0] = 0;
             more.run();
             capNote.setVisibility(n > Glance.LISTED ? View.VISIBLE : View.GONE);
-            capNote.setText("Showing the newest " + Glance.LISTED + " of " + n + ". Search to find older battles.");
+            capNote.setText("Showing the first " + Glance.LISTED + " of " + n + " in this order. Search or filter to find the others.");
         };
         // More cards as the list is scrolled, kept three screens ahead of the bottom edge.
         act.onHomeScroll = () -> {
-            if (next[0] < shown && drawn[0] < Glance.LISTED && rowsBox.getBottom() - act.homeScroll.getScrollY() - act.homeScroll.getHeight() < 3 * act.homeScroll.getHeight()) more.run();
+            if (next[0] < rows.size() && drawn[0] < Glance.LISTED && rowsBox.getBottom() - act.homeScroll.getScrollY() - act.homeScroll.getHeight() < 3 * act.homeScroll.getHeight()) more.run();
         };
-        Runnable[] drawChips = new Runnable[1];
-        drawChips[0] = () -> {
-            hChips.removeAllViews();
-            hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost", "To review"), histResult, ix -> {
-                boolean other = (ix == 3) != reviewing; // into or out of "To review": another set of battles, so the page is drawn again
-                histResult = ix;
-                if (other) { act.builtMode = -1; act.refresh(); return; }
-                drawChips[0].run();
-                filter.run();
-            }));
-        };
-        drawChips[0].run();
+        hChips.addView(chipRow(java.util.Arrays.asList("All", "Won", "Lost", "To review"), filter.result, ix -> { filter.result = ix; changed(false); }));
         hq.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence x, int a2, int b2, int c2) { }
             @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
-            @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
+            @Override public void afterTextChanged(Editable ed) { filter.query = ed.toString(); fill.run(); }
         });
         int before = act.returning ? cardsDrawn : 0; // coming back to the page: as many cards as it had, so its place can be found again
-        filter.run();
-        while (drawn[0] < before && next[0] < shown) more.run();
+        fill.run();
+        while (drawn[0] < before && next[0] < rows.size()) more.run();
         act.homeCol.addView(capNote, Views.full(-1, 8));
         LinearLayout files = act.groupCard();
         act.addRow(files, act.listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> act.go(MainActivity.M_REPLAYS)));

@@ -4,19 +4,22 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
-/** The views of Reports tapped through (tab and filters), so that Back undoes the last tap before it leaves the page. */
+/** The views of Reports (or of History, which keeps its own) tapped through (tab and filters), so that Back undoes the last tap before it leaves the page. */
 final class ReportSteps {
-    /** One view of Reports: what it shows and how far down it was. */
+    /** One view of the page: what it shows and how far down it was. */
     static final class View {
-        String format = "", vs = "", team = "", version = "";
+        String format = "", vs = "", team = "", version = "", player = "";
         List<String> four;
         int tab, days, scroll;
         boolean current, verFromCur;
         boolean toughest; // only the order of a list: comes back with the view, but changing it is no step
 
+        String query = ""; // History's search text and cards drawn: come back with the view in the same way
+        int cards;
+
         boolean same(View o) {
             return tab == o.tab && days == o.days && current == o.current && verFromCur == o.verFromCur && format.equals(o.format) && vs.equals(o.vs)
-                    && team.equals(o.team) && version.equals(o.version) && Objects.equals(four, o.four);
+                    && team.equals(o.team) && version.equals(o.version) && player.equals(o.player) && Objects.equals(four, o.four);
         }
     }
 

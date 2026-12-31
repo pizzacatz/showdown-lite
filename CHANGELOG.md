@@ -18,6 +18,14 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.98.0
+
+- History: the record at the top now counts the battles your filters and search leave, so searching a name shows your record against them. Won and Lost only choose which battles are listed.
+- History: a battle against someone you have met more than once shows your record against them. Tap it for all of those battles.
+- History: filters for player, format, team and period in one row, as in Reports. The player list shows your record against each, most played first. The search box is at the top too.
+- History: battles can be ordered newest, oldest, longest or shortest first.
+- History: Back takes off the last filter before it leaves the page, as in Reports.
+
 ## 0.97.0
 
 - Reports: Back undoes your last tap before it leaves the page. It takes off the filter you just set (an opposing Pokémon, a team, one four, a period) or returns to the tab you were on, where you had scrolled to.

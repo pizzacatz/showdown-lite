@@ -396,7 +396,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (targetMove >= 0) { targetMove = -1; refresh(); return; }
             if (showSwitch) { showSwitch = false; refresh(); return; }
         } else if (homeMode != M_HOME) {
-            if (homeMode == M_REPORTS && reportPages.undo()) return;
+            if (homeMode == M_REPORTS && reportPages.undo() || homeMode == M_HISTORY && historyPages.undo()) return;
             int parent = homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS ? M_HISTORY : homeMode == M_PLANS ? M_REPORTS : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME;
             goBack(trail.back(homeMode, parent));
             return;
@@ -1799,6 +1799,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         trail.move(homeMode, mode, homeMode != M_SET && homeMode != M_PLAN && (homeMode != M_EDIT || mode == M_SET));
         scrolledTo.put(homeMode, homeScroll.getScrollY());
         if (mode == M_REPORTS && homeMode != M_REPORTS && !returning) reportPages.steps.clear(); // opened anew: Back leaves it
+        if (mode == M_HISTORY && homeMode != M_HISTORY && !returning) historyPages.steps.clear();
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);

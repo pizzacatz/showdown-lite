@@ -289,9 +289,9 @@ final class ReportPages {
         int[] calls = Glance.calls(Train.load(act), System.currentTimeMillis() - 7L * 86_400_000L);
         glanceRow(t, null, "Calls right", calls[1] == 0 ? "No graded calls in the last 7 days" : calls[0] + " of " + calls[1] + " graded in 7 days",
                 calls[1] == 0 ? "–" : Math.round(100f * calls[0] / calls[1]) + "%", v -> act.trainCalls.showScorecard());
-        int review = Glance.toReview(History.all(prefs), act.historyPages.histFmt);
+        int review = Glance.toReview(History.all(prefs), act.historyPages.filter.format);
         glanceRow(t, null, "To review", review == 0 ? "Nothing is waiting" : "Losses with no reason given, starred turns not opened",
-                review == 0 ? "None" : inked(String.valueOf(review), link), v -> { act.historyPages.histResult = 3; act.go(MainActivity.M_HISTORY); });
+                review == 0 ? "None" : inked(String.valueOf(review), link), v -> { act.historyPages.toReview(); });
         if (Focus.on(prefs)) {
             String[] fl = focusLines();
             LinearLayout fr = glanceRow(t, null, inked("Today's focus", Emerald.dark ? C_FOCUS : Emerald.NAVY), null, null, v -> pickFocus());
@@ -658,7 +658,7 @@ final class ReportPages {
 
     private ReportSteps.View view() {
         ReportSteps.View v = new ReportSteps.View();
-        v.format = act.historyPages.histFmt;
+        v.format = act.historyPages.filter.format;
         v.vs = repFilter.vs;
         v.team = repFilter.team;
         v.version = repFilter.version;
@@ -675,7 +675,7 @@ final class ReportPages {
     boolean undo() {
         ReportSteps.View v = steps.back(view());
         if (v == null) return false;
-        act.historyPages.histFmt = v.format;
+        act.historyPages.filter.format = v.format;
         repFilter.vs = v.vs;
         repFilter.team = v.team;
         repFilter.version = v.version;
@@ -700,11 +700,11 @@ final class ReportPages {
         for (History.E e : all) { count.merge(e.format, 1, Integer::sum); if (!names.containsKey(e.format)) names.put(e.format, e.fmtName()); }
         List<String> fmts = new ArrayList<>(count.keySet());
         fmts.sort((a, b) -> count.get(b) - count.get(a));
-        if (!act.historyPages.histFmt.isEmpty() && !count.containsKey(act.historyPages.histFmt)) act.historyPages.histFmt = "";
-        if (fmts.size() == 1) act.historyPages.histFmt = fmts.get(0);
-        repFilter.format = act.historyPages.histFmt;
+        if (!act.historyPages.filter.format.isEmpty() && !count.containsKey(act.historyPages.filter.format)) act.historyPages.filter.format = "";
+        if (fmts.size() == 1) act.historyPages.filter.format = fmts.get(0);
+        repFilter.format = act.historyPages.filter.format;
         List<History.E> inFmt = new ArrayList<>();
-        for (History.E e : all) if (act.historyPages.histFmt.isEmpty() || e.format.equals(act.historyPages.histFmt)) inFmt.add(e);
+        for (History.E e : all) if (act.historyPages.filter.format.isEmpty() || e.format.equals(act.historyPages.filter.format)) inFmt.add(e);
         // The team in use, by its six Pokémon as they are now: battles played with other Pokémon (an older
         // version of the team, another team, a random team) are left out unless "Any team" is chosen.
         Teams.T cur = Teams.current(prefs);
@@ -761,8 +761,8 @@ final class ReportPages {
             List<String> fmtNames = new ArrayList<>();
             fmtNames.add("All formats");
             for (String f : fmts) fmtNames.add(names.get(f));
-            pills.addView(filterPill(act.historyPages.histFmt.isEmpty() ? "All formats" : names.get(act.historyPages.histFmt), !act.historyPages.histFmt.isEmpty(), v -> new Sheet(act).setTitle("Format")
-                    .setItems(fmtNames.toArray(new String[0]), (d, i) -> { act.historyPages.histFmt = i == 0 ? "" : fmts.get(i - 1); repChanged(); }).show()),
+            pills.addView(filterPill(act.historyPages.filter.format.isEmpty() ? "All formats" : names.get(act.historyPages.filter.format), !act.historyPages.filter.format.isEmpty(), v -> new Sheet(act).setTitle("Format")
+                    .setItems(fmtNames.toArray(new String[0]), (d, i) -> { act.historyPages.filter.format = i == 0 ? "" : fmts.get(i - 1); repChanged(); }).show()),
                     new LinearLayout.LayoutParams(-2, dp(34)));
         }
         boolean hasCur = anyCur, hasVer = anyVer;
@@ -934,7 +934,7 @@ final class ReportPages {
                             + "Review them in History  ›", 13, Emerald.VAL, false);
                     go.setSingleLine(false);
                     go.setPadding(0, dp(6), 0, dp(4));
-                    go.setOnClickListener(v -> { act.historyPages.histResult = 3; act.builtMode = -1; act.go(MainActivity.M_HISTORY); });
+                    go.setOnClickListener(v -> { act.historyPages.toReview(); });
                     w.addView(go, Views.full(-1, 2));
                 }
                 act.addWin(w, 12);
