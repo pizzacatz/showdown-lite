@@ -258,7 +258,7 @@ final class HistoryPages {
             TextView t = Views.text(act, names.get(i), 13, on ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
             t.setGravity(Gravity.CENTER);
             t.setPadding(dp(padDp), 0, dp(padDp), 0);
-            GradientDrawable cg = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16);
+            GradientDrawable cg = Views.round(on ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, Views.R_ROUND);
             if (on) cg.setStroke(dp(1), acc);
             t.setBackground(cg);
             t.setOnClickListener(v -> onPick.accept(ix));

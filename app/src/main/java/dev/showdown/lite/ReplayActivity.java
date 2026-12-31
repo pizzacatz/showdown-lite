@@ -168,7 +168,7 @@ public final class ReplayActivity extends Activity {
         turnText.setGravity(Gravity.CENTER);
         turnText.setPadding(dp(10), 0, dp(10), 0);
         turnText.setMinWidth(dp(96));
-        turnText.setBackground(Views.ripple(C_BTN, 8));
+        turnText.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
         turnText.setOnClickListener(v -> pickTurn());
         r1.addView(turnText, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         seek = new SeekBar(this);
@@ -192,13 +192,13 @@ public final class ReplayActivity extends Activity {
         keyBtn = Views.text(this, "", 13, C_TEXT, true);
         keyBtn.setGravity(Gravity.CENTER);
         keyBtn.setPadding(dp(10), 0, dp(10), 0);
-        keyBtn.setBackground(Views.ripple(C_BTN, 8));
+        keyBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
         keyBtn.setVisibility(android.view.View.GONE);
         r1.addView(keyBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36)));
         // Your own marks: star the turn on screen, and step through the starred turns (and the one you said decided it)
         starBtn = Views.text(this, "☆", 17, C_TEXT, true);
         starBtn.setGravity(Gravity.CENTER);
-        starBtn.setBackground(Views.ripple(C_BTN, 8));
+        starBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
         starBtn.setOnClickListener(v -> {
             if (room.isEmpty() || curTurn < 1) return;
             boolean on = Marks.toggleStar(this, room, curTurn);
@@ -220,7 +220,7 @@ public final class ReplayActivity extends Activity {
         nextStarBtn = Views.text(this, "★ ▶", 13, 0xFFFFD34D, true);
         nextStarBtn.setGravity(Gravity.CENTER);
         nextStarBtn.setPadding(dp(8), 0, dp(8), 0);
-        nextStarBtn.setBackground(Views.ripple(C_BTN, 8));
+        nextStarBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
         nextStarBtn.setContentDescription("Go to the next starred turn");
         nextStarBtn.setOnClickListener(v -> {
             java.util.TreeSet<Integer> st = stops();
@@ -366,7 +366,7 @@ public final class ReplayActivity extends Activity {
         });
         row.addView(speedBar, Views.weight(1));
 
-        TextView sw = Views.button(this, "Switch sides", C_BTN, v -> switchSides());
+        TextView sw = Views.smallButton(this, "Switch sides", C_BTN, v -> switchSides());
         sw.setTextSize(13);
         sw.setMinHeight(dp(36));
         sw.setPadding(dp(12), 0, dp(12), 0);
@@ -397,7 +397,7 @@ public final class ReplayActivity extends Activity {
     private void renderMusic() {
         musicBtn.setText(music ? "♪  Music on" : "♪  Music off");
         musicBtn.setTextColor(music ? Color.WHITE : 0xFF9AA3AE);
-        musicBtn.setBackground(Views.ripple(music ? C_ACCENT : C_BTN, 8));
+        musicBtn.setBackground(Views.ripple(music ? C_ACCENT : C_BTN, Views.R_SMALL));
     }
 
     private void setMusic(boolean on) {
@@ -884,7 +884,7 @@ public final class ReplayActivity extends Activity {
     // ---------------------------------------------------------------- Train on a replay
 
     private void renderTrainBtn() {
-        trainBtn.setBackground(Views.ripple(trainOn ? C_ACCENT : C_BTN, 8));
+        trainBtn.setBackground(Views.ripple(trainOn ? C_ACCENT : C_BTN, Views.R_SMALL));
         trainBtn.setContentDescription(trainOn ? "Train is on: the replay stops each turn for your call" : "Train: call each turn before it plays");
     }
 
@@ -1002,7 +1002,7 @@ public final class ReplayActivity extends Activity {
             for (String an : new String[]{"Move", "Protect", "Switch"}) {
                 TextView chip = Views.text(this, an, 13, C_TEXT, true);
                 chip.setGravity(Gravity.CENTER);
-                chip.setBackground(Views.ripple(an.equals(c.call) ? C_ACCENT : C_BTN, 9));
+                chip.setBackground(Views.ripple(an.equals(c.call) ? C_ACCENT : C_BTN, Views.R_SMALL));
                 chip.setOnClickListener(v -> {
                     c.call = an;
                     for (Train.Call o : rcalls) if (o.call.isEmpty()) { renderTrain(turn); return; }

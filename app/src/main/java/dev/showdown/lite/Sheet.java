@@ -148,7 +148,7 @@ final class Sheet {
     private TextView button(Dialog d, CharSequence label, int fill, int ink, DialogInterface.OnClickListener l, int which) {
         TextView b = Views.text(c, label, 15, ink, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(Views.ripple(fill, 12));
+        b.setBackground(Views.ripple(fill, Views.R_LARGE));
         b.setClickable(true);
         b.setOnClickListener(v -> { d.dismiss(); if (l != null) l.onClick(d, which); });
         return b;

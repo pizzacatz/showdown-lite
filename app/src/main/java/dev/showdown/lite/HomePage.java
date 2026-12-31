@@ -83,7 +83,7 @@ final class HomePage {
         tr.setContentDescription("Team in use: " + (team == null ? "none" : team.name) + ". Tap to change.");
         tr.setOnClickListener(v -> { if (Teams.all(prefs).isEmpty()) act.go(MainActivity.M_TEAMS); else act.teamPages.chooseTeam(); });
         act.addWin(tr, act.update != null ? 8 : 0);
-        act.addWin(act.reportPages.focusCard(), 8);
+        if (Focus.on(prefs)) act.addWin(act.reportPages.focusCard(), 8);
 
         // ---- things waiting on you: challenges, a best-of set's next game ----
         LinearLayout bw = Emerald.win(act);

@@ -162,8 +162,8 @@ final class Picker {
                     boolean on = i == sortIx[0];
                     TextView t = chips.get(i);
                     t.setTextColor(on ? 0xFFFFFFFF : Emerald.TTL);
-                    t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, 16)
-                            : Views.round(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16));
+                    t.setBackground(on ? Views.round(Emerald.ACCENT == Emerald.WIN ? Emerald.VAL : Emerald.ACCENT, Views.R_ROUND)
+                            : Views.round(Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, Views.R_ROUND));
                 }
             };
             for (int i = 0; i < sorts.size(); i++) {
@@ -270,7 +270,7 @@ final class Picker {
             chip.setVisibility(typed ? VISIBLE : GONE);
             if (typed) {
                 chip.setText(e.type.toUpperCase(Locale.ROOT));
-                chip.setBackground(Views.round(Views.darken(Dex.typeColor(e.type), 0.8f), 4));
+                chip.setBackground(Views.round(Views.darken(Dex.typeColor(e.type), 0.8f), Views.R_TAG));
             }
             swatch.setVisibility(e.swatch != 0 && !typed ? VISIBLE : GONE);
             if (e.swatch != 0 && !typed) swatch.setBackground(Views.round(e.swatch, 2));

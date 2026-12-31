@@ -142,7 +142,7 @@ final class BattleSheets {
                         TextView t = Views.text(host, BN[i] + " " + (st[i] > 0 ? "+" : st[i] < 0 ? "−" : "") + Math.abs(st[i]), 13, set ? (Emerald.dark ? 0xFF9DBDFF : acc) : Emerald.TTL, true);
                         t.setGravity(Gravity.CENTER);
                         t.setSingleLine();
-                        GradientDrawable cg = Views.round(set ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, 16);
+                        GradientDrawable cg = Views.round(set ? (Emerald.dark ? 0xFF1E2C47 : 0xFFE3EAFB) : Emerald.BTN == Emerald.WIN ? Emerald.FIELD : Emerald.BTN, Views.R_ROUND);
                         if (set) cg.setStroke(dp(1), acc);
                         t.setBackground(cg);
                         t.setContentDescription(BN[i] + " stage " + st[i] + ". Tap to raise, hold to lower.");
@@ -490,7 +490,7 @@ final class BattleSheets {
             TextView tl = Views.text(host, t, 9.5f, 0xFFFFFFFF, true);
             tl.setSingleLine(true);
             tl.setPadding(dp(4), 0, dp(4), 0);
-            tl.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.78f), 4));
+            tl.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.78f), Views.R_TAG));
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
             tp.leftMargin = dp(3);
             l1.addView(tl, tp);

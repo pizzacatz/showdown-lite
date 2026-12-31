@@ -25,8 +25,11 @@ final class Focus {
     static final String[] HELD = {"h", "p", "l"};
     static final String[] HELD_NAMES = {"Held it", "Partly", "Lost it"};
 
-    static String text(SharedPreferences p) { return p.getString("focusText", ""); }
-    static String key(SharedPreferences p) { return p.getString("focusKey", ""); }
+    /** Options → Today's focus. Off, there is no focus anywhere; the one you had is kept for when it is turned on again. */
+    static boolean on(SharedPreferences p) { return p.getBoolean("focusOn", false); }
+
+    static String text(SharedPreferences p) { return on(p) ? p.getString("focusText", "") : ""; }
+    static String key(SharedPreferences p) { return on(p) ? p.getString("focusKey", "") : ""; }
 
     static void set(SharedPreferences p, String text, String key) {
         p.edit().putString("focusText", text == null ? "" : text.trim()).putString("focusKey", key == null ? "" : key).apply();

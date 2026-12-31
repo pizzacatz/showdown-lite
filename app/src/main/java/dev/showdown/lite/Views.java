@@ -110,6 +110,14 @@ final class Views {
 
     static int dp(float v) { return Math.round(v * density); }
 
+    // Corner sizes, by what a thing is and how tall it is: the same radius looks rounder on a shorter button.
+    // Squarer means "does something"; fully round means a state (a toggle, a filter, a readout).
+    static final float R_LARGE = 12; // buttons over about 40dp tall
+    static final float R_TILE = 10;  // moves, targets, switches
+    static final float R_SMALL = 8;  // buttons up to about 40dp tall
+    static final float R_TAG = 4;    // type tags
+    static final float R_ROUND = 16; // toggles, filter chips, the timer
+
     static GradientDrawable round(int color, float radiusDp) {
         GradientDrawable g = new GradientDrawable();
         g.setColor(color);
@@ -186,12 +194,19 @@ final class Views {
     static TextView button(Context c, CharSequence label, int color, View.OnClickListener l) {
         TextView b = text(c, label, 17, Color.WHITE, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(ripple(color, 12));
+        b.setBackground(ripple(color, R_LARGE));
         b.setMinHeight(dp(54));
         b.setPadding(dp(12), dp(8), dp(12), dp(8));
         b.setClickable(true);
         b.setFocusable(true);
         b.setOnClickListener(l);
+        return b;
+    }
+
+    /** button() for a place up to about 40dp tall: smaller corners to match. */
+    static TextView smallButton(Context c, CharSequence label, int color, View.OnClickListener l) {
+        TextView b = button(c, label, color, l);
+        b.setBackground(ripple(color, R_SMALL));
         return b;
     }
 
@@ -320,7 +335,7 @@ final class Views {
                 if (ts != null) for (String t : ts) {
                     TextView chip = text(getContext(), t.toUpperCase(), compact ? 8.5f : 10, Color.WHITE, true);
                     chip.setPadding(dp(6), dp(2), dp(6), dp(2));
-                    chip.setBackground(round(darken(Dex.typeColor(t), 0.75f), 4));
+                    chip.setBackground(round(darken(Dex.typeColor(t), 0.75f), R_TAG));
                     LayoutParams lp = new LayoutParams(LayoutParams.WRAP_CONTENT, LayoutParams.WRAP_CONTENT);
                     lp.rightMargin = dp(4);
                     types.addView(chip, lp);

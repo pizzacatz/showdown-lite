@@ -369,7 +369,7 @@ final class BattleControls {
             gchip.setSingleLine();
             gchip.setPadding(dp(9), 0, dp(9), 0);
             gchip.setMinWidth(dp(64));
-            gchip.setBackground(Views.ripple(lit ? Views.darken(col, 0.8f) : Views.darken(col, 0.28f), 15));
+            gchip.setBackground(Views.ripple(lit ? Views.darken(col, 0.8f) : Views.darken(col, 0.28f), Views.R_ROUND));
             gchip.setContentDescription(slotLabel + (lit ? ", on" : ", off"));
             if (usable) gchip.setOnClickListener(v -> { host.gimmick = !host.gimmick; host.refresh(); });
             else if (!lit) gchip.setAlpha(0.4f);
@@ -384,8 +384,8 @@ final class BattleControls {
         boolean trapped = a0.optBoolean("trapped");
         int avail = benchAvailable(mons);
         LinearLayout tabs = new LinearLayout(host);
-        TextView fight = Views.button(host, "Fight", host.showSwitch ? host.C_BTN : MainActivity.C_ACCENT, v -> { host.showSwitch = false; host.refresh(); });
-        TextView sw = Views.button(host, "Switch · " + avail, host.showSwitch ? MainActivity.C_ACCENT : host.C_BTN, v -> { host.showSwitch = true; host.refresh(); });
+        TextView fight = Views.smallButton(host, "Fight", host.showSwitch ? host.C_BTN : MainActivity.C_ACCENT, v -> { host.showSwitch = false; host.refresh(); });
+        TextView sw = Views.smallButton(host, "Switch · " + avail, host.showSwitch ? MainActivity.C_ACCENT : host.C_BTN, v -> { host.showSwitch = true; host.refresh(); });
         fight.setMinHeight(dp(36));
         sw.setMinHeight(dp(36));
         fight.setTextSize(15);
@@ -521,7 +521,7 @@ final class BattleControls {
                 c.setSelected(true); // a marquee only runs on a selected view
                 c.setGravity(Gravity.CENTER);
                 c.setPadding(dp(9), 0, dp(9), 0);
-                GradientDrawable g = Views.round(host.C_BTN, 15);
+                GradientDrawable g = Views.round(host.C_BTN, Views.R_ROUND);
                 g.setStroke(dp(1.5f), cur ? MainActivity.C_ACCENT : host.C_BTN);
                 c.setBackground(g);
                 if (done) {
@@ -684,7 +684,7 @@ final class BattleControls {
             LinearLayout b = new LinearLayout(host);
             b.setOrientation(LinearLayout.VERTICAL);
             b.setPadding(dp(10), dp(6), dp(10), dp(6));
-            b.setBackground(Views.ripple(foe ? 0xFF3A2226 : 0xFF1E2C44, 10));
+            b.setBackground(Views.ripple(foe ? 0xFF3A2226 : 0xFF1E2C44, Views.R_TILE));
             LinearLayout top = new LinearLayout(host);
             top.setGravity(Gravity.CENTER_VERTICAL);
             ImageView mi = new ImageView(host);
@@ -757,7 +757,7 @@ final class BattleControls {
             tiles.add(b);
         }
         addGrid(tiles, 64);
-        TextView cancel = Views.button(host, "Cancel", MainActivity.C_PANEL, v -> { host.targetMove = -1; host.refresh(); });
+        TextView cancel = Views.smallButton(host, "Cancel", MainActivity.C_PANEL, v -> { host.targetMove = -1; host.refresh(); });
         cancel.setTextSize(15);
         host.controls.addView(cancel, Views.full(40, 6));
     }
@@ -874,9 +874,9 @@ final class BattleControls {
                     host.sendChoice("team " + s);
                 } else host.refresh();
             });
-            if (pos >= 0 && pos < leads) b.setBackground(Views.ripple(leadFill, 12));
+            if (pos >= 0 && pos < leads) b.setBackground(Views.ripple(leadFill, Views.R_TILE));
             else if (pos >= 0) {
-                GradientDrawable o = Views.round(host.C_BTN, 12);
+                GradientDrawable o = Views.round(host.C_BTN, Views.R_TILE);
                 o.setStroke(dp(1.5f), backLine);
                 b.setBackground(new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), o, null));
             }
@@ -979,7 +979,7 @@ final class BattleControls {
         LinearLayout b = new LinearLayout(host);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(10), dp(6), dp(10), dp(6));
-        b.setBackground(Views.ripple(base, 10));
+        b.setBackground(Views.ripple(base, Views.R_TILE));
         b.setClickable(true);
         b.setOnClickListener(l);
 
@@ -1135,7 +1135,7 @@ final class BattleControls {
         LinearLayout b = new LinearLayout(host);
         b.setOrientation(LinearLayout.VERTICAL);
         b.setPadding(dp(10), dp(6), dp(10), dp(6));
-        b.setBackground(Views.ripple(host.C_BTN, 10));
+        b.setBackground(Views.ripple(host.C_BTN, Views.R_TILE));
         b.setClickable(true);
         b.setOnClickListener(l);
 

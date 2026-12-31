@@ -292,15 +292,17 @@ final class ReportPages {
         int review = Glance.toReview(History.all(prefs), act.historyPages.histFmt);
         glanceRow(t, null, "To review", review == 0 ? "Nothing is waiting" : "Losses with no reason given, starred turns not opened",
                 review == 0 ? "None" : inked(String.valueOf(review), link), v -> { act.historyPages.histResult = 3; act.go(MainActivity.M_HISTORY); });
-        String[] fl = focusLines();
-        LinearLayout fr = glanceRow(t, null, inked("Today's focus", Emerald.dark ? C_FOCUS : Emerald.NAVY), null, null, v -> pickFocus());
-        // the focus itself reads as the row's main text, under its name; then how today went with it
-        LinearLayout fcol = (LinearLayout) fr.getChildAt(0);
-        fcol.addView(Views.text(act, fl[0], 14.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, false), Views.full(-1, 1));
-        TextView fs = Emerald.dim(act, fl[1], 12.5f);
-        fs.setSingleLine(false);
-        fcol.addView(fs, Views.full(-1, 1));
-        fr.setContentDescription("Today's focus: " + fl[0] + ". " + fl[1] + ". Tap to change.");
+        if (Focus.on(prefs)) {
+            String[] fl = focusLines();
+            LinearLayout fr = glanceRow(t, null, inked("Today's focus", Emerald.dark ? C_FOCUS : Emerald.NAVY), null, null, v -> pickFocus());
+            // the focus itself reads as the row's main text, under its name; then how today went with it
+            LinearLayout fcol = (LinearLayout) fr.getChildAt(0);
+            fcol.addView(Views.text(act, fl[0], 14.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, false), Views.full(-1, 1));
+            TextView fs = Emerald.dim(act, fl[1], 12.5f);
+            fs.setSingleLine(false);
+            fcol.addView(fs, Views.full(-1, 1));
+            fr.setContentDescription("Today's focus: " + fl[0] + ". " + fl[1] + ". Tap to change.");
+        }
         act.addWin(t, 8);
     }
 
@@ -582,8 +584,8 @@ final class ReportPages {
         Runnable showKey = () -> kv.setText(key[0] <= 0 ? "–" : String.valueOf(key[0]));
         showKey.run();
         int maxTurn = Math.max(1, e.turns);
-        TextView minus = Views.button(act, "−", act.C_BTN, v -> { key[0] = Math.max(0, key[0] - 1); showKey.run(); });
-        TextView plus = Views.button(act, "+", act.C_BTN, v -> { key[0] = Math.min(maxTurn, key[0] + 1); showKey.run(); });
+        TextView minus = Views.smallButton(act, "−", act.C_BTN, v -> { key[0] = Math.max(0, key[0] - 1); showKey.run(); });
+        TextView plus = Views.smallButton(act, "+", act.C_BTN, v -> { key[0] = Math.min(maxTurn, key[0] + 1); showKey.run(); });
         minus.setContentDescription("Earlier turn");
         plus.setContentDescription("Later turn");
         kt.addView(minus, new LinearLayout.LayoutParams(dp(44), dp(38)));
@@ -634,7 +636,7 @@ final class ReportPages {
         TextView t = Views.text(act, label + "  ▾", 13, on ? ink : Emerald.dark ? Emerald.TTL : Emerald.NAVY, on);
         t.setGravity(Gravity.CENTER);
         t.setPadding(dp(12), 0, dp(12), 0);
-        GradientDrawable g = Views.round(on ? (ink & 0x00FFFFFF) | 0x29000000 : Emerald.dark ? Emerald.BTN : Emerald.INNER, 16);
+        GradientDrawable g = Views.round(on ? (ink & 0x00FFFFFF) | 0x29000000 : Emerald.dark ? Emerald.BTN : Emerald.INNER, Views.R_ROUND);
         if (on) g.setStroke(dp(1.5f), ink);
         t.setBackground(g);
         t.setOnClickListener(l);
@@ -690,7 +692,7 @@ final class ReportPages {
         TextView plansBtn = Views.text(act, "Game plans", 13.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
         plansBtn.setGravity(Gravity.CENTER);
         plansBtn.setPadding(dp(12), 0, dp(12), 0);
-        plansBtn.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
+        plansBtn.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, Views.R_SMALL));
         plansBtn.setOnClickListener(v -> act.go(MainActivity.M_PLANS));
         act.pageHeader("Reports", list.size() + (list.size() == 1 ? " battle" : " battles"), plansBtn);
         if (all.isEmpty()) {
@@ -1582,7 +1584,7 @@ final class ReportPages {
             LinearLayout b = Emerald.hrow(act);
             b.setMinimumHeight(dp(44));
             b.setPadding(dp(6), dp(2), dp(8), dp(2));
-            b.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, 10));
+            b.setBackground(Views.ripple(Emerald.dark ? Emerald.BTN : Emerald.INNER, Views.R_TILE));
             if (sp.isEmpty()) {
                 TextView t = Views.text(act, "Choose", 13.5f, Emerald.DIM, false);
                 t.setPadding(dp(6), 0, 0, 0);
@@ -1735,7 +1737,7 @@ final class ReportPages {
                 if (have.equals(sp) && !order.contains(i + 1)) { order.add(i + 1); break; }
             }
             if (pick > 0 && order.size() == want.size() && !want.isEmpty() && want.size() <= pick) {
-                TextView use = Views.button(act, "Use", MainActivity.C_ACCENT, v -> {
+                TextView use = Views.smallButton(act, "Use", MainActivity.C_ACCENT, v -> {
                     if (act.capture != null) { if (act.previewOrder.isEmpty()) act.capture.select(); else act.capture.change(); }
                     act.previewOrder.clear();
                     act.previewOrder.addAll(order);

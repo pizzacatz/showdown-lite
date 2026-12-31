@@ -961,7 +961,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         timerPill.setText(timerText(left));
         // quiet with time in hand, amber from 30 seconds, red for the last 10
         timerPill.setTextColor(left <= 10 ? 0xFFFF8A80 : left <= 30 ? 0xFFF0B03C : C_TEXT);
-        timerPill.setBackground(Views.round(left <= 10 ? 0xFF4A1F1D : left <= 30 ? 0xFF3D3115 : C_BTN, 13));
+        timerPill.setBackground(Views.round(left <= 10 ? 0xFF4A1F1D : left <= 30 ? 0xFF3D3115 : C_BTN, Views.R_ROUND));
     }
 
     @SuppressWarnings("deprecation")
@@ -1021,7 +1021,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         timerPill = Views.text(this, "", 13, C_TEXT, true);
         timerPill.setGravity(Gravity.CENTER);
         timerPill.setPadding(dp(9), 0, dp(9), 0);
-        timerPill.setBackground(Views.round(C_BTN, 13));
+        timerPill.setBackground(Views.round(C_BTN, Views.R_ROUND));
         timerPill.setVisibility(View.GONE);
         timerPill.setContentDescription("Time left this turn");
         android.graphics.drawable.Drawable clock = getDrawable(R.drawable.ic_clock);
@@ -1038,7 +1038,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         topBtn = Views.text(this, "", 14, Color.WHITE, true);
         topBtn.setGravity(Gravity.CENTER);
         topBtn.setPadding(dp(14), 0, dp(14), 0);
-        topBtn.setBackground(Views.ripple(C_RED, 8));
+        topBtn.setBackground(Views.ripple(C_RED, Views.R_SMALL));
         top.addView(topBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)));
         root.addView(top, Views.full(44, 0));
 
@@ -1122,7 +1122,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logToggle = Views.text(this, "Full log", 12.5f, C_DIM, false);
         logToggle.setGravity(Gravity.CENTER);
         logToggle.setPadding(dp(12), 0, dp(10), 0);
-        logToggle.setBackground(Views.ripple(C_PANEL, 8));
+        logToggle.setBackground(Views.ripple(C_PANEL, Views.R_SMALL));
         logToggle.setOnClickListener(v -> { logFull = !logFull; refresh(); });
         logHead.addView(logToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(24)));
         root.addView(logHead, Views.full(-1, 0));
@@ -1145,7 +1145,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         chatIn.setPadding(dp(10), dp(6), dp(10), dp(6));
         chatIn.setOnEditorActionListener((v, id, ev) -> { sendChat(); return true; });
         chatRow.addView(chatIn, Views.weight(1));
-        TextView sendBtn = Views.button(this, "Send", C_BTN, v -> sendChat());
+        TextView sendBtn = Views.smallButton(this, "Send", C_BTN, v -> sendChat());
         sendBtn.setMinHeight(dp(36));
         sendBtn.setTextSize(14);
         LinearLayout.LayoutParams sp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(36));
@@ -1290,7 +1290,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         skipPill = Views.text(this, "Skip turn", 12, C_TEXT, true);
         skipPill.setGravity(Gravity.CENTER);
         skipPill.setSingleLine();
-        skipPill.setBackground(Views.ripple(0xD90F1115, 8));
+        skipPill.setBackground(Views.ripple(0xD90F1115, Views.R_SMALL));
         skipPill.setVisibility(View.GONE);
         skipPill.setOnClickListener(v -> {
             skipPill.setVisibility(View.GONE);
@@ -1322,7 +1322,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         sheetPill = Views.text(this, "Team sheet", 12.5f, C_TEXT, true);
         sheetPill.setGravity(Gravity.CENTER);
         sheetPill.setPadding(dp(11), 0, dp(11), 0);
-        sheetPill.setBackground(Views.ripple(0xD90F1115, 8));
+        sheetPill.setBackground(Views.ripple(0xD90F1115, Views.R_SMALL));
         sheetPill.setVisibility(View.GONE);
         sheetPill.setOnClickListener(v -> { sheetHidden = false; refresh(); });
         android.widget.FrameLayout.LayoutParams pl = new android.widget.FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.END);
@@ -1432,6 +1432,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             trainCalls.renderModeOptions();
             sectionHeader("Home screen");
             addOpt(optionRow("Formats", sel.size() + " on home ›", null, v -> openFormatPicker()));
+            switchRow("Today's focus (one thing to work on, also shown at team preview, in Reports and when you review a battle)", "focusOn", false, false, null);
             optionsPage.renderOptions();
             optionsPage.versionFooter();
             return;
@@ -1631,7 +1632,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     TextView primaryButton(String label, View.OnClickListener l) {
         TextView b = Views.text(this, label, 15, 0xFFFFFFFF, true);
         b.setGravity(Gravity.CENTER);
-        b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, 12));
+        b.setBackground(Views.ripple(Emerald.dark ? Emerald.ACCENT : Emerald.VAL, Views.R_LARGE));
         b.setClickable(true);
         b.setOnClickListener(l);
         return b;
@@ -1721,19 +1722,19 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             // Forfeit is in a menu, not a button: it is rarely wanted and easy to hit by mistake.
             topBtn.setText("⋮");
             topBtn.setContentDescription("Battle menu");
-            topBtn.setBackground(Views.ripple(C_BTN, 8));
+            topBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
             topBtn.setOnClickListener(v -> battleMenu());
         } else if (battle != null) {
             // After the battle the same menu stays, with Leave in it (the end screen has Back to menu as well)
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("⋮");
             topBtn.setContentDescription("Battle menu");
-            topBtn.setBackground(Views.ripple(C_BTN, 8));
+            topBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
             topBtn.setOnClickListener(v -> battleMenu());
         } else {
             topBtn.setVisibility(View.VISIBLE);
             topBtn.setText("Options");
-            topBtn.setBackground(Views.ripple(C_BTN, 8));
+            topBtn.setBackground(Views.ripple(C_BTN, Views.R_SMALL));
             topBtn.setOnClickListener(v -> openFormats());
         }
     }
@@ -2279,7 +2280,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
                 for (String t : d.types) {
                     TextView c = Views.text(this, t.toUpperCase(), 8.5f, Color.WHITE, true);
                     c.setPadding(dp(4), dp(1), dp(4), dp(1));
-                    c.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.75f), 4));
+                    c.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.75f), Views.R_TAG));
                     LinearLayout.LayoutParams cp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
                     cp.leftMargin = dp(2);
                     cp.rightMargin = dp(2);

@@ -240,7 +240,7 @@ final class TrainCalls {
         t.setSingleLine();
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(4), 0, dp(4), 0);
-        t.setBackground(Views.ripple(on ? MainActivity.C_ACCENT : host.C_BTN, 9));
+        t.setBackground(Views.ripple(on ? MainActivity.C_ACCENT : host.C_BTN, Views.R_SMALL));
         t.setOnClickListener(l);
         return t;
     }
@@ -279,10 +279,10 @@ final class TrainCalls {
             host.controls.addView(row, Views.full(34, 6));
         }
         LinearLayout foot = new LinearLayout(host);
-        foot.addView(Views.button(host, "Back", host.C_BTN, v -> { host.callsKey = ""; host.battleControls.undoPick(); }), Views.weight(1));
+        foot.addView(Views.smallButton(host, "Back", host.C_BTN, v -> { host.callsKey = ""; host.battleControls.undoPick(); }), Views.weight(1));
         LinearLayout.LayoutParams sp = Views.weight(1);
         sp.leftMargin = dp(8);
-        foot.addView(Views.button(host, "Skip the calls", host.C_BTN, v -> { host.calls = new ArrayList<>(); host.refresh(); }), sp);
+        foot.addView(Views.smallButton(host, "Skip the calls", host.C_BTN, v -> { host.calls = new ArrayList<>(); host.refresh(); }), sp);
         host.controls.addView(foot, Views.full(40, 10));
     }
 
@@ -504,7 +504,7 @@ final class TrainCalls {
             iv.setScaleType(ImageView.ScaleType.FIT_CENTER);
             iv.setPadding(dp(2), dp(3), dp(2), dp(3));
             Icons.load(iv, sp.replace("-*", ""));
-            iv.setBackground(Views.ripple(on ? MainActivity.C_ACCENT : host.C_BTN, 9));
+            iv.setBackground(Views.ripple(on ? MainActivity.C_ACCENT : host.C_BTN, Views.R_SMALL));
             iv.setContentDescription(sp);
             iv.setOnClickListener(v -> {
                 if (!host.leadCall.remove(sp) && host.leadCall.size() < want) host.leadCall.add(sp);

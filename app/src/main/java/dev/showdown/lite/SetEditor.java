@@ -227,7 +227,7 @@ final class SetEditor {
         for (String t : s.types) {
             TextView chip = Views.text(c, t.toUpperCase(), 11, 0xFFFFFFFF, true);
             chip.setPadding(dp(8), dp(2), dp(8), dp(2));
-            chip.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.8f), 4));
+            chip.setBackground(Views.round(Views.darken(Dex.typeColor(t), 0.8f), Views.R_TAG));
             LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-2, -2);
             p.rightMargin = dp(6);
             r.addView(chip, p);
@@ -648,7 +648,7 @@ final class SetEditor {
             TextView chip = Views.text(c, m.type.toUpperCase(), 10, 0xFFFFFFFF, true);
             chip.setGravity(Gravity.CENTER);
             chip.setSingleLine();
-            chip.setBackground(Views.round(Views.darken(Dex.typeColor(m.type), 0.8f), 4));
+            chip.setBackground(Views.round(Views.darken(Dex.typeColor(m.type), 0.8f), Views.R_TAG));
             LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(dp(62), dp(22));
             tp.rightMargin = dp(10);
             r.addView(chip, tp);

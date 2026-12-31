@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.94.0
+
+- Today's focus is now a switch, off by default: Options → Home screen → "Today's focus". Off, it is gone from the Battle tab, team preview, Reports and new battle reviews. A focus you had set is kept and comes back when you turn it on.
+- Button corners follow one set of sizes. Fight, Switch, Send, the training answers and other short buttons are squarer, and a Pokémon picked at team preview keeps the shape of its tile.
+
 ## 0.93.1
 
 - The "Skip turn" and "Team sheet" buttons on the battle scene have squarer corners, like the app's other small buttons, and "Team sheet" is taller, so it is easier to tap.

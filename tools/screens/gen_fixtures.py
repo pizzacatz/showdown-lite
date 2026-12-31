@@ -117,7 +117,7 @@ xml = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
        + s('name', 'Alder') + s('server', SERVER) + s('teams', json.dumps(teams, ensure_ascii=False)) + i('teamInUse', 0) + s('teamInUseId', TEAM_ID)
        + s('homeFormats', FMT + ',' + BO3) + s('lastFormat', FMT) + s('fn_' + FMT, 'Champions · VGC 2026 Reg M-D') + s('fn_' + BO3, 'Champions · VGC 2026 Reg M-D (Bo3)')
        + i('mode', 1) + b('dark', True) + b('autoUpdate', False) + b('timer', False) + b('vibration', False) + b('notify', False) + b('bgBattles', False)
-       + l('usageCheckedAt', NOW) + s('focusText', 'Call their Protect before a double target') + s('focusKey', 'play')
+       + l('usageCheckedAt', NOW) + b('focusOn', True) + s('focusText', 'Call their Protect before a double target') + s('focusKey', 'play')
        + '</map>\n')
 open(os.path.join(OUT, 'sd.xml'), 'w').write(xml)
 print('fixtures:', len(battles), 'battles,', len(rows), 'calls, Elo', elo)

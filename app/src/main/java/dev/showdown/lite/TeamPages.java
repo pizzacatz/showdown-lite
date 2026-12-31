@@ -105,8 +105,8 @@ final class TeamPages {
             pill.setLetterSpacing(0.06f);
             pill.setGravity(Gravity.CENTER);
             pill.setPadding(dp(11), 0, dp(11), 0);
-            pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, 13)
-                    : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, 13), null));
+            pill.setBackground(cur ? Views.round((Emerald.VAL & 0x00FFFFFF) | 0x29000000, Views.R_ROUND)
+                    : new android.graphics.drawable.RippleDrawable(android.content.res.ColorStateList.valueOf(0x40FFFFFF), Views.round(Emerald.dark ? Emerald.BTN : Emerald.INNER, Views.R_ROUND), null));
             // This page builds teams: a tap opens the editor. The team in use has the outline it has on Home.
             LinearLayout w = teamCard(t, cur, pill, true, cur);
             if (!cur) {
