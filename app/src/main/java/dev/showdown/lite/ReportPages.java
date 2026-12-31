@@ -643,7 +643,53 @@ final class ReportPages {
         return t;
     }
 
-    void repChanged() { act.builtMode = -1; act.refresh(); }
+    final ReportSteps steps = new ReportSteps();
+    private ReportSteps.View shown; // the view on screen
+
+    /** The tab or a filter was changed by a tap: remember the view it was made from, and draw the new one. */
+    void repChanged() {
+        if (shown != null) {
+            shown.scroll = act.homeScroll.getScrollY();
+            steps.move(shown, view());
+        }
+        act.builtMode = -1;
+        act.refresh();
+    }
+
+    private ReportSteps.View view() {
+        ReportSteps.View v = new ReportSteps.View();
+        v.format = act.historyPages.histFmt;
+        v.vs = repFilter.vs;
+        v.team = repFilter.team;
+        v.version = repFilter.version;
+        v.four = repFilter.four;
+        v.days = repFilter.days;
+        v.tab = repTab;
+        v.current = repCurrent;
+        v.verFromCur = repVerFromCur;
+        v.toughest = repToughest;
+        return v;
+    }
+
+    /** Back on Reports: undoes the last tap that changed the tab or a filter. False when there is none left. */
+    boolean undo() {
+        ReportSteps.View v = steps.back(view());
+        if (v == null) return false;
+        act.historyPages.histFmt = v.format;
+        repFilter.vs = v.vs;
+        repFilter.team = v.team;
+        repFilter.version = v.version;
+        repFilter.four = v.four;
+        repFilter.days = v.days;
+        repTab = v.tab;
+        repCurrent = v.current;
+        repVerFromCur = v.verFromCur;
+        repToughest = v.toughest;
+        act.builtMode = -1;
+        act.refresh();
+        act.scrollBack(MainActivity.M_REPORTS, v.scroll);
+        return true;
+    }
 
     /** History → Reports: usage and win rates, leads, matchups, sets and moves over the battles the filters leave. */
     void buildReports() {
@@ -688,6 +734,7 @@ final class ReportPages {
         boolean useCur = repCurrent && anyCur && repFilter.version.isEmpty(); // nothing played with these six yet: every team, as before
         repFilter.members = useCur ? curSix : null;
         if (useCur) repFilter.team = "";
+        shown = view();
         List<History.E> list = Ledger.filter(all, repFilter);
         TextView plansBtn = Views.text(act, "Game plans", 13.5f, Emerald.dark ? Emerald.TTL : Emerald.NAVY, true);
         plansBtn.setGravity(Gravity.CENTER);

@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.97.0
+
+- Reports: Back undoes your last tap before it leaves the page. It takes off the filter you just set (an opposing Pokémon, a team, one four, a period) or returns to the tab you were on, where you had scrolled to.
+
 ## 0.96.0
 
 - The full log closes by itself when the battle ends, so the result, Play again and Back to menu are there at once.
