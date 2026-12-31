@@ -1290,7 +1290,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         skipPill = Views.text(this, "Skip turn", 12, C_TEXT, true);
         skipPill.setGravity(Gravity.CENTER);
         skipPill.setSingleLine();
-        skipPill.setBackground(Views.ripple(0xD90F1115, 18));
+        skipPill.setBackground(Views.ripple(0xD90F1115, 8));
         skipPill.setVisibility(View.GONE);
         skipPill.setOnClickListener(v -> {
             skipPill.setVisibility(View.GONE);
@@ -1320,11 +1320,12 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         movesOver.setOnClickListener(v -> { prefs.edit().putBoolean("theirMoves", false).apply(); refresh(); }); // a tap puts it away; ⋮ brings it back
         fieldWrap.addView(movesOver, new android.widget.FrameLayout.LayoutParams(-1, -2));
         sheetPill = Views.text(this, "Team sheet", 12.5f, C_TEXT, true);
-        sheetPill.setPadding(dp(11), dp(5), dp(11), dp(5));
-        sheetPill.setBackground(Views.ripple(0xD90F1115, 14));
+        sheetPill.setGravity(Gravity.CENTER);
+        sheetPill.setPadding(dp(11), 0, dp(11), 0);
+        sheetPill.setBackground(Views.ripple(0xD90F1115, 8));
         sheetPill.setVisibility(View.GONE);
         sheetPill.setOnClickListener(v -> { sheetHidden = false; refresh(); });
-        android.widget.FrameLayout.LayoutParams pl = new android.widget.FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        android.widget.FrameLayout.LayoutParams pl = new android.widget.FrameLayout.LayoutParams(-2, dp(36), Gravity.TOP | Gravity.END);
         pl.topMargin = dp(8);
         pl.rightMargin = dp(8);
         fieldWrap.addView(sheetPill, pl);

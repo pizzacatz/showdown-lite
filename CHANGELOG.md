@@ -18,6 +18,10 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.93.1
+
+- The "Skip turn" and "Team sheet" buttons on the battle scene have squarer corners, like the app's other small buttons, and "Team sheet" is taller, so it is easier to tap.
+
 ## 0.93.0
 
 - A "Skip turn" button sits on the battle scene while a turn plays: tap it to jump straight to where the battle stands now. Options → Scene and sound → "Skip turn button" turns it off.
