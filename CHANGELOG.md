@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.95.0
+
+- Android's Back goes one step back everywhere. In a battle it closes the full log first, then the target picker or the Switch tab; once the battle is over, the next Back goes to the main menu, like "Back to menu". While a battle is still being played, Back never leaves it: with nothing left to close, the app goes to the background, as before.
+- On the menu pages Back returns to the page you came from. It used to go to a fixed one: opening Account from the Battle tab and going back landed on More.
+- The notification icon is the app icon's ball and "!" instead of a white circle.
+
 ## 0.94.0
 
 - Today's focus is now a switch, off by default: Options → Home screen → "Today's focus". Off, it is gone from the Battle tab, team preview, Reports and new battle reviews. A focus you had set is kept and comes back when you turn it on.

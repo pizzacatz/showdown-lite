@@ -96,6 +96,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     static final int M_HOME = 0, M_TEAMS = 1, M_EDIT = 2, M_ACCOUNT = 3, M_CARD = 4, M_LOG = 5, M_REPLAYS = 6, M_SET = 7, M_HISTORY = 8, M_CHALLENGE = 9, M_MORE = 10, M_REPORTS = 11, M_PLANS = 12, M_PLAN = 13;
     static final int REQ_REPLAY_FOLDER = 42, REQ_BACKUP = 43, REQ_RESTORE = 44, REQ_DECK = 45, REQ_FULL_BACKUP = 46, REQ_FULL_RESTORE = 47;
     int homeMode = M_HOME, builtMode = -1;
+    private final Trail trail = new Trail(M_HOME); // how you got to homeMode
     private boolean builtNamed;
     private int builtConn;
     LinearLayout homeCol, topBar, editIcons;
@@ -383,10 +384,20 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
     //noinspection GestureBackNavigation -- Android 13+ gets back through the OnBackInvokedCallback set in onCreate; this is for older ones
     @Override public void onBackPressed() { onBack(); }
 
+    /**
+     * One step back. In a battle: close the full log, then the target picker or the Switch tab; once it is over,
+     * the main menu (as Back to menu does). A live battle is never left this way: the app goes to the background.
+     */
     private void onBack() {
         if (overlay != OV_NONE) { closeOverlay(); return; }
-        if (battle == null && homeMode != M_HOME) {
-            go(homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS ? M_HISTORY : homeMode == M_PLANS ? M_REPORTS : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME);
+        if (battle != null) {
+            if (logFull) { logFull = false; refresh(); return; }
+            if (battle.ended) { leaveBattle(); return; }
+            if (targetMove >= 0) { targetMove = -1; refresh(); return; }
+            if (showSwitch) { showSwitch = false; refresh(); return; }
+        } else if (homeMode != M_HOME) {
+            int parent = homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS ? M_HISTORY : homeMode == M_PLANS ? M_REPORTS : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME;
+            go(trail.back(homeMode, parent));
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -753,6 +764,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         if (battle != null && battle.bestOfRoom != null && serverMessages.setOver(battle)) send("|/leave " + battle.bestOfRoom);
         battle = null;
         homeMode = M_HOME;
+        trail.clear();
         if (scene != null) scene.stop();
         watchScene();
         refresh();
@@ -1010,7 +1022,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         logBack.setColorFilter(C_TEXT);
         logBack.setPadding(dp(8), dp(10), dp(8), dp(10));
         logBack.setContentDescription("Back");
-        logBack.setOnClickListener(v -> go(M_MORE));
+        logBack.setOnClickListener(v -> onBack());
         logBack.setVisibility(View.GONE);
         top.addView(logBack, new LinearLayout.LayoutParams(dp(44), dp(48)));
         status = Views.text(this, "", 14, C_TEXT, true);
@@ -1783,6 +1795,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         hideKeyboard();
         boolean editing = homeMode == M_EDIT || homeMode == M_SET;
         if (editing && mode != M_EDIT && mode != M_SET) teamPages.autosaveTeam(true);
+        trail.move(homeMode, mode, homeMode != M_SET && homeMode != M_PLAN && (homeMode != M_EDIT || mode == M_SET));
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);

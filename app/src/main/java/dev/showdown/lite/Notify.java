@@ -17,6 +17,7 @@ import android.os.Build;
 final class Notify {
     private static final String CHANNEL = "battle";
     private static final int ID = 1;
+    static final int COLOR = 0xFF2F6DB5; // the app icon's blue, behind the silhouette in the notification shade
 
     private Notify() { }
 
@@ -37,7 +38,8 @@ final class Notify {
             Intent open = new Intent(c, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP);
             PendingIntent pi = PendingIntent.getActivity(c, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
             Notification n = new Notification.Builder(c, CHANNEL)
-                    .setSmallIcon(R.mipmap.ic_launcher)
+                    .setSmallIcon(R.drawable.ic_notify)
+                    .setColor(COLOR)
                     .setContentTitle(title)
                     .setContentText(text)
                     .setContentIntent(pi)

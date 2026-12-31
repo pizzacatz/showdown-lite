@@ -50,7 +50,8 @@ public final class BattleService extends Service {
         PendingIntent pi = PendingIntent.getActivity(this, 0, new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
         Notification n = new Notification.Builder(this, CHANNEL)
-                .setSmallIcon(R.mipmap.ic_launcher)
+                .setSmallIcon(R.drawable.ic_notify)
+                .setColor(Notify.COLOR)
                 .setContentTitle("Showdown Lite")
                 .setContentText(text == null ? "Staying connected" : text)
                 .setContentIntent(pi)
