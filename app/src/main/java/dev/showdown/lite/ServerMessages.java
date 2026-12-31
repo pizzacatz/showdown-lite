@@ -368,6 +368,7 @@ final class ServerMessages {
             host.lastNotifiedRqid = b.rqid;
             Notify.show(host, "Your move", "Turn " + b.turn + " vs " + b.foe().name);
         }
+        if (!wasEnded && b.ended) host.logFull = false; // the result and its buttons are under the full log
         if (b.ended && host.scene != null) host.scene.quiet(); // the music and sounds stop with the match
         int[] rc = b.ended && player ? b.ratingChange.get(Login.toId(host.username)) : null;
         if (rc != null && History.setRating(prefs, b.room, rc[0], rc[1])) {

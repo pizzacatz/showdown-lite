@@ -397,7 +397,7 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
             if (showSwitch) { showSwitch = false; refresh(); return; }
         } else if (homeMode != M_HOME) {
             int parent = homeMode == M_SET ? M_EDIT : homeMode == M_EDIT ? M_TEAMS : homeMode == M_REPLAYS ? M_HISTORY : homeMode == M_PLANS ? M_REPORTS : homeMode == M_PLAN ? M_PLANS : homeMode == M_CARD || homeMode == M_ACCOUNT || homeMode == M_LOG ? M_MORE : M_HOME;
-            go(trail.back(homeMode, parent));
+            goBack(trail.back(homeMode, parent));
             return;
         }
         moveTaskToBack(true); // keep the socket alive
@@ -1796,9 +1796,31 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         boolean editing = homeMode == M_EDIT || homeMode == M_SET;
         if (editing && mode != M_EDIT && mode != M_SET) teamPages.autosaveTeam(true);
         trail.move(homeMode, mode, homeMode != M_SET && homeMode != M_PLAN && (homeMode != M_EDIT || mode == M_SET));
+        scrolledTo.put(homeMode, homeScroll.getScrollY());
         homeMode = mode;
         refresh();
         homeScroll.scrollTo(0, 0);
+    }
+
+    /** How far down each menu screen was when it was left. */
+    private final android.util.SparseIntArray scrolledTo = new android.util.SparseIntArray();
+
+    boolean returning; // the page being built is one Back returns to
+
+    /** Return to a screen where it was left, not at its top. */
+    void goBack(int mode) {
+        int y = scrolledTo.get(mode);
+        returning = true;
+        go(mode);
+        returning = false;
+        if (y > 0) homeScroll.post(() -> scrollBack(mode, y, 60));
+    }
+
+    /** The new page has to be laid out before it can scroll. */
+    private void scrollBack(int mode, int y, int tries) {
+        if (destroyed || battle != null || homeMode != mode || homeScroll.getScrollY() != 0) return;
+        if (!homeScroll.isLayoutRequested()) homeScroll.scrollTo(0, y); // stops at the page's end
+        else if (tries > 0) homeScroll.postDelayed(() -> scrollBack(mode, y, tries - 1), 16);
     }
 
     /** Connections that failed in a row since the last one that opened, and what the last one said. */

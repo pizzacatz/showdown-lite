@@ -277,6 +277,8 @@ final class HistoryPages {
         return w + "–" + l + (t > 0 ? "–" + t : "") + (n > 0 ? "  ·  " + Math.round(100f * w / n) + "% won" : "");
     }
 
+    private int cardsDrawn; // battles on the History page now; it draws more as it is scrolled
+
     /** Account → Match history: your record per format and team, your Elo over time, and every battle. */
     void buildHistory() {
         List<History.E> all = History.all(prefs);
@@ -467,6 +469,7 @@ final class HistoryPages {
                 added++;
                 drawn[0]++;
             }
+            cardsDrawn = drawn[0];
         };
         TextView capNote = Emerald.dim(act, "", 13);
         capNote.setSingleLine(false);
@@ -503,7 +506,9 @@ final class HistoryPages {
             @Override public void onTextChanged(CharSequence x, int a2, int b2, int c2) { }
             @Override public void afterTextChanged(Editable ed) { histQuery = ed.toString(); filter.run(); }
         });
+        int before = act.returning ? cardsDrawn : 0; // coming back to the page: as many cards as it had, so its place can be found again
         filter.run();
+        while (drawn[0] < before && next[0] < shown) more.run();
         act.homeCol.addView(capNote, Views.full(-1, 8));
         LinearLayout files = act.groupCard();
         act.addRow(files, act.listRow("Saved replay files", "Search, watch or delete every file in the replay folder", "", v -> act.go(MainActivity.M_REPLAYS)));

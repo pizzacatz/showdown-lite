@@ -974,7 +974,7 @@ final class TeamPages {
                 act.alignTop();
                 act.homeScroll.post(() -> act.homeScroll.scrollTo(0, y));
             }
-            @Override public void done() { act.go(MainActivity.M_EDIT); }
+            @Override public void done() { act.goBack(MainActivity.M_EDIT); }
         }, idx);
         act.go(MainActivity.M_SET);
     }

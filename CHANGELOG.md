@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.96.0
+
+- The full log closes by itself when the battle ends, so the result, Play again and Back to menu are there at once.
+- Going back to a menu page returns to where you had scrolled, not to its top.
+
 ## 0.95.1
 
 - Fixed: the app could close by itself when a search ended the instant it began (a very fast match or cancel) with Background battles on. This was there since 0.28.0.
