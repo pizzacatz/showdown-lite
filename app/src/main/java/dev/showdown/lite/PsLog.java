@@ -308,11 +308,11 @@ final class PsLog {
     }
 
     // ---- taps in the log: a Pokémon's name, a move, a turn header ----
-    static final int H_MON = 1, H_MOVE = 2, H_TURN = 3;
+    static final int H_MON = 1, H_MOVE = 2, H_TURN = 3, H_WATCH = 4;
 
     /** Marks a stretch of the log that answers a tap. It draws nothing. A folded turn keeps its lines here. */
     static final class Hit {
-        final int kind; final String a, b; // H_MON: side id, nickname. H_MOVE: the move's name. H_TURN: the turn number.
+        final int kind; final String a, b; // H_MON: side id, nickname. H_MOVE: the move's name. H_TURN and H_WATCH: the turn number.
         CharSequence folded; int added;
         Hit(int kind, String a, String b) { this.kind = kind; this.a = a; this.b = b; }
     }
@@ -322,17 +322,30 @@ final class PsLog {
         void mon(String side, String name, float x, float y);
         void move(String name);
         void turn(Hit h);
+        /** "Watch" on a turn's header (a replay's full log only). */
+        default void watch(int turn) { }
     }
 
     /** Makes a log view answer taps on names, moves and turn headers. Scrolling is left to the ScrollView around it. */
-    static void attach(android.widget.TextView tv, Taps l) {
+    static void attach(android.widget.TextView tv, Taps l) { attach(tv, l, null); }
+
+    /** twice: what a double tap does (null = nothing). With one, a single tap waits a moment to be sure no second follows. */
+    static void attach(android.widget.TextView tv, Taps l, Runnable twice) {
         android.view.GestureDetector gd = new android.view.GestureDetector(tv.getContext(), new android.view.GestureDetector.SimpleOnGestureListener() {
             @Override public boolean onDown(android.view.MotionEvent e) { return true; }
-            @Override public boolean onSingleTapUp(android.view.MotionEvent e) {
+            @Override public boolean onSingleTapUp(android.view.MotionEvent e) { return twice == null && tap(e); }
+            @Override public boolean onSingleTapConfirmed(android.view.MotionEvent e) { return twice != null && tap(e); }
+            @Override public boolean onDoubleTap(android.view.MotionEvent e) {
+                if (twice == null) return false;
+                twice.run();
+                return true;
+            }
+            private boolean tap(android.view.MotionEvent e) {
                 Hit h = hitAt(tv, e.getX(), e.getY());
                 if (h == null) return false;
                 if (h.kind == H_MON) l.mon(h.a, h.b, e.getX(), e.getY());
                 else if (h.kind == H_MOVE) l.move(h.a);
+                else if (h.kind == H_WATCH) l.watch(Integer.parseInt(h.a));
                 else l.turn(h);
                 return true;
             }
@@ -385,6 +398,36 @@ final class PsLog {
             h.folded = null; h.added = 0;
             ed.insert(he, back);
         }
+    }
+
+    /** Puts "Watch ▶" at the end of every turn's header. */
+    static void addWatch(SpannableStringBuilder sb) {
+        for (Hit h : sb.getSpans(0, sb.length(), Hit.class)) {
+            int at = sb.getSpanEnd(h) - 1; // ahead of the header's line break
+            if (h.kind != H_TURN || !h.a.matches("\\d+") || at < 0 || sb.charAt(at) != '\n') continue;
+            SpannableStringBuilder w = new SpannableStringBuilder("   Watch ▶");
+            w.setSpan(new ForegroundColorSpan(0xFF9DBDFF), 0, w.length(), X);
+            w.setSpan(new StyleSpan(Typeface.BOLD), 0, w.length(), X);
+            w.setSpan(new Hit(H_WATCH, h.a, null), 2, w.length(), X);
+            sb.insert(at, w);
+        }
+    }
+
+    /** Where a turn's header starts in the log, or -1. */
+    static int turnAt(CharSequence t, int turn) {
+        if (t instanceof Spanned) for (Hit h : ((Spanned) t).getSpans(0, t.length(), Hit.class))
+            if (h.kind == H_TURN && h.a.equals(String.valueOf(turn))) return ((Spanned) t).getSpanStart(h);
+        return -1;
+    }
+
+    /** The turn this place in the log belongs to (0 = before turn 1). */
+    static int turnOf(CharSequence t, int at) {
+        int best = -1, turn = 0;
+        if (t instanceof Spanned) for (Hit h : ((Spanned) t).getSpans(0, Math.min(at, t.length()), Hit.class)) {
+            int st = ((Spanned) t).getSpanStart(h);
+            if (h.kind == H_TURN && h.a.matches("\\d+") && st > best && st <= at) { best = st; turn = Integer.parseInt(h.a); }
+        }
+        return turn;
     }
 
     /** A log that was written out again from scratch is open everywhere: forget what was folded. */

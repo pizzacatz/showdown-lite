@@ -18,6 +18,12 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.100.0
+
+- Replays: a **Full log** button puts the whole battle in the log at once, opened at the turn on screen. **Watch ▶** on a turn plays the replay from there.
+- Replays: double-tap the log to give it the whole screen. Double-tap again, or press Back, to return to the replay, which waits meanwhile.
+- Replays: Notes, Compact, Full log, Train and Music are all the same kind of on/off button now, with names that don't change.
+
 ## 0.99.0
 
 - New option, off by default: **Watch replay button**, under "When a battle ends". It opens the replay of the battle that just ended, whether or not replays are saved.

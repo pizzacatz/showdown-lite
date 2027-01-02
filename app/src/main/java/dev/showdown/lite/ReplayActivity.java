@@ -58,7 +58,12 @@ public final class ReplayActivity extends Activity {
     private SpannableStringBuilder compactText;
     private int[] compactEnds;
     private boolean compact;
-    private TextView logToggle;
+    private TextView logToggle, fullToggle;
+    /** Full log: the whole battle is in the log, however far the replay has played. bigLog: the log has the screen to itself. */
+    private boolean fullLog, bigLog, pausedForLog, paused;
+    private int step; // where the scene was when it was last asked
+    private final List<android.view.View> aboveLog = new ArrayList<>(); // what a full-screen log hides
+    private Object backCall; // Android 13+: Back leaves the full-screen log first
     private int shown = -1, totalTurns, speed = 2;
     private String view = "p1";
     // Train: the replay stops at each turn and asks what the other side will do, then grades it
@@ -137,18 +142,20 @@ public final class ReplayActivity extends Activity {
         LinearLayout.LayoutParams tbp = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
         tbp.rightMargin = dp(6);
         top.addView(trainBtn, tbp);
-        musicBtn = Views.text(this, "", 13, Color.WHITE, true);
+        musicBtn = Views.text(this, "Music", 13, Color.WHITE, true);
         musicBtn.setGravity(Gravity.CENTER);
         musicBtn.setPadding(dp(12), 0, dp(12), 0);
         musicBtn.setOnClickListener(v -> setMusic(!music));
         renderMusic();
         top.addView(musicBtn, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32)));
         root.addView(top, Views.full(44, 0));
+        aboveLog.add(top);
 
         // the animated scene
         try {
             scene = new Scene(this, () -> main.post(() -> fail("Showdown's battle engine didn't load. It needs internet the first time.")));
             root.addView(scene, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT));
+            aboveLog.add(scene);
             scene.warm();
             sendOpts();
         } catch (Throwable t) {
@@ -260,44 +267,43 @@ public final class ReplayActivity extends Activity {
         controls.addView(trainBox, Views.full(-1, 8));
         renderTrainBtn();
         root.addView(controls, Views.full(-1, 0));
+        aboveLog.add(controls);
 
-        // the log's header: its name, and the switch between Showdown's wording and one line per action
+        // the log's header: its name, and what it shows: the training notes, one line per action, the whole battle
         LinearLayout lh = new LinearLayout(this);
         lh.setGravity(Gravity.CENTER_VERTICAL);
         lh.setBackgroundColor(PsLog.BG);
-        lh.setPadding(dp(12), 0, dp(4), 0);
+        lh.setPadding(dp(12), 0, dp(10), 0);
         TextView ll = Views.text(this, "BATTLE LOG", 11, 0xFF8D96A6, true);
         ll.setLetterSpacing(0.09f);
+        ll.setSingleLine(true);
         ll.setGravity(Gravity.CENTER_VERTICAL);
-        lh.addView(ll, new LinearLayout.LayoutParams(0, dp(30), 1));
-        compact = prefs.getBoolean("replayCompact", prefs.getBoolean("compactLog", false)); // starts as the battle option is set
-        logToggle = Views.text(this, "", 13, 0xFF9DBDFF, true);
-        logToggle.setGravity(Gravity.CENTER);
-        logToggle.setPadding(dp(10), 0, dp(10), 0);
-        logToggle.setOnClickListener(v -> {
-            compact = !compact;
-            prefs.edit().putBoolean("replayCompact", compact).apply();
-            renderLogToggle();
-            shown = -1; // redraw in the other style
-        });
-        renderLogToggle();
+        lh.addView(ll, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1));
         // Training notes: the calls made and what the app learned, at the turn they belong to. Off, the log is the battle's own.
-        notesToggle = Views.text(this, "", 13, 0xFF9DBDFF, true);
-        notesToggle.setGravity(Gravity.CENTER);
-        notesToggle.setPadding(dp(10), 0, dp(10), 0);
-        notesToggle.setOnClickListener(v -> {
+        notesToggle = headToggle(lh, "Notes", v -> {
             notesOn = !notesOn;
             prefs.edit().putBoolean("replayNotes", notesOn).apply();
-            renderNotesToggle();
+            renderLogToggles();
             loadText();
         });
-        renderNotesToggle();
         boolean anyNotes = false;
         for (String[] m : marks) if (m[1].equals(Marks.CALL) || m[1].equals(Marks.LEARN)) anyNotes = true;
         notesToggle.setVisibility(anyNotes ? android.view.View.VISIBLE : android.view.View.GONE);
-        lh.addView(notesToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
-        lh.addView(logToggle, new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(30)));
-        root.addView(lh, Views.full(30, 0));
+        compact = prefs.getBoolean("replayCompact", prefs.getBoolean("compactLog", false)); // starts as the battle option is set
+        logToggle = headToggle(lh, "Compact", v -> {
+            compact = !compact;
+            prefs.edit().putBoolean("replayCompact", compact).apply();
+            renderLogToggles();
+            redrawLog();
+        });
+        fullToggle = headToggle(lh, "Full log", v -> {
+            fullLog = !fullLog;
+            renderLogToggles();
+            logView.setText(""); // opens at the turn on screen, not at what was read before
+            redrawLog();
+        });
+        renderLogToggles();
+        root.addView(lh, Views.full(44, 0));
 
         // the log, styled like Showdown's
         logScroll = new ScrollView(this);
@@ -323,7 +329,16 @@ public final class ReplayActivity extends Activity {
                 PsLog.toggleFold((android.text.Editable) logView.getText(), h, richNotes == null ? "" : richNotes.summary(n));
                 logView.requestLayout();
             }
-        });
+            @Override public void watch(int turn) {
+                if (scene == null) return;
+                pausedForLog = false; // it plays from there in any case
+                setBigLog(false);
+                scrollToTurn(turn);
+                seek.setProgress(turn);
+                turnText.setText(turnLabel(turn));
+                scene.run("if(B){B.seekTurn(" + turn + ");if(B.paused)B.play();}");
+            }
+        }, () -> setBigLog(!bigLog));
         logView.setPadding(dp(12), dp(8), dp(12), dp(8));
         logView.setLineSpacing(dp(2), 1f);
         logScroll.addView(logView);
@@ -394,11 +409,25 @@ public final class ReplayActivity extends Activity {
         renderSpeed();
     }
 
-    private void renderMusic() {
-        musicBtn.setText(music ? "♪  Music on" : "♪  Music off");
-        musicBtn.setTextColor(music ? Color.WHITE : 0xFF9AA3AE);
-        musicBtn.setBackground(Views.ripple(music ? C_ACCENT : C_BTN, Views.R_SMALL));
+    /** An on/off button, as Train and Music are: filled while it is on. Its name never changes. */
+    private void renderToggle(TextView t, boolean on, String says) {
+        t.setBackground(Views.ripple(on ? C_ACCENT : C_BTN, Views.R_SMALL));
+        t.setContentDescription(says);
     }
+
+    private TextView headToggle(LinearLayout row, String name, android.view.View.OnClickListener l) {
+        TextView t = Views.text(this, name, 13, Color.WHITE, true);
+        t.setGravity(Gravity.CENTER);
+        t.setSingleLine(true);
+        t.setPadding(dp(12), 0, dp(12), 0);
+        t.setOnClickListener(l);
+        LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(32));
+        p.leftMargin = dp(6);
+        row.addView(t, p);
+        return t;
+    }
+
+    private void renderMusic() { renderToggle(musicBtn, music, music ? "Music is on" : "Music is off"); }
 
     private void setMusic(boolean on) {
         music = on;
@@ -647,12 +676,6 @@ public final class ReplayActivity extends Activity {
     }
 
     /** "p1a: Name" → "p1:Name". */
-    /** The switch names the style it changes to. */
-    private void renderLogToggle() {
-        logToggle.setText(compact ? "Showdown wording" : "Compact");
-        logToggle.setContentDescription(compact ? "Show the log in Showdown's wording" : "Show the compact log, one line per action");
-    }
-
     private static String key(String ident) {
         int c = ident.indexOf(':');
         return ident.substring(0, 2) + ":" + (c >= 0 ? ident.substring(c + 1).trim() : ident);
@@ -763,10 +786,11 @@ public final class ReplayActivity extends Activity {
     private void apply(String json) {
         try {
             JSONObject o = new JSONObject(json);
-            int step = Math.min(o.optInt("step"), lines.size());
+            step = Math.min(o.optInt("step"), lines.size());
             int turn = Math.max(0, o.optInt("turn"));
             if (turn != curTurn) { curTurn = turn; renderStars(); }
-            boolean paused = o.optBoolean("paused"), done = o.optBoolean("done");
+            paused = o.optBoolean("paused");
+            boolean done = o.optBoolean("done");
             if (!dragging) {
                 seek.setProgress(turn);
                 turnText.setText(turnLabel(turn));
@@ -780,9 +804,16 @@ public final class ReplayActivity extends Activity {
     /** Show the log for lines before the scene's current step (append, or rebuild after a seek back). */
     private void showLog(int step) {
         if (chunks.isEmpty() || step == shown) return;
+        if (fullLog) { // the whole battle: written once, and never scrolled by the replay playing on
+            if (shown < 0) writeFullLog();
+            shown = step;
+            return;
+        }
         if (compact && compactText != null && compactEnds != null) {
             int end = step <= 0 ? 0 : compactEnds[Math.min(step, compactEnds.length) - 1];
-            logView.setText(compactText.subSequence(0, Math.min(end, compactText.length())), TextView.BufferType.EDITABLE);
+            CharSequence part = compactText.subSequence(0, Math.min(end, compactText.length()));
+            PsLog.unfoldAll(part);
+            logView.setText(part, TextView.BufferType.EDITABLE);
         } else if (shown >= 0 && step > shown) {
             android.text.Editable ed = (android.text.Editable) logView.getText();
             for (int i = shown; i < step && i < chunks.size(); i++) ed.append(chunks.get(i));
@@ -797,12 +828,62 @@ public final class ReplayActivity extends Activity {
         logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
     }
 
+    /** The log in another style, or whole: written again at once. */
+    private void redrawLog() {
+        shown = -1;
+        showLog(step);
+    }
+
+    /** Every line of the battle, each turn with a Watch of its own. Opens at the turn on screen; written again, at the turn being read. */
+    private void writeFullLog() {
+        android.text.Layout was = logView.getLayout();
+        boolean reading = PsLog.turnAt(logView.getText(), totalTurns) >= 0 && was != null;
+        int turn = reading ? PsLog.turnOf(logView.getText(), was.getLineEnd(was.getLineForVertical(logScroll.getScrollY()))) : curTurn;
+        SpannableStringBuilder sb = new SpannableStringBuilder();
+        if (compact && compactText != null) sb.append(compactText);
+        else for (CharSequence c : chunks) sb.append(c);
+        PsLog.unfoldAll(sb);
+        PsLog.addWatch(sb);
+        logView.setText(sb, TextView.BufferType.EDITABLE);
+        logView.requestLayout();
+        scrollToTurn(turn);
+    }
+
+    private void scrollToTurn(int turn) {
+        logScroll.post(() -> {
+            int at = PsLog.turnAt(logView.getText(), turn);
+            android.text.Layout lay = logView.getLayout();
+            logScroll.scrollTo(0, at < 0 || lay == null ? 0 : lay.getLineTop(lay.getLineForOffset(at)) + logView.getPaddingTop());
+        });
+    }
+
+    /** A double tap on the log gives it the whole screen; another, or Back, returns to the replay, which waits meanwhile. */
+    private void setBigLog(boolean on) {
+        if (on == bigLog) return;
+        bigLog = on;
+        for (android.view.View v : aboveLog) v.setVisibility(on ? android.view.View.GONE : android.view.View.VISIBLE);
+        if (on) { pausedForLog = !paused; if (pausedForLog && scene != null) scene.run("if(B)B.pause()"); }
+        else if (pausedForLog && scene != null) { pausedForLog = false; scene.run("if(B&&B.paused)B.play()"); }
+        if (!fullLog) logScroll.post(() -> logScroll.scrollTo(0, Math.max(0, logView.getHeight() - logScroll.getHeight())));
+        if (Build.VERSION.SDK_INT >= 33) {
+            if (backCall == null) backCall = (android.window.OnBackInvokedCallback) () -> setBigLog(false);
+            if (on) getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, (android.window.OnBackInvokedCallback) backCall);
+            else getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCall);
+        }
+    }
+
+    //noinspection GestureBackNavigation -- Android 13+ gets back through the callback setBigLog registers; this is for older ones
+    @SuppressWarnings("deprecation")
+    @Override public void onBackPressed() {
+        if (bigLog) setBigLog(false); else super.onBackPressed();
+    }
+
     // ---------------------------------------------------------------- stars, notes and the training notes
 
-    private void renderNotesToggle() {
-        notesToggle.setText(notesOn ? "Notes on" : "Notes off");
-        notesToggle.setTextColor(notesOn ? 0xFFFFD34D : 0xFF9DBDFF);
-        notesToggle.setContentDescription(notesOn ? "Training notes are shown in the log. Tap to hide them." : "Show the training notes in the log: your calls and what the app learned");
+    private void renderLogToggles() {
+        renderToggle(notesToggle, notesOn, notesOn ? "Notes are on: your calls and what the app learned are in the log" : "Notes are off");
+        renderToggle(logToggle, compact, compact ? "Compact is on: one line per action" : "Compact is off: the log has Showdown's wording");
+        renderToggle(fullToggle, fullLog, fullLog ? "Full log is on: the whole battle is in the log" : "Full log is off: the log follows the replay");
     }
 
     /** The turns the star button steps through: starred or noted ones, and the turn you said decided the battle. */
@@ -884,8 +965,7 @@ public final class ReplayActivity extends Activity {
     // ---------------------------------------------------------------- Train on a replay
 
     private void renderTrainBtn() {
-        trainBtn.setBackground(Views.ripple(trainOn ? C_ACCENT : C_BTN, Views.R_SMALL));
-        trainBtn.setContentDescription(trainOn ? "Train is on: the replay stops each turn for your call" : "Train: call each turn before it plays");
+        renderToggle(trainBtn, trainOn, trainOn ? "Train is on: the replay stops each turn for your call" : "Train: call each turn before it plays");
     }
 
     private void setTrain(boolean on) {
@@ -945,7 +1025,7 @@ public final class ReplayActivity extends Activity {
         // Stop at the very start of the turn: the state is only read a few times a second, so the turn's
         // first move may already be on screen. Going to the turn again puts it back before anything happened.
         if (scene != null) scene.run("if(B){B.pause();B.seekTurn(" + turn + ");}");
-        shown = -1;
+        if (!fullLog) shown = -1;
         renderTrain(turn);
     }
 
