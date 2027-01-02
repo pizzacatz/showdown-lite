@@ -57,6 +57,7 @@ final class OptionsPage {
         act.sectionHeader("When a battle ends");
         act.switchRow("Rematch button (offer and answer rematches)", "rematch", true, false, null);
         act.switchRow("Add friend button", "addFriend", true, false, null);
+        act.switchRow("Watch replay button (opens the battle's replay at once; it needn't be saved)", "watchReplay", false, false, null);
         act.switchRow("Search again (finds another battle in the same format by itself)", "findAgain", false, false, null);
         act.switchRow(act.serverMessages.ladderBots.accountFlagged
                 ? "Match with ladder bots (Showdown has marked this account as a bot, so off may not work: open a help ticket on its website, \"I've been wrongly flagged as a bot\")"

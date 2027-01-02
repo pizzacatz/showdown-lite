@@ -916,7 +916,9 @@ final class RichLog implements Battle.Tap {
                 boolean up = cmd.equals("-boost"), my = mine(a[2]), good = my == up;
                 StringBuilder ar = new StringBuilder();
                 for (int i = 0; i < n && i < 6; i++) ar.append(up ? '▲' : '▼');
-                String anchor = up ? "rose" : "fell";
+                // Showdown words a boost from an item the other way round: "The Mirror Herb raised Sneasler's Attack!"
+                boolean byItem = from != null && from.startsWith("item:");
+                String anchor = byItem ? (up ? "raised" : "lowered") : up ? "rose" : "fell";
                 tag(ar.toString(), good ? UP_GOOD : UP_BAD).anchor = anchor;
                 Integer tot = m == null ? null : m.boosts.get(a[3]);
                 int v = tot == null ? 0 : tot;

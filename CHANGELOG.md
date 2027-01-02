@@ -18,6 +18,11 @@ Every build that goes to the `latest` GitHub release has a version. The version 
 
 Versions before 0.6.0 were assigned afterwards to the commits that shipped them.
 
+## 0.99.0
+
+- New option, off by default: **Watch replay button**, under "When a battle ends". It opens the replay of the battle that just ended, whether or not replays are saved.
+- Battle log: a stat change from an item (Mirror Herb, Weakness Policy, a terrain seed) shows its triangles and "now +X" like any other. Showdown words these lines differently, and the log didn't recognise them.
+
 ## 0.98.0
 
 - History: the record at the top now counts the battles your filters and search leave, so searching a name shows your record against them. Won and Lost only choose which battles are listed.

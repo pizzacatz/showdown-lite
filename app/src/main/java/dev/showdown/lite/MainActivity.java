@@ -830,6 +830,25 @@ public final class MainActivity extends Activity implements WebSocket.Listener {
         }, "replay-save").start();
     }
 
+    /** Watch replay on the end screen: this battle from its own log, so it needs no saved or uploaded replay. */
+    void watchReplay() {
+        Battle b = battle;
+        if (b == null) return;
+        String html = ReplayFiles.html(b, new ArrayList<>(battleRaw));
+        History.E e = b.request == null ? null : History.find(prefs, b.room);
+        new Thread(() -> {
+            java.io.File f = new java.io.File(getCacheDir(), "last-battle.html"); // one file, written over each time
+            String err = null;
+            try (java.io.OutputStream o = new java.io.FileOutputStream(f)) { o.write(html.getBytes(java.nio.charset.StandardCharsets.UTF_8)); }
+            catch (Exception x) { err = "Couldn't open the replay: " + x.getMessage(); }
+            String m = err;
+            main.post(() -> {
+                if (destroyed || battle != b) return;
+                if (m != null) notice(m); else historyPages.openReplay(android.net.Uri.fromFile(f), e);
+            });
+        }, "watch-replay").start();
+    }
+
     void pickReplayFolder() {
         android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT_TREE);
         i.addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION | android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION

@@ -142,6 +142,8 @@ final class BattleControls {
                         nb.setOnClickListener(v -> host.reportPages.reviewBattle(played));
                         host.controls.addView(nb, Views.full(-2, 8));
                     }
+                    View watch = watchReplay();
+                    if (watch != null) host.controls.addView(watch, Views.full(44, 8));
                     host.controls.addView(Views.button(host, "Back to menu (the next game still opens)", host.C_BTN, v -> host.leaveBattle()), Views.full(50, 8));
                     return;
                 }
@@ -263,13 +265,15 @@ final class BattleControls {
                 nb.setOnClickListener(v -> host.reportPages.reviewBattle(lost));
                 host.controls.addView(nb, Views.full(-2, 8));
             }
-            // Two rows of two: Play again and Rematch, then Back to menu and Add friend.
+            // Two rows of two: Play again and Rematch, then Back to menu and Add friend. Watch replay takes a free place or a row of its own.
             View again = !f.isEmpty() && (ff == null || ff.searchable())
                     ? Views.button(host, "Play again", MainActivity.C_ACCENT, v -> { host.leaveBattle(); host.matchmaking.search(f); }) : null;
             if (again != null) again.setContentDescription("Play again, " + Formats.name(f));
             View back = Views.button(host, "Back to menu", host.C_BTN, v -> host.leaveBattle());
             host.battleSheets.endRow(again, rematchBtn, 48);
-            host.battleSheets.endRow(back, friendBtn, 44);
+            View watch = watchReplay();
+            host.battleSheets.endRow(back, friendBtn != null ? friendBtn : watch, 44);
+            if (friendBtn != null) host.battleSheets.endRow(watch, null, 44);
             return;
         }
         if (req == null) { prompt("Waiting for the battle to start…"); return; }
@@ -884,6 +888,11 @@ final class BattleControls {
             tiles.add(b);
         }
         addGrid(tiles, 52);
+    }
+
+    /** Options → Watch replay button: null while it is off. */
+    private View watchReplay() {
+        return host.opt("watchReplay", false) ? Views.button(host, "Watch replay", host.C_BTN, v -> host.watchReplay()) : null;
     }
 
     /** Between games of a set: Showdown's "I'm ready" (the next game starts when both are, or after 40 s), and forfeiting the set. */

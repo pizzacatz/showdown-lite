@@ -2,6 +2,14 @@
 
 Bugs found after release: what happened, the cause, the fix, and anything learned. Newest first.
 
+## Stat changes from items had no triangles in the log (fixed in 0.99.0)
+
+- **Symptom:** a Mirror Herb boost showed without its triangles and "now +X". The same held for every
+  stat change from an item.
+- **Cause:** the detailed log puts those after the word "rose" or "fell". For an item, Showdown writes
+  "The Mirror Herb raised Sneasler's Attack!", so the word was never found.
+- **Fix:** for a change from an item, the log looks for "raised" or "lowered" (`RichLogTest`).
+
 ## The app closed when a search ended the instant it began (fixed in 0.95.1)
 
 - **Symptom:** the app closed by itself just after a format was tapped. Seen on the emulator, with a
